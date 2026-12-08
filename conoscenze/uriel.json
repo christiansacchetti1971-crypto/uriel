@@ -1,0 +1,21 @@
+{
+  "titolo": "Guida di Uriel",
+  "nota": "Formato di un modulo: un titolo e un elenco di sezioni. Ogni sezione ha un titolo, un testo e, se vuoi, delle parole chiave in più che aiutano Uriel a trovarla.",
+  "sezioni": [
+    {
+      "titolo": "Come funziona Uriel",
+      "parole": "funzioni funzionamento offline internet telefono cervello modello",
+      "testo": "Uriel pensa direttamente dentro il telefono con un modello di intelligenza artificiale open source scaricato una sola volta. Dopo il primo scaricamento funziona anche senza internet. Quando c'è internet e la ricerca online è attiva, se la domanda comincia con la parola cerca, Uriel consulta anche Wikipedia in italiano. Le conoscenze dell'archivio personale stanno nella cartella conoscenze e restano sempre disponibili offline."
+    },
+    {
+      "titolo": "Come si parla con Uriel",
+      "parole": "parlare microfono voce ascolto interrompere tocco",
+      "testo": "Si tocca il volto e si parla. Dopo una breve pausa Uriel risponde a voce e, se la conversazione continua è attiva, torna ad ascoltare da solo. Toccando il volto mentre Uriel parla lo si interrompe e si può parlare subito. Si può anche scrivere nella barra in basso o dettare con il microfono della tastiera."
+    },
+    {
+      "titolo": "Come si aggiungono nuove conoscenze",
+      "parole": "aggiungere modulo archivio manuale conoscenze nuove",
+      "testo": "Per insegnare qualcosa di nuovo a Uriel si crea un file nella cartella conoscenze, con un titolo e delle sezioni, e lo si aggiunge all'elenco del file indice. Ogni sezione dovrebbe parlare di un solo argomento e restare breve, così Uriel trova il pezzo giusto e risponde in fretta. Qui andranno il manuale di sopravvivenza, il manuale di primo soccorso, i Tarocchi Alchemici e la numerologia antica."
+    }
+  ]
+}

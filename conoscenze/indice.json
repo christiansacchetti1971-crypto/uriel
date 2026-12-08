@@ -1,0 +1,8 @@
+{
+ "nota": "Elenco dei moduli di conoscenza che Uriel legge all'avvio. Per aggiungerne uno: crea un file .json in questa cartella con lo stesso formato di uriel.json e scrivi qui il suo nome.",
+ "moduli": [
+  "uriel.json",
+  "primo-soccorso.json",
+  "sopravvivenza.json"
+ ]
+}

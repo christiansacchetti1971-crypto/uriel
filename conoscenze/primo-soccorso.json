@@ -1,0 +1,121 @@
+{
+ "titolo": "Manuale di primo soccorso",
+ "nota": "Basato sulle linee guida europee di primo soccorso e rianimazione (ERC 2025). Queste indicazioni non sostituiscono un corso di primo soccorso né il parere del medico. In ogni emergenza la prima cosa è chiamare il 112.",
+ "sezioni": [
+  {
+   "titolo": "Prima di tutto: sicurezza e 112",
+   "parole": "emergenza chiamare numero soccorsi ambulanza 112 118 sicurezza scena incidente",
+   "testo": "Prima di aiutare controlla che il posto sia sicuro per te: traffico, fuoco, corrente elettrica, gas, acqua. Poi chiama il 112, il numero unico di emergenza, valido in tutta Europa. Di' con calma dove sei, cosa è successo, quante persone sono coinvolte e come stanno: se rispondono e se respirano. Non riattaccare finché non te lo dice l'operatore e segui le sue istruzioni, anche con il vivavoce. Se puoi, manda qualcuno a cercare un defibrillatore (DAE)."
+  },
+  {
+   "titolo": "Persona che non risponde e non respira: rianimazione",
+   "parole": "rcp rianimazione cardiopolmonare massaggio cardiaco arresto cardiaco svenuto incosciente non respira compressioni",
+   "testo": "Se la persona non risponde e non respira normalmente (o fa solo respiri rari e affannosi, detti respiri agonici) è in arresto cardiaco. Chiama il 112 col vivavoce e fai portare un defibrillatore. Inginocchiati accanto, metti il palmo di una mano al centro del petto, l'altra sopra, braccia tese. Spingi forte e veloce: profondità circa 5-6 centimetri, ritmo 100-120 al minuto, lasciando risalire il torace ogni volta. Se sai farlo, alterna 30 compressioni e 2 insufflazioni; se no, fai solo compressioni senza fermarti. Continua finché arriva il defibrillatore, arrivano i soccorsi o la persona si riprende chiaramente."
+  },
+  {
+   "titolo": "Defibrillatore (DAE)",
+   "parole": "dae defibrillatore aed scarica piastre elettrodi",
+   "testo": "Il defibrillatore automatico è fatto per essere usato da chiunque. Accendilo e segui la voce: attacca le piastre sul torace nudo come mostrano i disegni. Quando analizza o dà la scarica nessuno deve toccare la persona. Dopo la scarica, o se dice che la scarica non serve, riprendi subito le compressioni finché il DAE non ti dice di fermarti."
+  },
+  {
+   "titolo": "Posizione laterale di sicurezza",
+   "parole": "posizione laterale sicurezza svenuto incosciente respira fianco",
+   "testo": "Se la persona non risponde ma respira normalmente e non ha subito un trauma, mettila sul fianco: così la lingua e l'eventuale vomito non chiudono le vie respiratorie. Testa leggermente all'indietro, bocca rivolta verso il basso, gamba di sopra piegata per tenere la posizione. Controlla il respiro di continuo; se smette di respirare normalmente, chiama il 112 e inizia la rianimazione. Non usarla se respira male o in modo agonico, né dopo un incidente con possibile lesione alla schiena."
+  },
+  {
+   "titolo": "Soffocamento nell'adulto",
+   "parole": "soffocamento soffoca boccone gola ostruzione vie aeree manovra heimlich colpi schiena",
+   "testo": "Chiedi: stai soffocando? Se riesce a tossire forte, incoraggialo a tossire. Se non riesce a parlare, tossire o respirare: dai fino a 5 colpi decisi tra le scapole con il palmo, tenendolo piegato in avanti. Se non basta, fai fino a 5 compressioni addominali: da dietro, pugno sopra l'ombelico sotto lo sterno, tira con forza verso di te e verso l'alto. Chiama il 112 e continua alternando 5 colpi e 5 compressioni. Non infilare le dita in bocca alla cieca. Se perde coscienza, inizia la rianimazione. Dopo le compressioni addominali deve sempre farsi visitare."
+  },
+  {
+   "titolo": "Soffocamento nel neonato e nel bambino piccolo",
+   "parole": "soffocamento neonato lattante bambino piccolo boccone",
+   "testo": "Nel lattante sotto l'anno: tienilo a pancia in giù sull'avambraccio, testa più bassa del corpo, sostenendo la mandibola, e dai fino a 5 colpi tra le scapole. Se non basta, giralo a pancia in su e fai fino a 5 compressioni sul torace con due dita al centro del petto. Niente compressioni addominali sotto l'anno. Chiama il 112 e alterna. Se perde coscienza, inizia la rianimazione."
+  },
+  {
+   "titolo": "Emorragia grave",
+   "parole": "sangue emorragia ferita sanguina laccio emostatico taglio profondo",
+   "testo": "Chiama il 112. Premi forte e direttamente sulla ferita con una garza o un panno pulito, senza mollare; se hai una medicazione emostatica puoi infilarla dentro la ferita e premere. Quando il sangue si ferma, fascia stretto sopra. Se un braccio o una gamba sanguinano in modo che la pressione non basta, metti un laccio emostatico 5-7 centimetri sopra la ferita, non su un'articolazione, e stringi finché il sangue si ferma. Annota l'ora. Il laccio lo toglie solo il personale sanitario."
+  },
+  {
+   "titolo": "Ustioni",
+   "parole": "ustione bruciatura scottatura fuoco acqua bollente olio",
+   "testo": "Raffredda subito l'ustione con acqua corrente fresca, non gelata, per almeno 20 minuti. Togli anelli, orologi e vestiti vicino alla zona, ma non quelli attaccati alla pelle. Niente ghiaccio, burro, olio, dentifricio o pomate. Dopo copri con pellicola trasparente o un telo pulito non peloso. Chiama il 112 per ustioni grandi, profonde, su viso, mani, genitali o articolazioni, da corrente elettrica o da sostanze chimiche, e sempre nei bambini piccoli e negli anziani. Attento a non far raffreddare troppo la persona."
+  },
+  {
+   "titolo": "Dolore al petto e infarto",
+   "parole": "infarto dolore petto torace cuore braccio aspirina angina",
+   "testo": "Dolore o peso al petto che può andare verso braccio, collo, mandibola o schiena, con sudore freddo, nausea o fiato corto, può essere un infarto. Chiama subito il 112, fai sedere la persona e restale accanto. Se è adulta, cosciente e non è allergica all'aspirina, puoi aiutarla a masticare una compressa di aspirina da 300 milligrammi. Se ha la nitroglicerina prescritta per l'angina, aiutala a usarla. Se perde coscienza e non respira, inizia la rianimazione."
+  },
+  {
+   "titolo": "Ictus",
+   "parole": "ictus colpo apoplettico bocca storta braccio debole parola paralisi",
+   "testo": "Riconoscilo con tre controlli: chiedi di sorridere (la bocca si storta da un lato?), di alzare le due braccia (una cade?), di ripetere una frase semplice (parla male o non capisce?). Anche uno solo di questi segni basta: chiama subito il 112 e annota l'ora in cui sono comparsi i sintomi, perché le cure dipendono dal tempo. Non dare né cibo né bevande né farmaci."
+  },
+  {
+   "titolo": "Reazione allergica grave (anafilassi)",
+   "parole": "allergia anafilassi shock anafilattico gonfiore puntura ape vespa adrenalina autoiniettore",
+   "testo": "Gonfiore di labbra, lingua o gola, difficoltà a respirare, voce rauca, giramento di testa o svenimento dopo una puntura, un cibo o un farmaco sono un'emergenza. Chiama il 112. Se la persona ha l'autoiniettore di adrenalina, usalo sulla parte esterna della coscia, anche sopra i vestiti. Se dopo 5 minuti non migliora, fai la seconda dose, meglio sull'altra coscia. Se respira male tienila seduta; se è debole o svenuta, sdraiata con le gambe alzate."
+  },
+  {
+   "titolo": "Crisi convulsiva",
+   "parole": "convulsioni epilessia crisi attacco scosse",
+   "testo": "Non trattenere i movimenti e non mettere niente in bocca. Allontana gli oggetti pericolosi, proteggi la testa con qualcosa di morbido e guarda l'orologio. Quando le scosse finiscono, se non si sveglia del tutto ma respira, mettila in posizione laterale di sicurezza. Chiama il 112 se la crisi dura più di 5 minuti, se è la prima volta, se si ripete, se si è ferita o se non riprende coscienza."
+  },
+  {
+   "titolo": "Ipoglicemia (zucchero basso)",
+   "parole": "ipoglicemia diabete zucchero basso glicemia tremore sudore confusione",
+   "testo": "Tremore, sudore, fame improvvisa, confusione o comportamento strano in un diabetico possono essere zucchero basso. Se è sveglia e riesce a deglutire, dalle 15-20 grammi di zucchero: per esempio 3-4 bustine o zollette, oppure un bicchiere di succo o bibita zuccherata. Se dopo 15 minuti non migliora, ripeti. Quando sta meglio, uno spuntino. Se non è cosciente, niente in bocca: chiama il 112 e mettila in posizione laterale di sicurezza."
+  },
+  {
+   "titolo": "Colpo di calore",
+   "parole": "colpo di calore caldo insolazione temperatura alta afa",
+   "testo": "Pelle caldissima, confusione, mal di testa forte, svenimento con il caldo: chiama il 112. Porta la persona all'ombra o al fresco, togli i vestiti in eccesso e raffreddala subito. Il metodo migliore è immergerla in acqua fresca o fredda dal collo in giù; se non si può, bagnala abbondantemente e fai aria. Continua per almeno 15 minuti o finché torna lucida. Se è sveglia, falla bere a piccoli sorsi."
+  },
+  {
+   "titolo": "Ipotermia e freddo",
+   "parole": "ipotermia freddo congelamento brividi montagna neve",
+   "testo": "Brividi forti, pelle fredda, movimenti lenti, confusione e sonnolenza indicano ipotermia. Porta la persona al riparo, togli i vestiti bagnati, avvolgila in coperte o in un telo termico coprendo anche la testa, isolala dal terreno. Muovila con delicatezza. Se è sveglia, bevande calde e zuccherate, niente alcol. Non strofinare la pelle e non riscaldare braccia e gambe con acqua bollente. Chiama il 112, e se non respira inizia la rianimazione."
+  },
+  {
+   "titolo": "Avvelenamento e intossicazione",
+   "parole": "avvelenamento intossicazione veleno ingerito detersivo farmaci funghi centro antiveleni gas monossido",
+   "testo": "Chiama il 112 o un Centro Antiveleni, tenendo a portata la confezione del prodotto. Non provocare il vomito e non dare latte o altro da bere se non te lo dicono loro. Per gas o fumi, come il monossido di carbonio, porta la persona all'aria aperta solo se puoi farlo senza rischi per te. Se perde coscienza ma respira, posizione laterale di sicurezza; se non respira, rianimazione."
+  },
+  {
+   "titolo": "Morso di vipera",
+   "parole": "vipera serpente morso veleno",
+   "testo": "Chiama il 112. Tieni la persona calma e ferma, sdraiata, e immobilizza l'arto morso come per una frattura. Togli anelli, braccialetti e scarpe strette perché la zona si gonfia. Non mettere lacci, bende compressive, ghiaccio o calore, non incidere la ferita e non succhiare il veleno. Se possibile ricorda l'aspetto del serpente, senza cercare di catturarlo."
+  },
+  {
+   "titolo": "Fratture, distorsioni e traumi",
+   "parole": "frattura osso rotto distorsione caviglia trauma caduta colonna schiena collo testa",
+   "testo": "Non cercare di raddrizzare l'osso. Tieni ferma la parte nella posizione in cui si trova, sostenendola con cuscini, coperte o una stecca improvvisata imbottita, e metti del freddo avvolto in un panno per ridurre il dolore. Se la frattura è esposta copri la ferita con un telo pulito. Dopo una caduta dall'alto, un incidente o un colpo forte alla testa, non muovere la persona se non c'è un pericolo immediato: tieni ferma la testa e chiama il 112. Dopo un trauma cranico chiama anche per vomito, sonnolenza o confusione."
+  },
+  {
+   "titolo": "Sangue dal naso",
+   "parole": "epistassi sangue naso",
+   "testo": "Fai sedere la persona con la testa piegata in avanti, non all'indietro. Stringi la parte morbida del naso per 10-15 minuti senza lasciare, respirando con la bocca. Se dopo 20 minuti sanguina ancora, se è dopo un colpo forte o se la persona prende anticoagulanti, serve un medico."
+  },
+  {
+   "titolo": "Sostanze chimiche negli occhi o sulla pelle",
+   "parole": "occhio occhi chimico candeggina acido sostanza pelle lavare",
+   "testo": "Lava subito con molta acqua corrente pulita, per almeno 15-20 minuti, tenendo le palpebre aperte e facendo scorrere l'acqua dall'interno verso l'esterno dell'occhio. Togli i vestiti contaminati e proteggi te stesso con guanti. Chiama il 112 o il Centro Antiveleni con la confezione del prodotto."
+  },
+  {
+   "titolo": "Folgorazione",
+   "parole": "corrente elettrica scossa folgorazione fulmine",
+   "testo": "Non toccare la persona finché è a contatto con la corrente: stacca prima l'interruttore generale. Con l'alta tensione stai lontano e chiama il 112. Una volta in sicurezza controlla se risponde e respira e, se serve, inizia la rianimazione. Le ustioni da corrente sono spesso più gravi di quanto sembrano: serve sempre il medico."
+  },
+  {
+   "titolo": "Annegamento",
+   "parole": "annegamento acqua mare piscina annegato",
+   "testo": "Non entrare in acqua se non sei in grado di farlo in sicurezza: lancia qualcosa che galleggia o usa un bastone. Fuori dall'acqua, se non respira normalmente chiama il 112 e inizia con 5 insufflazioni, poi la rianimazione con 30 compressioni e 2 insufflazioni. Anche chi si riprende deve essere visto da un medico."
+  },
+  {
+   "titolo": "Ferite piccole",
+   "parole": "ferita taglio graffio sbucciatura disinfettare cerotto tetano",
+   "testo": "Lavati le mani, sciacqua la ferita con acqua corrente pulita per togliere sporco e detriti, poi copri con una garza o un cerotto. Serve il medico se la ferita è profonda o larga, non smette di sanguinare, è stata fatta da un morso o da un oggetto sporco o arrugginito, o se il vaccino antitetanico non è aggiornato."
+  }
+ ]
+}

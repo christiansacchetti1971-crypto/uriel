@@ -1,0 +1,81 @@
+{
+ "titolo": "Manuale di sopravvivenza",
+ "nota": "Indicazioni generali per emergenze e situazioni all'aperto, basate su Protezione Civile e soccorso alpino. In pericolo, chiama prima il 112.",
+ "sezioni": [
+  {
+   "titolo": "Le priorità: la regola del tre",
+   "parole": "priorità regola tre sopravvivenza ordine cosa fare prima",
+   "testo": "In una situazione difficile pensa all'ordine delle priorità. Senza aria si resiste circa tre minuti, con il freddo o il caldo estremo e senza riparo circa tre ore, senza acqua circa tre giorni, senza cibo circa tre settimane. Quindi prima la sicurezza e il respiro, poi il riparo e il calore, poi l'acqua, e solo dopo il cibo. E prima di tutto, se c'è campo, chiama il 112."
+  },
+  {
+   "titolo": "Ti sei perso: fermati e pensa",
+   "parole": "perso smarrito bosco montagna orientarsi panico stop",
+   "testo": "Fermati, siediti e respira: il panico fa sbagliare. Pensa a dove sei passato e da quanto tempo cammini. Osserva intorno: sentieri, segnavia, rumori di strade o acqua. Poi decidi. Di solito è meglio restare dove sei, soprattutto se qualcuno sa dove eri diretto, se si fa buio o se c'è nebbia. Chiama il 112 anche con poco campo; gli SMS passano più facilmente delle chiamate. Risparmia la batteria del telefono."
+  },
+  {
+   "titolo": "Segnalare la propria posizione",
+   "parole": "segnale soccorso aiuto fischietto luce fumo elicottero posizione segnale internazionale",
+   "testo": "Il segnale internazionale di soccorso in montagna è di sei segnali in un minuto, uno ogni dieci secondi, poi un minuto di pausa e si ripete: fischi, colpi di luce o richiami. La risposta è di tre segnali al minuto. Per un elicottero: in piedi con le braccia alzate a forma di Y significa servono aiuti. Usa colori vivaci, uno specchietto al sole, di notte la torcia. Fuochi o mucchi di sassi in gruppi di tre si notano da lontano."
+  },
+  {
+   "titolo": "Riparo e calore",
+   "parole": "riparo freddo notte dormire fuori calore vento pioggia coperta isotermica",
+   "testo": "Il nemico principale è il freddo, anche in estate di notte. Cerca riparo dal vento e dalla pioggia: una roccia, alberi fitti, un avvallamento, ma non il letto di un torrente né sotto alberi isolati con il temporale. Isolati dal terreno con rami, foglie secche o lo zaino: il suolo ruba molto calore. Indossa tutto quello che hai, tieni asciutti piedi e testa, avvolgiti nel telo termico se lo hai. Stai vicino agli altri."
+  },
+  {
+   "titolo": "Acqua da bere",
+   "parole": "acqua bere potabile bollire purificare sete disidratazione",
+   "testo": "L'acqua di torrenti e laghi può contenere microbi anche se sembra pulita. Il metodo più sicuro è farla bollire a lungo, almeno un minuto, tre minuti sopra i 2000 metri di quota. Altrimenti usa pastiglie potabilizzanti o un filtro. Preferisci acqua che scorre, presa a monte di pascoli e abitati, e filtrala prima con un panno per togliere il torbido. Non bere acqua di mare né urina. Bevi a piccoli sorsi e spesso."
+  },
+  {
+   "titolo": "Fuoco",
+   "parole": "fuoco accendere fiammiferi accendino legna",
+   "testo": "Accendi fuochi solo dove è permesso e sicuro, lontano da erba secca e alberi, in una buca o in un cerchio di sassi, mai nei periodi di rischio incendi. Ti servono tre cose: esca molto fine e secca come carta, corteccia di betulla, aghi di pino secchi; legnetti sottili; poi legna più grossa. Costruisci a piramide lasciando passare l'aria. Prima di andare via spegnilo del tutto con acqua e terra."
+  },
+  {
+   "titolo": "Cibo in natura",
+   "parole": "cibo mangiare funghi bacche piante selvatiche fame",
+   "testo": "Il cibo è l'ultima delle priorità: per giorni si resiste anche senza. Non mangiare mai funghi, bacche o piante che non conosci con assoluta certezza: in Italia ci sono funghi e piante mortali che si confondono con quelli buoni. Razionare l'acqua è più pericoloso che razionare il cibo."
+  },
+  {
+   "titolo": "Orientarsi senza bussola",
+   "parole": "orientarsi nord sud est ovest sole stelle bussola stella polare",
+   "testo": "Il sole sorge più o meno a est e tramonta a ovest; in Italia a mezzogiorno è a sud. Il metodo del bastone: pianta un bastone, segna la punta dell'ombra, aspetta 15-20 minuti e segna di nuovo: la linea dal primo al secondo segno va più o meno da ovest a est. Di notte la stella polare indica il nord: si trova prolungando di circa cinque volte il lato dell'Orsa Maggiore. Il muschio sugli alberi non è affidabile."
+  },
+  {
+   "titolo": "Terremoto",
+   "parole": "terremoto scossa sisma",
+   "testo": "Durante la scossa, se sei in casa resta dentro: riparati sotto un tavolo robusto, nel vano di una porta in un muro portante o vicino a un muro portante, lontano da finestre, vetri e mobili che possono cadere. Non usare l'ascensore e non correre per le scale. Se sei fuori, allontanati da edifici, alberi, lampioni e linee elettriche. Dopo la scossa esci con prudenza, con le scarpe, chiudi gas e corrente se puoi, raggiungi l'area di attesa del tuo comune e usa il telefono solo per le emergenze."
+  },
+  {
+   "titolo": "Alluvione",
+   "parole": "alluvione allagamento acqua piena fiume pioggia forte",
+   "testo": "Non andare in cantine, garage o sottopassi e non uscire in auto: bastano pochi centimetri d'acqua corrente per trascinare una persona e poche decine per un'auto. Sali ai piani alti, non scendere. Stacca corrente e gas se puoi farlo in sicurezza. Non attraversare ponti o guadi con l'acqua alta. Segui gli avvisi della Protezione Civile del tuo comune."
+  },
+  {
+   "titolo": "Incendio boschivo",
+   "parole": "incendio bosco fuoco fumo",
+   "testo": "Chiama il 112 o il 1515 se vedi fumo o fiamme. Allontanati in direzione opposta al vento, verso zone senza vegetazione: strade, campi arati, rocce, specchi d'acqua. Non fuggire in salita, perché il fuoco sale più veloce di te. Copri naso e bocca con un panno bagnato. Se sei in auto e il fumo è fitto, chiudi finestrini e aerazione e non abbandonare l'auto in mezzo al fuoco."
+  },
+  {
+   "titolo": "Temporale e fulmini",
+   "parole": "temporale fulmine tuoni montagna lampi",
+   "testo": "Se tra lampo e tuono passano meno di trenta secondi sei in pericolo. Allontanati da creste, cime, alberi isolati, tralicci e acqua. Il riparo migliore è un edificio o un'auto chiusa. Se sei all'aperto, accovacciati a piedi uniti sopra lo zaino isolante, lontano dagli altri di qualche metro, senza sdraiarti. Aspetta trenta minuti dall'ultimo tuono prima di ripartire."
+  },
+  {
+   "titolo": "Blackout e restare in casa",
+   "parole": "blackout corrente elettricità luce interruzione casa scorte",
+   "testo": "Usa torce a batteria, non candele vicino a tende o in camera dei bambini. Tieni chiusi frigorifero e congelatore: restano freddi per diverse ore. Non usare generatori, barbecue o stufe a combustione in ambienti chiusi per il rischio di monossido di carbonio. Ascolta le notizie con una radio a pile o dal telefono con il risparmio energetico attivo."
+  },
+  {
+   "titolo": "Zaino di emergenza",
+   "parole": "kit emergenza zaino scorte cosa tenere preparare borsa",
+   "testo": "In casa e in macchina tieni pronto: acqua per almeno tre giorni, circa due-tre litri a persona al giorno; cibo a lunga conservazione; torcia e radio a pile con batterie di ricambio; caricabatterie portatile; kit di primo soccorso e farmaci abituali; copie dei documenti; un po' di contanti; fischietto; telo termico; coltellino multiuso; vestiti caldi e impermeabile; mascherine; fiammiferi in contenitore stagno; elenco dei numeri utili scritto su carta."
+  },
+  {
+   "titolo": "Prima di partire per un'escursione",
+   "parole": "escursione montagna gita preparazione itinerario avvisare meteo",
+   "testo": "Controlla il meteo e i bollettini valanghe in inverno. Di' sempre a qualcuno dove vai e quando conti di tornare. Porta acqua, cibo, strato caldo, impermeabile, torcia frontale, telo termico, fischietto, kit di primo soccorso e il telefono carico con una batteria esterna. Parti presto e tieni conto delle ore di luce. Torna indietro se il tempo peggiora: la montagna resta lì."
+  }
+ ]
+}

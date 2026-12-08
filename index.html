@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Uriel</title>
+<meta name="description" content="Uriel, assistente vocale che gira interamente sul telefono, anche senza internet.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Uriel">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Uriel — un volto nel buio che ascolta. Nero, bianco, azzurro tenue. */
+:root{color-scheme:dark;--bg:#000;--ink:#f4f4f2;--dim:#8d8f96;--acc:#9fd3ff;--card:#111316;--line:#26292e;--warn:#ffcf8a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,"SF Pro Rounded",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+button,textarea,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px max(4vw,16px) 0;gap:10px}
+.name{font-weight:700;letter-spacing:.02em;font-size:18px;opacity:.9}
+.badge{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:12px;padding:2px 9px;white-space:nowrap}
+.badge.on{color:var(--acc);border-color:#2b4a63}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;cursor:pointer;display:grid;place-items:center;flex:none}
+.ib svg{width:20px;height:20px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 max(5vw,16px);gap:8px;min-height:0}
+.cloudbox{width:min(340px,70vw);aspect-ratio:720/748;max-height:42vh;position:relative;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:50%;animation:float 8s ease-in-out infinite}
+.face{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 72%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 72%,transparent 100%);transition:filter .4s;animation:breath 6s ease-in-out infinite}
+.halo{position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,#bfe2ff 0,transparent 70%);filter:blur(30px);opacity:0;transition:opacity .6s}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes breath{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+@keyframes pulse{50%{opacity:.2}}
+.listening .halo{opacity:.55}.listening .face{filter:brightness(1.12)}
+.thinking .halo{opacity:.4;animation:pulse 1.6s ease-in-out infinite}
+.speaking .halo{opacity:.45}.speaking .face{animation-duration:2.6s}
+.sleeping .face{filter:grayscale(1) brightness(.55)}
+.status{font-size:14px;color:var(--dim);min-height:1.4em;text-align:center}
+.said{font-size:14px;color:var(--dim);text-align:center;max-width:620px;min-height:1.3em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.reply{max-width:620px;width:100%;text-align:center;font-size:clamp(17px,4.6vw,20px);line-height:1.55;max-height:26vh;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.src{font-size:12px;color:var(--dim);text-align:center}
+.hint{font-size:13px;color:var(--dim);text-align:center}
+
+.bar{display:flex;gap:8px;align-items:flex-end;padding:10px max(4vw,14px) max(14px,env(safe-area-inset-bottom));max-width:760px;width:100%;margin:0 auto}
+.field{flex:1;display:flex;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px 6px 4px 16px;align-items:flex-end}
+.field textarea{flex:1;background:transparent;border:0;outline:0;resize:none;font-size:16px;line-height:1.4;padding:9px 0;max-height:120px}
+.send{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;flex:none;background:var(--ink);color:#000}
+.send:disabled{opacity:.35;cursor:default}
+.send svg{width:20px;height:20px}
+
+/* schermata di preparazione */
+.setup{position:fixed;inset:0;background:var(--bg);z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top)) max(6vw,18px) max(24px,env(safe-area-inset-bottom));text-align:center;gap:14px;overflow-y:auto}
+.setup.open{display:flex}
+.setup img{width:120px;height:120px;border-radius:50%;object-fit:cover}
+.setup h1{margin:0;font-size:24px}
+.setup p{margin:0;color:var(--dim);max-width:460px;font-size:15px}
+.setup select{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}
+.prog{width:100%;max-width:420px;height:8px;border-radius:4px;background:var(--card);overflow:hidden;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.ptext{font-size:13px;color:var(--dim);min-height:1.3em;max-width:420px}
+.err{color:var(--warn);font-size:14px;max-width:460px}
+
+.btn{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.btn.pri{background:var(--ink);color:#000;border-color:var(--ink);font-weight:700}
+.btn:disabled{opacity:.4}
+
+/* impostazioni */
+.panel{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.panel.open{display:flex}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:22px 22px 0 0;width:100%;max-width:640px;max-height:92dvh;overflow-y:auto;padding:22px max(5vw,18px) max(22px,env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 4px;font-size:22px}
+.sheet .hint{text-align:left;margin:0 0 12px}
+.sheet label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+.sheet textarea,.sheet select{width:100%;background:#000;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px}
+.sheet textarea{min-height:100px;resize:vertical}
+.sheet input[type=range]{width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.chk{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px;font-weight:400!important}
+.chk input{width:20px;height:20px;flex:none}
+.note{font-size:13px;color:var(--dim);margin-top:12px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="name">Uriel</div>
+  <span class="badge" id="net">offline</span>
+  <button class="ib" id="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<main class="stage sleeping" id="stage">
+  <button type="button" class="cloudbox" id="cloud" aria-label="Tocca per parlare con Uriel">
+    <div class="halo" aria-hidden="true"></div><img class="face" id="face" src="face.jpg" alt="">
+  </button>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="said" id="said"></div>
+  <div class="reply" id="reply" aria-live="polite"></div>
+  <div class="src" id="src"></div>
+  <div class="hint" id="hint"></div>
+</main>
+
+<form class="bar" id="form" autocomplete="off">
+  <div class="field"><textarea id="q" rows="1" placeholder="Scrivi o detta a Uriel…" aria-label="Messaggio per Uriel"></textarea></div>
+  <button type="submit" class="send" id="send" aria-label="Invia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+</form>
+
+<section class="setup" id="setup" aria-labelledby="sh">
+  <img src="face.jpg" alt="">
+  <h1 id="sh">Preparo Uriel</h1>
+  <p id="sp1">Uriel pensa direttamente dentro il tuo telefono. La prima volta deve scaricare il suo "cervello": serve il Wi-Fi e qualche minuto. Dopo funziona anche senza internet.</p>
+  <select id="setupModel" aria-label="Cervello da scaricare"></select>
+  <button class="btn pri" id="dl" type="button">Scarica e avvia</button>
+  <div class="prog" id="prog"><i id="bar"></i></div>
+  <div class="ptext" id="ptext"></div>
+  <div class="err" id="err"></div>
+</section>
+
+<div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="ph">
+  <div class="sheet">
+    <h2 id="ph">Impostazioni di Uriel</h2>
+    <p class="hint">Tutto resta salvato su questo telefono.</p>
+    <label for="spec">Carattere e regole</label>
+    <textarea id="spec"></textarea>
+    <label for="me">Cose da sapere su di me</label>
+    <textarea id="me" placeholder="Esempio: mi chiamo Christian, vivo a Bologna, mi interessano i tarocchi e la numerologia."></textarea>
+    <label for="model">Cervello (modello)</label>
+    <select id="model"></select>
+    <p class="note" id="modelnote"></p>
+    <label for="voice">Voce</label>
+    <select id="voice"></select>
+    <label for="rate">Velocità della voce</label>
+    <input type="range" id="rate" min="0.7" max="1.3" step="0.05">
+    <label class="chk"><input type="checkbox" id="speak"> Uriel risponde anche a voce</label>
+    <label class="chk"><input type="checkbox" id="hands"> Conversazione continua: dopo la risposta torna ad ascoltarti</label>
+    <label class="chk"><input type="checkbox" id="web"> Quando c'è internet, cerca anche online (dì "cerca…")</label>
+    <div class="row">
+      <button class="btn pri" id="save" type="button">Salva</button>
+      <button class="btn" id="test" type="button">Prova la voce</button>
+      <button class="btn" id="reset" type="button">Nuova conversazione</button>
+      <button class="btn" id="close" type="button">Chiudi</button>
+    </div>
+    <div class="row"><button class="btn" id="wipe" type="button">Cancella il cervello scaricato</button></div>
+    <p class="note" id="savenote"></p>
+    <p class="note" id="info"></p>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
