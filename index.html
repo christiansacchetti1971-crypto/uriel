@@ -55,7 +55,7 @@ button,textarea,input,select{font:inherit;color:inherit}
 .send svg{width:20px;height:20px}
 
 /* schermata di preparazione */
-.setup{position:fixed;inset:0;background:var(--bg);z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top)) max(6vw,18px) max(24px,env(safe-area-inset-bottom));text-align:center;gap:14px;overflow-y:auto}
+.setup{position:fixed;inset:0;background:var(--bg);z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top)) max(6vw,18px) max(24px,env(safe-area-inset-bottom));text-align:center;gap:14px;overflow-y:auto;justify-content:safe center}
 .setup.open{display:flex}
 .setup img{width:120px;height:120px;border-radius:50%;object-fit:cover}
 .setup h1{margin:0;font-size:24px}
@@ -65,6 +65,10 @@ button,textarea,input,select{font:inherit;color:inherit}
 .prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
 .ptext{font-size:13px;color:var(--dim);min-height:1.3em;max-width:420px}
 .err{color:var(--warn);font-size:14px;max-width:460px}
+.gbox{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:420px;border-top:1px solid var(--line);padding-top:16px;margin-top:4px}
+.gbox.first{border-top:0;padding-top:0;margin-top:0}.note2{border-top:1px solid var(--line);padding-top:16px;width:100%;max-width:420px}
+.gbox a,.panel a{color:var(--acc)}
+.gbox input,#gkey{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}
 
 .btn{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:transparent;cursor:pointer}
 .btn.pri{background:var(--ink);color:#000;border-color:var(--ink);font-weight:700}
@@ -113,8 +117,14 @@ button,textarea,input,select{font:inherit;color:inherit}
   <img src="face.jpg" alt="">
   <h1 id="sh">Preparo Uriel</h1>
   <p id="sp1">Uriel pensa direttamente dentro il tuo telefono. La prima volta deve scaricare il suo "cervello": serve il Wi-Fi e qualche minuto. Dopo funziona anche senza internet.</p>
+  <div class="gbox first">
+    <p><b>Il modo più semplice, senza scaricare niente:</b> usa Gemini di Google, gratis, con la ricerca su internet in tante lingue. Crea la chiave su <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (tocca "Create API key" e copiala), poi incollala qui.</p>
+    <input id="gkeySetup" type="text" placeholder="Incolla la chiave di Gemini" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Chiave di Gemini">
+    <button class="btn pri" id="usaG" type="button">Usa Gemini</button>
+  </div>
+  <p class="note2">Oppure scarica il cervello dentro il telefono, per usare Uriel anche senza internet:</p>
   <select id="setupModel" aria-label="Cervello da scaricare"></select>
-  <button class="btn pri" id="dl" type="button">Scarica e avvia</button>
+  <button class="btn" id="dl" type="button">Scarica e avvia</button>
   <div class="prog" id="prog"><i id="bar"></i></div>
   <div class="ptext" id="ptext"></div>
   <div class="err" id="err"></div>
@@ -124,6 +134,9 @@ button,textarea,input,select{font:inherit;color:inherit}
   <div class="sheet">
     <h2 id="ph">Impostazioni di Uriel</h2>
     <p class="hint">Tutto resta salvato su questo telefono.</p>
+    <label for="gkey">Chiave gratuita di Gemini (cervello online con ricerca)</label>
+    <input id="gkey" type="text" placeholder="Incolla la chiave da aistudio.google.com/apikey" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="note">Con internet Uriel pensa con Gemini e cerca sul web in italiano, inglese, cinese, russo e hindi, traducendo tutto. Senza internet usa il cervello scaricato nel telefono. Con la chiave gratuita Google può leggere le conversazioni: non dire a Uriel password o dati molto privati.</p>
     <label for="spec">Carattere e regole</label>
     <textarea id="spec"></textarea>
     <label for="me">Cose da sapere su di me</label>
@@ -137,7 +150,7 @@ button,textarea,input,select{font:inherit;color:inherit}
     <input type="range" id="rate" min="0.7" max="1.3" step="0.05">
     <label class="chk"><input type="checkbox" id="speak"> Uriel risponde anche a voce</label>
     <label class="chk"><input type="checkbox" id="hands"> Conversazione continua: dopo la risposta torna ad ascoltarti</label>
-    <label class="chk"><input type="checkbox" id="web"> Quando c'è internet, cerca anche online (dì "cerca…")</label>
+    <label class="chk"><input type="checkbox" id="web"> Quando c'è internet, cerca anche online (anche su Wikipedia in 5 lingue quando dici "cerca…")</label>
     <div class="row">
       <button class="btn pri" id="save" type="button">Salva</button>
       <button class="btn" id="test" type="button">Prova la voce</button>

@@ -24,21 +24,50 @@ const MODELLI = [
 
 /* Motori di ricerca online. Ognuno riceve la domanda e restituisce
    un testo breve e la fonte. Per aggiungerne uno basta un'altra voce. */
+const LINGUE_WIKI = [["it", "italiano"], ["en", "inglese"], ["zh", "cinese"], ["ru", "russo"], ["hi", "hindi"]];
+async function wikiEstratto(lang, titolo, signal) {
+  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&origin=*&titles=` + encodeURIComponent(titolo);
+  const p = (await (await fetch(u, { signal })).json()).query?.pages || {};
+  const x = Object.values(p)[0];
+  return x && x.extract ? x.extract.slice(0, 900) : "";
+}
 const MOTORI = [
   {
-    nome: "Wikipedia",
+    /* Wikipedia in cinque lingue: trova la voce in italiano (o in inglese)
+       e legge la stessa voce anche in inglese, cinese, russo e hindi.
+       La traduzione in italiano la fa il cervello di Uriel. */
+    nome: "Wikipedia in 5 lingue",
     async cerca(q, signal) {
-      const u = "https://it.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=2&srsearch=" + encodeURIComponent(q);
-      const r = await (await fetch(u, { signal })).json();
-      const titoli = (r.query?.search || []).map(s => s.title);
-      if (!titoli.length) return null;
-      const u2 = "https://it.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&format=json&origin=*&titles=" + encodeURIComponent(titoli.join("|"));
-      const p = (await (await fetch(u2, { signal })).json()).query?.pages || {};
-      const testo = Object.values(p).map(x => x.title + ": " + (x.extract || "").slice(0, 900)).join("\n\n");
-      return testo ? { testo, fonte: "Wikipedia: " + titoli.join(", ") } : null;
+      let base = "it", titolo = "";
+      for (const l of ["it", "en"]) {
+        const u = `https://${l}.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch=` + encodeURIComponent(q);
+        const t = (await (await fetch(u, { signal })).json()).query?.search?.[0]?.title;
+        if (t) { base = l; titolo = t; break; }
+      }
+      if (!titolo) return null;
+      const ul = `https://${base}.wikipedia.org/w/api.php?action=query&prop=langlinks&lllimit=500&format=json&origin=*&titles=` + encodeURIComponent(titolo);
+      const ll = Object.values((await (await fetch(ul, { signal })).json()).query?.pages || {})[0]?.langlinks || [];
+      const titoli = { [base]: titolo };
+      for (const x of ll) titoli[x.lang] = x["*"];
+      const pezzi = await Promise.all(LINGUE_WIKI.filter(([l]) => titoli[l]).map(async ([l, nome]) => {
+        try { const e = await wikiEstratto(l, titoli[l], signal); return e ? { l, nome, t: titoli[l], e } : null; } catch (err) { return null; }
+      }));
+      const ok = pezzi.filter(Boolean);
+      if (!ok.length) return null;
+      return {
+        testo: ok.map(x => `[Wikipedia in ${x.nome} · ${x.t}]\n${x.e}`).join("\n\n") + "\n\nI testi non italiani vanno tradotti in italiano; se le versioni dei vari paesi dicono cose diverse, fallo notare.",
+        fonte: "Wikipedia (" + ok.map(x => x.l).join(", ") + "): " + titolo,
+      };
     },
   },
 ];
+
+/* Cervello online gratuito: Gemini di Google, con la ricerca Google integrata.
+   Si usa quando c'è internet e nelle impostazioni c'è la chiave gratuita
+   (si crea su https://aistudio.google.com/apikey). Senza rete Uriel usa il
+   cervello scaricato nel telefono. */
+const GEMINI_MODELLI = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+const ISTRUZIONI_RICERCA = "Hai a disposizione la ricerca Google: usala per notizie, prezzi, orari, fatti recenti e ogni volta che non sei sicuro. Cerca in modo ampio, con più ricerche e in più lingue. Quando la persona chiede fonti estere o il punto di vista di altri paesi, o quando l'argomento riguarda Cina, Russia, India o il mondo, cerca anche in cinese, russo, hindi e inglese, includendo fonti di quei paesi (per esempio Baidu Baike, Xinhua, Global Times per la Cina; Yandex, TASS, RIA Novosti per la Russia; The Hindu, Times of India, Dainik Bhaskar per l'India) e confrontale con quelle italiane ed europee. Traduci sempre tutto in italiano e di' in breve da quale fonte e da quale paese viene ogni informazione.";
 
 /* ===================================================================== */
 
@@ -47,7 +76,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "" };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 let hist = [];
 try { hist = JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) {}
@@ -55,7 +84,9 @@ try { hist = JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) {}
 function salva() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
 function salvaStoria() { try { localStorage.setItem(HKEY, JSON.stringify(hist.slice(-40))); } catch (e) {} }
 
-let webllm = null, engine = null, motoreAttivo = null, busy = false, phase = "sleep";
+let webllm = null, engine = null, motoreAttivo = null, busy = false, phase = "sleep", ctrlGemini = null;
+const usaGemini = () => !!(cfg.gkey && navigator.onLine);
+const pronto = () => !!(engine || usaGemini());
 
 function go(p, label) {
   phase = p;
@@ -186,9 +217,9 @@ function avviaAscolto() {
 
 function tocco() {
   primeVoce();
-  if (!engine) { if (!$("setup").classList.contains("open")) apriSetup(); return; }
+  if (!pronto()) { if (!$("setup").classList.contains("open")) apriSetup(); return; }
   if (phase === "speak") { zittisci(); if (rec) { conv = true; avviaAscolto(); } return; }       /* interrompi e parla tu */
-  if (phase === "think") { try { engine.interruptGenerate(); } catch (e) {} zittisci(); go("idle", "Fermato."); return; }
+  if (phase === "think") { try { ctrlGemini && ctrlGemini.abort(); engine && engine.interruptGenerate(); } catch (e) {} zittisci(); go("idle", "Fermato."); return; }
   if (ascolto) { conv = false; try { rec.stop(); } catch (e) {} return; }                       /* hai finito: invia */
   if (!rec) { q.focus(); hint.textContent = "Qui il riconoscimento vocale non c'è: tocca il microfono della tastiera e detta."; return; }
   conv = cfg.hands; nienteSentito = 0; avviaAscolto();
@@ -209,19 +240,72 @@ $("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); con
 function pulisci(t) {
   return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/[*_#`>|~]+/g, "").replace(/\n{2,}/g, "\n").trim();
 }
-function istruzioni(extra) {
+function istruzioni(extra, online) {
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
   if (extra) s += "\n\n" + extra;
-  if (motoreAttivo && motoreAttivo.pensa) s += "\n/no_think";
+  if (online) s += "\n\n" + ISTRUZIONI_RICERCA + " Le tue risposte vengono lette ad alta voce: niente link, elenchi o simboli nel testo; puoi essere un po' più ampio solo quando riassumi una ricerca.";
+  else if (motoreAttivo && motoreAttivo.pensa) s += "\n/no_think";
   return s;
+}
+
+/* Chiede a Gemini e restituisce il testo man mano (onText) e le fonti trovate. */
+async function chiediGemini(sistema, storia, onText, signal) {
+  const contents = [];
+  for (const m of storia) {
+    const role = m.role === "assistant" ? "model" : "user";
+    const l = contents[contents.length - 1];
+    if (l && l.role === role) l.parts[0].text += "\n" + m.content; else contents.push({ role, parts: [{ text: m.content }] });
+  }
+  while (contents.length && contents[0].role !== "user") contents.shift();
+  let errore = "altro";
+  for (const modello of GEMINI_MODELLI) {
+    for (const conRicerca of [true, false]) {
+      const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: 900, temperature: 0.7 } };
+      if (conRicerca) body.tools = [{ google_search: {} }];
+      let r;
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modello}:streamGenerateContent?alt=sse`, {
+          method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey }, body: JSON.stringify(body),
+        });
+      } catch (e) { if (e.name === "AbortError") throw e; throw { codice: "rete" }; }
+      if (!r.ok) {
+        let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch (e) {}
+        if (r.status === 401 || r.status === 403 || (r.status === 400 && /api key|API_KEY/i.test(msg))) throw { codice: "chiave" };
+        errore = r.status === 429 ? "limite" : "altro";
+        if (r.status === 400 && conRicerca) continue;   /* riprova senza ricerca */
+        break;                                         /* prova il modello successivo */
+      }
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let buf = "", testo = ""; const fonti = new Map();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const riga = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!riga.startsWith("data:")) continue;
+          let j; try { j = JSON.parse(riga.slice(5)); } catch (e) { continue; }
+          const c = j.candidates?.[0];
+          const pezzo = (c?.content?.parts || []).map(x => x.text || "").join("");
+          if (pezzo) { testo += pezzo; onText(testo); }
+          for (const g of c?.groundingMetadata?.groundingChunks || []) if (g.web?.uri) fonti.set(g.web.uri, g.web.title || g.web.uri);
+        }
+      }
+      if (testo.trim()) return { testo, fonti: [...fonti.values()] };
+      errore = "vuoto"; break;
+    }
+  }
+  throw { codice: errore };
 }
 
 async function chiedi(testo) {
   testo = (testo || "").trim();
   if (!testo || busy) return;
-  if (!engine) { apriSetup(); return; }
+  if (!pronto()) { apriSetup(); return; }
+  const online = usaGemini();
   busy = true; send.disabled = true; zittisci();
   said.textContent = "Tu: " + testo; reply.textContent = ""; src.textContent = "";
   go("think", "Uriel ci pensa…");
@@ -229,11 +313,12 @@ async function chiedi(testo) {
   let extra = "", fonti = [];
   const loc = cercaLocale(testo);
   if (loc.length) { extra += "CONOSCENZE DAL TUO ARCHIVIO (usale se pertinenti):\n" + loc.map(s => "[" + s.modulo + " · " + s.titolo + "]\n" + s.testo.slice(0, 1400)).join("\n\n"); fonti.push(...loc.map(s => s.modulo + " · " + s.titolo)); }
-  if (cfg.web && navigator.onLine && RX_CERCA.test(testo)) {
+  const estero = /\b(cin[ae]s[ei]|cina|russ[aioe]|russia|india|indian[ioe]|estero|esteri|mondo|altri paesi)\b/i.test(testo);
+  if (cfg.web && navigator.onLine && (RX_CERCA.test(testo) || (online && estero))) {
     status.textContent = "Cerco online…";
     const w = await cercaOnline(testo);
     if (w) { extra += (extra ? "\n\n" : "") + "RISULTATI DELLA RICERCA ONLINE (riassumili con parole tue):\n" + w.testo; fonti.push(w.fonte); }
-    else extra += (extra ? "\n\n" : "") + "La ricerca online non ha trovato nulla: dillo con sincerità.";
+    else if (!online) extra += (extra ? "\n\n" : "") + "La ricerca online non ha trovato nulla: dillo con sincerità.";
     status.textContent = "Uriel ci pensa…";
   } else if (RX_CERCA.test(testo) && !navigator.onLine) {
     extra += (extra ? "\n\n" : "") + "La persona ha chiesto di cercare online ma ora non c'è internet: diglielo brevemente e rispondi con quello che sai.";
@@ -244,12 +329,7 @@ async function chiedi(testo) {
   const msgs = [{ role: "system", content: istruzioni(extra) }, ...storia];
 
   let tutto = "", detto = 0, iniziato = false;
-  try {
-    const stream = await engine.chat.completions.create({ messages: msgs, stream: true, temperature: 0.7, top_p: 0.9, max_tokens: 450 });
-    for await (const ch of stream) {
-      const d = ch.choices?.[0]?.delta?.content || "";
-      if (!d) continue;
-      tutto += d;
+  const mostra = () => {
       const vis = pulisci(tutto);
       reply.textContent = vis;
       /* parla frase per frase mentre la risposta arriva: niente attese */
@@ -257,6 +337,29 @@ async function chiedi(testo) {
         const resto = vis.slice(detto);
         const m = resto.match(/^[\s\S]*?[.!?…:;](\s|$)/);
         if (m && m[0].trim().length > 1) { if (!iniziato) { iniziato = true; go("speak", ""); } diciFrase(m[0]); detto += m[0].length; }
+      }
+  };
+  try {
+    let usato = false;
+    if (online) {
+      ctrlGemini = new AbortController();
+      try {
+        const g = await chiediGemini(istruzioni(extra, true), storia, t => { tutto = t; mostra(); }, ctrlGemini.signal);
+        tutto = g.testo; usato = true;
+        fonti.push(...g.fonti.slice(0, 5));
+      } catch (e) {
+        if (e && e.name === "AbortError") throw e;
+        if (e && e.codice === "chiave") { reply.textContent = "La chiave di Gemini non funziona: controllala nelle impostazioni."; }
+        if (!engine) throw e;
+        tutto = ""; detto = 0;            /* Gemini non risponde: uso il cervello del telefono */
+      } finally { ctrlGemini = null; }
+    }
+    if (!usato) {
+      const stream = await engine.chat.completions.create({ messages: msgs, stream: true, temperature: 0.7, top_p: 0.9, max_tokens: 450 });
+      for await (const ch of stream) {
+        const d = ch.choices?.[0]?.delta?.content || "";
+        if (!d) continue;
+        tutto += d; mostra();
       }
     }
     const out = pulisci(tutto);
@@ -266,7 +369,9 @@ async function chiedi(testo) {
     if (fonti.length) src.textContent = "Fonti: " + fonti.join(" · ");
   } catch (e) {
     hist.pop();
-    reply.textContent = "Qualcosa si è interrotto. Riprova tra un momento.";
+    reply.textContent = e && e.codice === "limite" ? "Per ora ho finito le risposte gratuite di Gemini. Riprova più tardi, oppure scarica il cervello nel telefono dalle impostazioni."
+      : e && e.codice === "chiave" ? "La chiave di Gemini non funziona: controllala nelle impostazioni."
+      : e && e.codice === "rete" ? "Non riesco a collegarmi a internet." : "Qualcosa si è interrotto. Riprova tra un momento.";
     console.error(e);
   }
   busy = false; send.disabled = false;
@@ -295,6 +400,7 @@ async function importaMotore() {
 }
 function apriSetup(msg) {
   $("setup").classList.add("open");
+  $("gkeySetup").value = cfg.gkey || "";
   riempiModelli($("setupModel"));
   $("err").textContent = msg || "";
 }
@@ -330,6 +436,19 @@ async function caricaModello(id, primaVolta) {
   }
 }
 $("dl").addEventListener("click", () => { primeVoce(); caricaModello($("setupModel").value, true); });
+function prontoGemini() {
+  $("setup").classList.remove("open"); go("idle", "");
+  if (!reply.textContent || /Preparo|cervello/i.test(reply.textContent)) reply.textContent = "Ciao, sono Uriel. Tocca il mio volto e parlami: ti ascolto, ti rispondo e torno ad ascoltarti.";
+  hint.textContent = rec ? "Tocca il volto per parlare · toccalo mentre parlo per interrompermi" : "Scrivi qui sotto, oppure detta con il microfono della tastiera";
+}
+$("usaG").addEventListener("click", () => {
+  primeVoce();
+  const k = $("gkeySetup").value.trim();
+  if (!k) { $("err").textContent = "Incolla prima la chiave di Gemini."; return; }
+  cfg.gkey = k; salva();
+  if (!navigator.onLine) { $("err").textContent = "Chiave salvata. Serve internet per usare Gemini."; return; }
+  prontoGemini();
+});
 
 /* ---------- impostazioni ---------- */
 const panel = $("panel");
@@ -341,11 +460,12 @@ function riempiVoci() {
 }
 if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {
+  $("gkey").value = cfg.gkey || "";
   $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("speak").checked = cfg.speak; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
-  $("info").textContent = "Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Motore: " + (motoreAttivo ? motoreAttivo.id : "non caricato") + ".";
+  $("info").textContent = "Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ".";
   panel.classList.add("open");
 }
 function chiudiP() { panel.classList.remove("open"); }
@@ -355,9 +475,9 @@ addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
 $("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; const s = cfg.speak; cfg.speak = true; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("save").addEventListener("click", () => {
   const nuovo = $("model").value;
-  Object.assign(cfg, { spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, speak: $("speak").checked, hands: $("hands").checked, web: $("web").checked });
+  Object.assign(cfg, { gkey: $("gkey").value.trim(), spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, speak: $("speak").checked, hands: $("hands").checked, web: $("web").checked });
   salva(); $("savenote").textContent = "Salvato.";
-  if (nuovo && motoreAttivo && nuovo !== motoreAttivo.id) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
+  if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);
 });
 $("reset").addEventListener("click", () => { hist = []; salvaStoria(); said.textContent = ""; src.textContent = ""; reply.textContent = "Ricominciamo da capo. Dimmi pure."; chiudiP(); });
@@ -372,14 +492,16 @@ $("wipe").addEventListener("click", async () => {
   if ("serviceWorker" in navigator) { try { await navigator.serviceWorker.register("sw.js"); } catch (e) {} }
   preparaAscolto();
   caricaConoscenze();
+  if (cfg.gkey) prontoGemini();
   if (!navigator.gpu) {
+    if (cfg.gkey) return;
     apriSetup("Questo browser non supporta WebGPU, che serve a Uriel per pensare dentro il telefono. Su iPhone serve iOS 26 o più recente, aperto da Safari.");
     $("dl").disabled = true; return;
   }
   try { await importaMotore(); }
-  catch (e) { apriSetup(navigator.onLine ? "Non riesco a caricare il motore. Riprova tra poco." : "La prima apertura richiede internet. Collegati al Wi-Fi e riapri Uriel."); $("dl").disabled = !navigator.onLine; return; }
+  catch (e) { if (cfg.gkey) return; apriSetup(navigator.onLine ? "Non riesco a caricare il motore. Riprova tra poco." : "La prima apertura richiede internet. Collegati al Wi-Fi e riapri Uriel."); $("dl").disabled = !navigator.onLine; return; }
   let inCache = false;
   if (cfg.model) { try { inCache = await webllm.hasModelInCache(cfg.model); } catch (e) {} }
   if (inCache) caricaModello(cfg.model, false);
-  else apriSetup();
+  else if (!cfg.gkey) apriSetup();
 })();

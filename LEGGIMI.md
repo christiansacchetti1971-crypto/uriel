@@ -1,7 +1,14 @@
 # Uriel — versione per iPhone, offline
 
-Uriel pensa dentro il telefono con un modello open source (motore WebLLM).
-Dopo il primo scaricamento funziona senza internet.
+Uriel ha due cervelli:
+- **Online, gratis: Gemini di Google**, con la ricerca Google integrata in più lingue
+  (italiano, inglese, cinese, russo, hindi) e traduzione in italiano. Serve una chiave
+  gratuita da https://aistudio.google.com/apikey, da incollare nelle impostazioni.
+- **Nel telefono: un modello open source (motore WebLLM)**, che dopo il primo
+  scaricamento funziona senza internet. Uriel lo usa quando manca la rete.
+
+Quando dici "cerca…", o quando parli di Cina, Russia, India o del mondo, Uriel legge
+anche la stessa voce di Wikipedia in cinque lingue e confronta le versioni.
 
 ## Metterlo sull'iPhone (una volta sola)
 
@@ -25,7 +32,8 @@ Poi, sull'iPhone:
 
 ## Dove si cambia cosa
 
-- `app.js`, in alto: carattere di Uriel, elenco dei modelli, motori di ricerca online.
+- `app.js`, in alto: carattere di Uriel, elenco dei modelli, motori di ricerca online,
+  modelli Gemini e istruzioni per la ricerca in più lingue.
 - `conoscenze/`: l'archivio personale. Ogni file è un modulo (vedi `uriel.json`)
   e va elencato in `conoscenze/indice.json`.
 - `sw.js`: quando cambi qualcosa, aumenta `VERSIONE` (uriel-2, uriel-3…)
