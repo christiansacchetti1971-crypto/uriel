@@ -503,6 +503,81 @@ function estraiCarte(n) {
   return [...scelte].map(i => { crypto.getRandomValues(c); return MAZZO[i] + (c[0] % 4 === 0 ? " (rovesciata)" : ""); });
 }
 
+/* ---------- immagini dei tarocchi ----------
+   Mazzo Rider-Waite (1909, illustrazioni di Pamela Colman Smith), di pubblico dominio,
+   preso da Wikimedia Commons. La prima volta che c'è internet le 78 immagini vengono
+   salvate nel telefono (sw.js), poi si vedono anche offline. */
+const IMG_MAGGIORI = [
+  [/\bMatto\b|\bFolle\b/, "00 Fool", "Fool"], [/\bBagatto\b|\bMago\b|\bBagatt/, "01 Magician", "Magician"],
+  [/\bPapessa\b|\bSacerdotessa\b/, "02 High Priestess", "High Priestess"], [/\bImperatrice\b/, "03 Empress", "Empress"],
+  [/\bImperatore\b/, "04 Emperor", "Emperor"], [/\bPapa\b|\bIerofante\b|\bGerofante\b/, "05 Hierophant", "Hierophant"],
+  [/\bAmanti\b|\bInnamorat[oi]\b/, "06 Lovers", "Lovers"], [/\bCarro\b/, "07 Chariot", "Chariot"],
+  [/\bForza\b/, "08 Strength", "Strength"], [/\bEremita\b/, "09 Hermit", "Hermit"],
+  [/\bRuota\b/, "10 Wheel of Fortune", "Wheel of Fortune"], [/\bGiustizia\b/, "11 Justice", "Justice"],
+  [/\bAppeso\b|\bImpiccato\b/, "12 Hanged Man", "Hanged Man"], [/\bMorte\b/, "13 Death", "Death"],
+  [/\bTemperanza\b/, "14 Temperance", "Temperance"], [/\bDiavolo\b/, "15 Devil", "Devil"],
+  [/\bTorre\b/, "16 Tower", "Tower"], [/\bStella\b/, "17 Star", "Star"], [/\bLuna\b/, "18 Moon", "Moon"],
+  [/\bSole\b/, "19 Sun", "Sun"], [/\bGiudizio\b/, "20 Judgement", "Judgement"], [/\bMondo\b/, "21 World", "World"]
+];
+const SEMI = { bastoni: ["Wands", "Wands"], coppe: ["Cups", "Cups"], spade: ["Swords", "Swords"], denari: ["Pents", "Pentacles"], pentacoli: ["Pents", "Pentacles"], monete: ["Pents", "Pentacles"] };
+const GRADI = { asso: 1, uno: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, fante: 11, paggio: 11, cavaliere: 12, cavallo: 12, regina: 13, dama: 13, re: 14 };
+const GRADI_EN = ["", "Ace", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Page", "Knight", "Queen", "King"];
+const RX_MINORE = /\b(asso|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|fante|paggio|cavaliere|cavallo|regina|dama|re) (?:di|dei|delle) (bastoni|coppe|spade|denari|pentacoli|monete)\b/gi;
+const urlCarta = f => "https://commons.wikimedia.org/wiki/Special:FilePath/" + encodeURIComponent(f) + "?width=360";
+/* trova le carte nominate in un testo, nell'ordine in cui compaiono */
+function carteNelTesto(t) {
+  const trovate = [];
+  for (const [rx, file, en] of IMG_MAGGIORI) {
+    /* gli Arcani Maggiori solo con la maiuscola: "il Mondo" è la carta, "il mondo" no */
+    const m = t.match(rx); if (m) trovate.push({ pos: m.index, nome: m[0], file: "RWS Tarot " + file + ".jpg", en: en + " tarot Rider-Waite" });
+  }
+  for (const m of t.matchAll(RX_MINORE)) {
+    const g = GRADI[m[1].toLowerCase()], s = SEMI[m[2].toLowerCase()];
+    trovate.push({ pos: m.index, nome: m[0], file: s[0] + String(g).padStart(2, "0") + ".jpg", en: GRADI_EN[g] + " of " + s[1] + " Rider-Waite" });
+  }
+  /* "Re di Coppe" non deve far comparire anche altre carte per sbaglio; tolgo i doppioni */
+  const viste = new Set();
+  return trovate.sort((a, b) => a.pos - b.pos).filter(c => !viste.has(c.file) && viste.add(c.file)).slice(0, 10);
+}
+const RX_TAROCCHI = /\b(tarocc\w*|carte|carta|arcan\w*|stesa|lettura)\b/i;
+const boxCarte = $("carte");
+function mostraCarte(carte) {
+  if (!boxCarte) return;
+  boxCarte.textContent = "";
+  boxCarte.hidden = !carte.length;
+  for (const c of carte) {
+    const fig = document.createElement("figure"), img = document.createElement("img"), cap = document.createElement("figcaption");
+    const rov = /rovesciat/i.test(c.nome);
+    img.alt = c.nome; img.loading = "eager"; img.src = urlCarta(c.file); if (rov) img.classList.add("rov");
+    /* se il nome del file non c'è, cerco la carta su Wikimedia Commons */
+    img.onerror = async () => {
+      if (img.dataset.cercata) { fig.classList.add("vuota"); return; }
+      img.dataset.cercata = "1";
+      try {
+        const j = await (await fetch("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=360&format=json&origin=*&gsrsearch=" + encodeURIComponent(c.en))).json();
+        const p = Object.values(j.query?.pages || {})[0]; const u = p?.imageinfo?.[0]?.thumburl;
+        if (u) img.src = u; else fig.classList.add("vuota");
+      } catch (e) { fig.classList.add("vuota"); }
+    };
+    cap.textContent = c.nome.replace(/^./, x => x.toUpperCase());
+    fig.append(img, cap);
+    fig.addEventListener("click", () => fig.classList.toggle("grande"));
+    boxCarte.appendChild(fig);
+  }
+}
+/* scarica una volta tutte le 78 immagini, così poi si vedono anche senza internet */
+function scaricaCarte() {
+  try { if (localStorage.getItem("uriel.carte") === "ok" || !navigator.onLine || !navigator.serviceWorker?.controller) return; } catch (e) { return; }
+  const tutte = [...IMG_MAGGIORI.map(x => "RWS Tarot " + x[1] + ".jpg"),
+    ...["Wands", "Cups", "Swords", "Pents"].flatMap(s => Array.from({ length: 14 }, (_, i) => s + String(i + 1).padStart(2, "0") + ".jpg"))];
+  (async () => {
+    let ok = 0;
+    for (const f of tutte) { try { await fetch(urlCarta(f), { mode: "no-cors" }); ok++; } catch (e) {} await new Promise(r => setTimeout(r, 150)); }
+    if (ok === tutte.length) try { localStorage.setItem("uriel.carte", "ok"); } catch (e) {}
+  })();
+}
+setTimeout(scaricaCarte, 15000);
+
 async function chiedi(testo) {
   testo = (testo || "").trim();
   if (!testo || busy) return;
@@ -510,6 +585,7 @@ async function chiedi(testo) {
   const online = usaGemini();
   busy = true; send.disabled = true; zittisci();
   said.textContent = "Tu: " + testo; reply.textContent = ""; src.textContent = "";
+  const carteDiPrima = boxCarte && !boxCarte.hidden;
   go("think", "Uriel ci pensa…");
 
   let extra = "", fonti = [];
@@ -529,8 +605,17 @@ async function chiedi(testo) {
 
   if (/\b(carte|carta|tarocc\w*|stesa)\b/i.test(testo) && /\b(tira|tirami|tirare|estrai|pesca|stesa|leggi|lettura)\w*/i.test(testo)) {
     const n = /\buna carta\b/i.test(testo) ? 1 : /\bcinque\b|\b5\b/.test(testo) ? 5 : 3;
-    extra += (extra ? "\n\n" : "") + "CARTE ESTRATTE DAVVERO A CASO DALL'APP DAI 78 TAROCCHI (usa queste, nell'ordine): " + estraiCarte(n).join("; ") + ".";
+    const estratte = estraiCarte(n);
+    extra += (extra ? "\n\n" : "") + "CARTE ESTRATTE DAVVERO A CASO DALL'APP DAI 78 TAROCCHI (usa queste, nell'ordine): " + estratte.join("; ") + ".";
+    /* le carte estratte compaiono subito sullo schermo, nell'ordine */
+    mostraCarte(estratte.map(e => { const c = carteNelTesto(e)[0]; return c && { ...c, nome: e }; }).filter(Boolean));
+  } else {
+    /* "fammi vedere la Torre": mostro le carte nominate nella domanda */
+    const chieste = RX_TAROCCHI.test(testo) || /\b(vedere|mostra|fammi vedere|immagin)\w*/i.test(testo) ? carteNelTesto(testo) : [];
+    mostraCarte(chieste);
   }
+  const contestoCarte = RX_TAROCCHI.test(testo) || carteDiPrima;
+  extra += (extra ? "\n\n" : "") + "IMMAGINI DEI TAROCCHI: l'app mostra da sola sullo schermo le immagini delle carte che nomini (mazzo Rider-Waite), anche senza internet. Non dire mai che non puoi mostrare o far vedere le carte: nominale con il loro nome italiano con la maiuscola, per esempio la Torre o il Tre di Coppe, e se serve di' che le trova sullo schermo.";
   hist.push({ role: "user", content: testo });
   const storia = hist.slice(-12);
   const msgs = [{ role: "system", content: istruzioni(extra) }, ...storia];
@@ -571,6 +656,8 @@ async function chiedi(testo) {
     }
     const out = pulisci(tutto);
     reply.textContent = out || "…";
+    /* se Uriel ha parlato di tarocchi e non c'erano carte estratte, mostro quelle che ha nominato */
+    if ((contestoCarte || RX_TAROCCHI.test(out)) && boxCarte && boxCarte.hidden) { const nominate = carteNelTesto(out); if (nominate.length) mostraCarte(nominate); }
     if (cfg.speak && out.slice(detto).trim()) { if (!iniziato) go("speak", ""); diciFrase(out.slice(detto)); }
     hist.push({ role: "assistant", content: out }); salvaStoria();
     const ricordi = [...tutto.matchAll(/^\s*\**RICORDA\**\s*:\s*(.+)$/gim)].map(m => m[1].replace(/[*_]+/g, "").trim()).filter(Boolean);

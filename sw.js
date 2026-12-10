@@ -1,6 +1,6 @@
 /* Uriel — tiene in memoria l'app per usarla senza internet.
    Quando cambi un file, aumenta il numero di VERSIONE così i telefoni prendono la novità. */
-const VERSIONE = "uriel-10";
+const VERSIONE = "uriel-11";
 // (il motore resta in una memoria separata che non si cancella ai cambi di versione)
 const BASE = ["./", "index.html", "app.js", "manifest.webmanifest", "face.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "conoscenze/indice.json"];
 
@@ -53,6 +53,19 @@ self.addEventListener("fetch", e => {
       if (r.ok) c.put(req, r.clone());
       return r;
     })());
+  }
+  /* immagini dei tarocchi da Wikimedia Commons: salvate per sempre, così si vedono offline.
+     La memoria "carte-uriel" non si cancella ai cambi di versione. */
+  if (url.hostname === "commons.wikimedia.org" && url.pathname.startsWith("/wiki/Special:FilePath/") || url.hostname === "upload.wikimedia.org") {
+    e.respondWith((async () => {
+      const c = await caches.open("carte-uriel");
+      const hit = await c.match(req, { ignoreVary: true });
+      if (hit) return hit;
+      const r = await fetch(req);
+      if (r.ok || r.type === "opaque") c.put(req, r.clone());
+      return r;
+    })());
+    return;
   }
   /* il resto (pesi del modello, Wikipedia) passa diretto: i pesi li conserva WebLLM da solo */
 });

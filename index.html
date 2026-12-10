@@ -48,6 +48,14 @@ button,textarea,input,select{font:inherit;color:inherit}
 /* risposta solo a voce: niente testo sotto il volto (si riattiva nelle impostazioni) */
 body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.testo) .status{display:none}
 .hint{font-size:13px;color:var(--dim);text-align:center}
+.carte{display:flex;gap:10px;justify-content:center;flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding:4px 2px;flex:none}
+.carte[hidden]{display:none}
+.carte figure{margin:0;flex:none;width:clamp(70px,22vw,120px);text-align:center;cursor:pointer;transition:width .25s}
+.carte figure.grande{width:min(70vw,300px)}
+.carte img{width:100%;aspect-ratio:7/12;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--card);display:block}
+.carte img.rov{transform:rotate(180deg)}
+.carte figure.vuota img{visibility:hidden}
+.carte figcaption{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.25}
 
 .bar{display:flex;gap:8px;align-items:flex-end;padding:10px max(4vw,14px) max(14px,env(safe-area-inset-bottom));max-width:760px;width:100%;margin:0 auto}
 .field{flex:1;display:flex;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px 6px 4px 16px;align-items:flex-end}
@@ -107,6 +115,7 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
   <div class="said" id="said"></div>
   <div class="reply" id="reply" aria-live="polite"></div>
   <div class="src" id="src"></div>
+  <div class="carte" id="carte" hidden aria-label="Carte dei tarocchi"></div>
   <div class="hint" id="hint"></div>
 </main>
 
