@@ -31,12 +31,28 @@ async function wikiEstratto(lang, titolo, signal) {
   const x = Object.values(p)[0];
   return x && x.extract ? x.extract.slice(0, 900) : "";
 }
+const RX_NOTIZIE = /\b(notizi\w*|news|ultim[ae] ora|cosa succede|che succede|novità|attualità|giornal\w*)\b/i;
+const RX_ESTERO = /\b(cin[ae]s[ei]|cina|russ[aioe]|russia|india|indian[ioe]|estero|esteri|mondo|altri paesi)\b/i;
+const RX_METEO = /\b(meteo|che tempo|tempo fa|tempo farà|piov\w*|pioggia|nevic\w*|neve|temperatura|gradi fuori|vento)\b/i;
+const METEO = { 0: "sereno", 1: "quasi sereno", 2: "poco nuvoloso", 3: "nuvoloso", 45: "nebbia", 48: "nebbia con brina", 51: "pioviggine leggera", 53: "pioviggine", 55: "pioviggine forte", 61: "pioggia leggera", 63: "pioggia", 65: "pioggia forte", 66: "pioggia gelata", 67: "pioggia gelata forte", 71: "neve leggera", 73: "neve", 75: "neve forte", 77: "nevischio", 80: "rovesci leggeri", 81: "rovesci", 82: "rovesci violenti", 85: "rovesci di neve", 86: "forti rovesci di neve", 95: "temporale", 96: "temporale con grandine", 99: "temporale con grandine forte" };
+/* JSONP: per i servizi che non permettono la lettura diretta dal browser */
+function jsonp(url, ms = 7000) {
+  return new Promise((res, rej) => {
+    const nome = "cb" + Date.now() + Math.floor(Math.random() * 1e6), sc = document.createElement("script");
+    const fine = () => { delete window[nome]; sc.remove(); clearTimeout(t); };
+    const t = setTimeout(() => { fine(); rej(new Error("timeout")); }, ms);
+    window[nome] = j => { fine(); res(j); };
+    sc.onerror = () => { fine(); rej(new Error("jsonp")); };
+    sc.src = url + "&callback=" + nome; document.head.appendChild(sc);
+  });
+}
 const MOTORI = [
   {
     /* Wikipedia in cinque lingue: trova la voce in italiano (o in inglese)
        e legge la stessa voce anche in inglese, cinese, russo e hindi.
        La traduzione in italiano la fa il cervello di Uriel. */
     nome: "Wikipedia in 5 lingue",
+    quando: t => RX_CERCA.test(t) || RX_ESTERO.test(t),
     async cerca(q, signal) {
       let base = "it", titolo = "";
       for (const l of ["it", "en"]) {
@@ -60,6 +76,74 @@ const MOTORI = [
       };
     },
   },
+  {
+    /* DuckDuckGo: risposte istantanee e definizioni, gratis e senza chiave */
+    nome: "DuckDuckGo",
+    async cerca(q) {
+      const j = await jsonp("https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&no_redirect=1&kl=it-it&q=" + encodeURIComponent(q));
+      const pezzi = [j.Answer, j.AbstractText && (j.Heading ? j.Heading + ": " : "") + j.AbstractText, j.Definition,
+        ...(j.RelatedTopics || []).flatMap(t => t.Text ? [t.Text] : (t.Topics || []).map(x => x.Text)).slice(0, 4)].filter(Boolean);
+      return pezzi.length ? { testo: pezzi.join("\n").slice(0, 1500), fonte: "DuckDuckGo" + (j.AbstractSource ? " (" + j.AbstractSource + ")" : "") } : null;
+    },
+  },
+  {
+    /* GDELT: notizie di tutto il mondo, in decine di lingue, aggiornate ogni 15 minuti */
+    nome: "Notizie dal mondo (GDELT)",
+    quando: t => RX_NOTIZIE.test(t) || RX_ESTERO.test(t),
+    async cerca(q, signal, testo) {
+      const parole = q.replace(/\b(notizie|ultime|news|oggi|cosa succede|che succede|novità|su|di|in|la|il|le|gli)\b/gi, " ").replace(/\s+/g, " ").trim();
+      if (!parole || parole.length < 3) return null;
+      let query = parole.split(" ").length > 1 ? `"${parole}"` : parole;
+      const paesi = [];
+      if (/cin[ae]|cines/i.test(testo)) paesi.push("sourcecountry:china");
+      if (/russ/i.test(testo)) paesi.push("sourcecountry:russia");
+      if (/india/i.test(testo)) paesi.push("sourcecountry:india");
+      if (paesi.length) query += " (" + paesi.join(" OR ") + ")";
+      const u = "https://api.gdeltproject.org/api/v2/doc/doc?mode=artlist&format=json&maxrecords=10&sort=datedesc&timespan=7d&query=" + encodeURIComponent(query);
+      const r = await fetch(u, { signal }); if (!r.ok) return null;
+      let j; try { j = JSON.parse(await r.text()); } catch (e) { return null; }
+      const art = (j.articles || []).slice(0, 8);
+      if (!art.length) return null;
+      return {
+        testo: art.map(a => `- ${a.title} (${a.domain}, ${a.sourcecountry || "?"}, lingua ${a.language || "?"}, ${String(a.seendate || "").slice(0, 8)})`).join("\n") + "\nSono titoli di giornali di vari paesi: traducili in italiano e di' da quale paese vengono.",
+        fonte: "GDELT: " + [...new Set(art.map(a => a.domain))].slice(0, 4).join(", "),
+      };
+    },
+  },
+  {
+    /* Open-Meteo: meteo gratuito e senza chiave */
+    nome: "Meteo (Open-Meteo)",
+    quando: t => RX_METEO.test(t),
+    async cerca(q, signal, testo) {
+      let lat, lon, luogo;
+      const m = testo.match(/\b(?:a|ad|in|per|su|di)\s+([A-Za-zÀ-ü][\wÀ-ü' -]{1,40}?)(?=[\s?.,!]*(?:domani|oggi|stasera|dopodomani|questa|$))/);
+      if (m) {
+        const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&name=" + encodeURIComponent(m[1].trim()), { signal })).json();
+        const x = g.results?.[0]; if (x) { lat = x.latitude; lon = x.longitude; luogo = x.name + (x.admin1 ? ", " + x.admin1 : ""); }
+      }
+      if (lat == null) {
+        const pos = await new Promise(res => { try { navigator.geolocation.getCurrentPosition(p => res(p), () => res(null), { timeout: 6000, maximumAge: 600000 }); } catch (e) { res(null); } });
+        if (!pos) return null; lat = pos.coords.latitude; lon = pos.coords.longitude; luogo = "dove ti trovi";
+      }
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto`;
+      const w = await (await fetch(u, { signal })).json();
+      const c = w.current || {}, d = w.daily || {};
+      const giorni = (d.time || []).map((t, i) => `${i === 0 ? "oggi" : i === 1 ? "domani" : "dopodomani"}: ${METEO[d.weather_code[i]] || "variabile"}, minima ${Math.round(d.temperature_2m_min[i])}, massima ${Math.round(d.temperature_2m_max[i])} gradi, pioggia ${d.precipitation_probability_max[i] ?? "?"}%`);
+      return { testo: `Meteo per ${luogo}. Adesso: ${METEO[c.weather_code] || "variabile"}, ${Math.round(c.temperature_2m)} gradi (percepiti ${Math.round(c.apparent_temperature)}), vento ${Math.round(c.wind_speed_10m)} km/h.\n` + giorni.join("\n"), fonte: "Open-Meteo" };
+    },
+  },
+  {
+    /* SearXNG: meta-motore libero. Funziona solo con un'istanza che permette le risposte JSON
+       (per esempio una tua): l'indirizzo si mette nelle impostazioni. */
+    nome: "SearXNG",
+    quando: () => !!cfg.searx,
+    async cerca(q, signal) {
+      const base = cfg.searx.replace(/\/+$/, "");
+      const j = await (await fetch(base + "/search?format=json&language=it&q=" + encodeURIComponent(q), { signal })).json();
+      const r = (j.results || []).slice(0, 6);
+      if (!r.length) return null;
+      return { testo: r.map(x => `- ${x.title}: ${(x.content || "").slice(0, 300)}`).join("\n"), fonte: "SearXNG: " + [...new Set(r.map(x => { try { return new URL(x.url).hostname; } catch (e) { return ""; } }))].filter(Boolean).slice(0, 4).join(", ") };
+    },  },
 ];
 
 /* Cervello online gratuito: Gemini di Google, con la ricerca Google integrata.
@@ -76,7 +160,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "" };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "", searx: "" };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
@@ -146,11 +230,14 @@ const RX_CERCA = /^\s*(cerca|cercami|ricerca|trova|trovami|guarda su internet|ce
 async function cercaOnline(domanda) {
   const qq = domanda.replace(RX_CERCA, "").replace(/[?.!]+$/, "").trim();
   if (!qq) return null;
-  for (const m of MOTORI) {
-    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 7000);
-    try { const r = await m.cerca(qq, ctrl.signal); if (r) return r; } catch (e) {} finally { clearTimeout(t); }
-  }
-  return null;
+  const scelti = MOTORI.filter(m => !m.quando || m.quando(domanda));
+  const ris = await Promise.all(scelti.map(async m => {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+    try { return await m.cerca(qq, ctrl.signal, domanda); } catch (e) { return null; } finally { clearTimeout(t); }
+  }));
+  const ok = ris.filter(Boolean);
+  if (!ok.length) return null;
+  return { testo: ok.map(r => "[" + r.fonte + "]\n" + r.testo).join("\n\n"), fonte: ok.map(r => r.fonte).join(" · ") };
 }
 
 /* ---------- voce in uscita (sintesi del telefono, funziona offline) ---------- */
@@ -383,8 +470,8 @@ async function chiedi(testo) {
   let extra = "", fonti = [];
   const loc = cercaLocale(testo);
   if (loc.length) { extra += "CONOSCENZE DAL TUO ARCHIVIO (usale se pertinenti):\n" + loc.map(s => "[" + s.modulo + " · " + s.titolo + "]\n" + s.testo.slice(0, 1400)).join("\n\n"); fonti.push(...loc.map(s => s.modulo + " · " + s.titolo)); }
-  const estero = /\b(cin[ae]s[ei]|cina|russ[aioe]|russia|india|indian[ioe]|estero|esteri|mondo|altri paesi)\b/i.test(testo);
-  if (cfg.web && navigator.onLine && (RX_CERCA.test(testo) || (online && estero))) {
+  const serveRete = RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || (online && RX_ESTERO.test(testo));
+  if (cfg.web && navigator.onLine && serveRete) {
     status.textContent = "Cerco online…";
     const w = await cercaOnline(testo);
     if (w) { extra += (extra ? "\n\n" : "") + "RISULTATI DELLA RICERCA ONLINE (riassumili con parole tue):\n" + w.testo; fonti.push(w.fonte); }
@@ -536,7 +623,7 @@ function riempiVoci() {
 }
 if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {
-  $("gkey").value = cfg.gkey || "";
+  $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || "";
   $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("speak").checked = cfg.speak; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
@@ -551,7 +638,7 @@ addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
 $("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; const s = cfg.speak; cfg.speak = true; voceMuta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("save").addEventListener("click", () => {
   const nuovo = $("model").value;
-  Object.assign(cfg, { gkey: $("gkey").value.trim(), spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, speak: $("speak").checked, hands: $("hands").checked, web: $("web").checked });
+  Object.assign(cfg, { gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, speak: $("speak").checked, hands: $("hands").checked, web: $("web").checked });
   salva(); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);
