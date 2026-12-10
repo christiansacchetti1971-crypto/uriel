@@ -554,12 +554,12 @@ function preparaAscolto() {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; micOk = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti. Attivali in Impostazioni › App › Safari › Microfono e in Impostazioni › Privacy › Riconoscimento vocale, oppure usa il microfono della tastiera."; }
     else if (e.error === "no-speech") { /* gestito in onend */ }
   };
-  rec.onend = () => { if (chiusoAMano) { chiusoAMano = false; return; } finisciAscolto(); };
+  rec.onend = () => finisciAscolto();
 }
 /* Safari su iPhone a volte non chiude il riconoscimento quando glielo chiedi e il microfono
    resta bloccato (anche la dettatura della tastiera non parte). Qui lo chiudiamo per forza:
    stop, poi abort, poi chiusura a mano se il telefono non risponde. */
-let tettoAscolto = null, forzaAscolto = null, chiusoAMano = false;
+let tettoAscolto = null, forzaAscolto = null;
 function fermaAscolto() {
   clearTimeout(silenzio); clearTimeout(forzaAscolto);
   if (!ascolto) return;
@@ -569,7 +569,8 @@ function fermaAscolto() {
     try { rec.abort(); } catch (e) {}
     forzaAscolto = setTimeout(() => {
       if (!ascolto) return;
-      chiusoAMano = true; finisciAscolto();
+      try { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; } catch (e) {}   /* il vecchio non deve più rispondere */
+      finisciAscolto();
       preparaAscolto();   /* il riconoscimento bloccato non si riusa: ne prepariamo uno nuovo */
     }, 700);
   }, 1200);
