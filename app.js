@@ -471,7 +471,7 @@ function diciFrase(t) {
   if (!parlando) { parlando = true; setTimeout(prossimaFrase, ultimoCancel && Date.now() - ultimoCancel < 400 ? 400 : 60); }
 }
 function prossimaFrase() {
-  if (fermaVoce || (!codaVoce.length && !prossimoAudio && !pezzoPiper)) { parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
+  if (fermaVoce || (!codaVoce.length && !prossimoAudio && !pezzoPiper)) { parlando = false; fineVoce = Date.now(); luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
   if (usaVocePiper()) { prossimaPiper(); return; }
   if (usaVoceGemini()) { prossimaGemini(); return; }
   if (!codaVoce.length) { prossimoAudio = null; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
@@ -589,7 +589,7 @@ const VAD_ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
 const VAD_LIB = "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.31/dist/";
 const WHISPER_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
 const WHISPER_MODELLO = "onnx-community/whisper-base";
-let vad = null, vadAttivo = false, vadCarico = null, parlaSopra = 0, inizioDuranteVoce = false, whisper = null, whisperCarico = null;
+let fineVoce = 0, vad = null, vadAttivo = false, vadCarico = null, parlaSopra = 0, inizioDuranteVoce = false, whisper = null, whisperCarico = null;
 function caricaScript(src) {
   return new Promise((ok, ko) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error("non carico " + src)); document.head.appendChild(sc); });
 }
@@ -604,13 +604,14 @@ async function preparaVad() {
       positiveSpeechThreshold: 0.5, negativeSpeechThreshold: 0.35, redemptionMs: 900, minSpeechMs: 350, preSpeechPadMs: 400,
       getStream: () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }),
       onFrameProcessed: pr => {
-        if (phase === "speak") { parlaSopra = pr.isSpeech > 0.9 ? parlaSopra + 1 : 0; if (parlaSopra >= 9) { parlaSopra = 0; zittisci(); go("listen", "Ti ascolto…"); inizioDuranteVoce = false; } }
-        else if (phase === "listen") energiaVolto(pr.isSpeech);
+        /* mentre Uriel parla il microfono non conta: sull'iPhone sentirebbe la sua stessa voce.
+           Per interromperlo si tocca il volto. */
+        if (phase === "listen" && !parlando) energiaVolto(pr.isSpeech);
       },
-      onSpeechStart: () => { inizioDuranteVoce = phase === "speak" || phase === "think"; if (!inizioDuranteVoce) go("listen", "Ti ascolto…"); },
+      onSpeechStart: () => { inizioDuranteVoce = parlando || busy || phase === "speak" || phase === "think" || Date.now() - fineVoce < 900; if (!inizioDuranteVoce) go("listen", "Ti ascolto…"); },
       onSpeechEnd: audio => {
         if (!vadAttivo) return;
-        if (inizioDuranteVoce && (phase === "speak" || phase === "think")) return;   /* era la voce di Uriel o un rumore mentre parlava */
+        if (inizioDuranteVoce || parlando || Date.now() - fineVoce < 900) return;   /* era la voce di Uriel o un rumore mentre parlava */
         if (busy) return;
         gestisciFrase(audio);
       },
@@ -682,7 +683,7 @@ async function avviaConversazione() {
     const v = await preparaVad();
     v.start(); vadAttivo = true; parlaSopra = 0;
     go("listen", "Ti ascolto…");
-    hint.textContent = "Parla quando vuoi · puoi interrompermi parlando · tocca il volto per chiudere";
+    hint.textContent = "Parla quando vuoi · tocca il volto mentre parlo per interrompermi";
     return true;
   } catch (e) {
     console.error(e); vadAttivo = false;
@@ -700,6 +701,8 @@ function tocco() {
   primeVoce();
   if (!pronto()) { if (!$("setup").classList.contains("open")) apriSetup(); return; }
   if (cfg.modoVad && navigator.mediaDevices?.getUserMedia) {
+    if (vadAttivo && (parlando || phase === "speak")) { zittisci(); fineVoce = Date.now(); go("listen", "Ti ascolto…"); return; }   /* tocco mentre parla: si ferma e ascolta */
+    if (vadAttivo && phase === "think") { try { ctrlGemini && ctrlGemini.abort(); engine && engine.interruptGenerate(); } catch (e) {} zittisci(); go("listen", "Fermato. Ti ascolto…"); return; }
     if (vadAttivo) { fermaConversazione(); return; }
     avviaConversazione().then(ok => { if (!ok) { cfg.modoVad = false; tocco(); cfg.modoVad = true; } });
     return;
@@ -763,6 +766,8 @@ function istruzioni(extra, online) {
 }
 
 /* Chiede a Gemini e restituisce il testo man mano (onText) e le fonti trovate. */
+/* diagnosi visibile nelle impostazioni: cosa è successo nell'ultima risposta */
+const diag = { cervello: "", fine: "", caratteri: 0, errore: "", ora: "" };
 async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricerca = true) {
   const contents = [];
   for (const m of storia) {
@@ -790,7 +795,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
         break;                                         /* prova il modello successivo */
       }
       const reader = r.body.getReader(), dec = new TextDecoder();
-      let buf = "", testo = ""; const fonti = new Map();
+      let buf = "", testo = "", fine = ""; const fonti = new Map();
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -801,11 +806,14 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
           if (!riga.startsWith("data:")) continue;
           let j; try { j = JSON.parse(riga.slice(5)); } catch (e) { continue; }
           const c = j.candidates?.[0];
-          const pezzo = (c?.content?.parts || []).map(x => x.text || "").join("");
+          if (c?.finishReason) fine = c.finishReason;
+          if (j.promptFeedback?.blockReason) fine = "bloccata: " + j.promptFeedback.blockReason;
+          const pezzo = (c?.content?.parts || []).map(x => x.thought ? "" : (x.text || "")).join("");
           if (pezzo) { testo += pezzo; onText(testo); }
           for (const g of c?.groundingMetadata?.groundingChunks || []) if (g.web?.uri) fonti.set(g.web.uri, g.web.title || g.web.uri);
         }
       }
+      diag.cervello = modello + (conRicerca ? " con ricerca" : ""); diag.fine = fine || "?"; diag.caratteri = testo.length;
       if (testo.trim()) return { testo, fonti: [...fonti.values()] };
       errore = "vuoto"; break;
     }
@@ -2025,6 +2033,7 @@ async function chiedi(testo) {
     extra += (extra ? "\n\n" : "") + "La persona ha chiesto di cercare online ma ora non c'è internet: diglielo brevemente e rispondi con quello che sai.";
   }
 
+  diag.ora = new Date().toLocaleTimeString("it-IT"); diag.errore = ""; diag.cervello = online ? "Gemini (in corso)" : "telefono"; diag.fine = ""; diag.caratteri = 0;
   const stesa = lettura(testo); let annuncioCarte = "";
   if (stesa) {
     const estratte = estraiIndici(stesa.pos.length).map(c => ({ ...c, nome: nomeCarta(c.i) + (c.rov ? " (rovesciata)" : ""), def: defCarta(c.i) }));
@@ -2089,6 +2098,7 @@ async function chiedi(testo) {
         if (!d) continue;
         tutto += d; mostra();
       }
+      diag.cervello = "nel telefono: " + (motoreAttivo ? motoreAttivo.id : "?"); diag.caratteri = tutto.length; diag.fine = "fine";
     }
     const out = correggiCarte(stesa ? etichetteCarte(pulisci(tutto)) : pulisci(tutto), letturaInCorso && stesa ? letturaInCorso.estratte : null);
     reply.textContent = (annuncioCarte ? annuncioCarte + "\n\n" : "") + (out || "…");
@@ -2110,6 +2120,7 @@ async function chiedi(testo) {
     reply.textContent = e && e.codice === "limite" ? "Per ora ho finito le risposte gratuite di Gemini. Riprova più tardi, oppure scarica il cervello nel telefono dalle impostazioni."
       : e && e.codice === "chiave" ? "La chiave di Gemini non funziona: controllala nelle impostazioni."
       : e && e.codice === "rete" ? "Non riesco a collegarmi a internet." : "Qualcosa si è interrotto. Riprova tra un momento.";
+    diag.errore = (e && (e.codice || e.message)) ? String(e.codice || e.message).slice(0, 100) : String(e).slice(0, 100);
     if (cfg.speak) { go("speak", ""); diciFrase(reply.textContent); }   /* lo schermo è nero: l'errore va detto a voce */
     console.error(e);
   }
@@ -2222,7 +2233,8 @@ function apriP() {
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
-  $("info").textContent = "Versione: " + versioneVisibile() + ". Voce in uso: " + statoVoce() + "." + (ultimoErroreTts ? " Ultimo errore della voce di Gemini: " + ultimoErroreTts + "." : "") + " Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ".";
+  const vi = voci();
+  $("info").textContent = "Versione: " + versioneVisibile() + ". Voce in uso: " + statoVoce() + ". Voci italiane nel telefono: " + (vi.length ? vi.map(nomeQualita).join(", ") : "nessuna") + ". Tono " + cfg.pitch + ", velocità " + cfg.rate + ". Conversazione naturale: " + (cfg.modoVad ? "attiva" : "spenta") + ". Ultima risposta (" + (diag.ora || "nessuna") + "): cervello " + (diag.cervello || "?") + ", fine " + (diag.fine || "?") + ", " + diag.caratteri + " caratteri" + (diag.errore ? ", errore " + diag.errore : "") + "." + (ultimoErroreTts ? " Ultimo errore della voce di Gemini: " + ultimoErroreTts + "." : "") + " Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ".";
   panel.classList.add("open");
 }
 function chiudiP() { panel.classList.remove("open"); }
