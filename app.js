@@ -2149,7 +2149,7 @@ function modelliDisponibili() {
 function riempiModelli(sel) {
   sel.textContent = "";
   for (const m of modelliDisponibili()) { const o = document.createElement("option"); o.value = m.id; o.textContent = m.nome; sel.appendChild(o); }
-  sel.value = cfg.model && [...sel.options].some(o => o.value === cfg.model) ? cfg.model : sel.options[0]?.value;
+  sel.value = cfg.model && [...sel.options].some(o => o.value === cfg.model) ? cfg.model : ([...sel.options].find(o => o.value === "Qwen3-1.7B-q4f16_1-MLC") || sel.options[0])?.value;
 }
 async function importaMotore() {
   if (webllm) return webllm;
@@ -2262,6 +2262,11 @@ $("save").addEventListener("click", () => {
   salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);
+});
+$("scaricaCerv").addEventListener("click", () => {
+  if (!webllm) { $("savenote").textContent = "Il motore per il cervello non si è caricato: serve Safari aggiornato e internet."; return; }
+  const id = $("model").value; if (!id) return;
+  primeVoce(); chiudiP(); $("setup").classList.add("open"); caricaModello(id, true);
 });
 $("reset").addEventListener("click", () => { hist = []; salvaStoria(); said.textContent = ""; src.textContent = ""; reply.textContent = "Ricominciamo da capo. Dimmi pure."; chiudiP(); });
 $("wipe").addEventListener("click", async () => {
