@@ -1,6 +1,6 @@
 /* Uriel — tiene in memoria l'app per usarla senza internet.
    Quando cambi un file, aumenta il numero di VERSIONE così i telefoni prendono la novità. */
-const VERSIONE = "uriel-7";
+const VERSIONE = "uriel-8";
 // (il motore resta in una memoria separata che non si cancella ai cambi di versione)
 const BASE = ["./", "index.html", "app.js", "manifest.webmanifest", "face.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "conoscenze/indice.json"];
 
@@ -30,11 +30,15 @@ self.addEventListener("fetch", e => {
 
   /* file dell'app: prima la copia locale, poi aggiorna in sottofondo */
   if (url.origin === location.origin) {
+    /* prima internet (così gli aggiornamenti arrivano subito), poi la copia locale se manca la rete */
     e.respondWith((async () => {
       const c = await caches.open(VERSIONE);
-      const hit = await c.match(req, { ignoreSearch: true });
-      const rete = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
-      return hit || (await rete) || (await c.match("index.html")) || Response.error();
+      try {
+        const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 4000);
+        const r = await fetch(req, { cache: "no-cache", signal: ctrl.signal }); clearTimeout(t);
+        if (r.ok) { c.put(req, r.clone()); return r; }
+      } catch (err) {}
+      return (await c.match(req, { ignoreSearch: true })) || (await c.match("index.html")) || Response.error();
     })());
     return;
   }

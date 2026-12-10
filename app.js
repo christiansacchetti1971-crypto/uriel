@@ -33,6 +33,7 @@ async function wikiEstratto(lang, titolo, signal) {
 }
 const RX_NOTIZIE = /\b(notizi\w*|news|ultim[ae] ora|cosa succede|che succede|novità|attualità|giornal\w*)\b/i;
 const RX_ESTERO = /\b(cin[ae]s[ei]|cina|russ[aioe]|russia|india|indian[ioe]|estero|esteri|mondo|altri paesi)\b/i;
+const RX_DOMANDA = /\?|^\s*(chi|cosa|che cos|quando|dove|quanto|quanti|quante|come mai|qual|quali|perch|dimmi|spiegami|parlami)\b/i;
 const RX_METEO = /\b(meteo|che tempo|tempo fa|tempo farà|piov\w*|pioggia|nevic\w*|neve|temperatura|gradi fuori|vento)\b/i;
 const METEO = { 0: "sereno", 1: "quasi sereno", 2: "poco nuvoloso", 3: "nuvoloso", 45: "nebbia", 48: "nebbia con brina", 51: "pioviggine leggera", 53: "pioviggine", 55: "pioviggine forte", 61: "pioggia leggera", 63: "pioggia", 65: "pioggia forte", 66: "pioggia gelata", 67: "pioggia gelata forte", 71: "neve leggera", 73: "neve", 75: "neve forte", 77: "nevischio", 80: "rovesci leggeri", 81: "rovesci", 82: "rovesci violenti", 85: "rovesci di neve", 86: "forti rovesci di neve", 95: "temporale", 96: "temporale con grandine", 99: "temporale con grandine forte" };
 /* JSONP: per i servizi che non permettono la lettura diretta dal browser */
@@ -52,7 +53,7 @@ const MOTORI = [
        e legge la stessa voce anche in inglese, cinese, russo e hindi.
        La traduzione in italiano la fa il cervello di Uriel. */
     nome: "Wikipedia in 5 lingue",
-    quando: t => RX_CERCA.test(t) || RX_ESTERO.test(t),
+    quando: t => RX_CERCA.test(t) || RX_ESTERO.test(t) || (!usaGemini() && RX_DOMANDA.test(t)),
     async cerca(q, signal) {
       let base = "it", titolo = "";
       for (const l of ["it", "en"]) {
@@ -160,7 +161,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "", searx: "" };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false, pitch: 0.95 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
@@ -247,8 +248,16 @@ function voceScelta() {
   const vs = voci();
   /* Su iPhone una voce scelta ma non scaricata resta muta: senza una scelta esplicita
      lasciamo decidere al telefono la sua voce italiana, che è sempre presente. */
-  if (!cfg.voice || voceMuta) return null;
-  return vs.find(v => v.name === cfg.voice) || null;
+  if (voceMuta) return null;
+  const scelta = cfg.voice && vs.find(v => v.name === cfg.voice);
+  if (scelta) return scelta;
+  /* voce calda e naturale: prima le voci italiane "migliorate/premium" scaricate nel telefono
+     (maschili come Luca prima, Uriel è un uomo), poi le voci normali. Se una voce non parte,
+     il controllo in prossimaFrase passa da solo alla voce di base. */
+  const loc = vs.filter(v => v.localService !== false);
+  const buona = x => /premium|enhanced|migliorat|neural|natural/i.test(x.name);
+  return loc.find(v => buona(v) && /luca|diego|cosimo|paolo|giorgio/i.test(v.name)) || loc.find(buona)
+    || loc.find(v => /luca/i.test(v.name)) || loc.find(v => /alice|federica|paola|emma/i.test(v.name)) || null;
 }
 let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, voceMuta = false, daSbloccare = "";
 
@@ -280,7 +289,7 @@ function prossimaFrase() {
   parlando = true; luce(true);
   const frase = codaVoce.shift();
   const u = new SpeechSynthesisUtterance(frase);
-  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 1; u.volume = 1;
+  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 0.95; u.pitch = cfg.pitch || 0.95; u.volume = 1;
   try { if (synth.paused) synth.resume(); } catch (e) {}
   let fatto = false, partita = false;
   const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
@@ -392,6 +401,7 @@ function pulisci(t) {
 function istruzioni(extra, online) {
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
+  s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
   if (extra) s += "\n\n" + extra;
   if (online) s += "\n\n" + ISTRUZIONI_RICERCA + " Le tue risposte vengono lette ad alta voce: niente link, elenchi o simboli nel testo; puoi essere un po' più ampio solo quando riassumi una ricerca.";
@@ -470,12 +480,13 @@ async function chiedi(testo) {
   let extra = "", fonti = [];
   const loc = cercaLocale(testo);
   if (loc.length) { extra += "CONOSCENZE DAL TUO ARCHIVIO (usale se pertinenti):\n" + loc.map(s => "[" + s.modulo + " · " + s.titolo + "]\n" + s.testo.slice(0, 1400)).join("\n\n"); fonti.push(...loc.map(s => s.modulo + " · " + s.titolo)); }
-  const serveRete = RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || (online && RX_ESTERO.test(testo));
+  /* con il cervello del telefono cerchiamo noi per lui a ogni domanda; Gemini cerca già da solo con Google */
+  const serveRete = RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || (online && RX_ESTERO.test(testo)) || (!online && RX_DOMANDA.test(testo));
   if (cfg.web && navigator.onLine && serveRete) {
     status.textContent = "Cerco online…";
     const w = await cercaOnline(testo);
     if (w) { extra += (extra ? "\n\n" : "") + "RISULTATI DELLA RICERCA ONLINE (riassumili con parole tue):\n" + w.testo; fonti.push(w.fonte); }
-    else if (!online) extra += (extra ? "\n\n" : "") + "La ricerca online non ha trovato nulla: dillo con sincerità.";
+    else if (!online && RX_CERCA.test(testo)) extra += (extra ? "\n\n" : "") + "La ricerca online non ha trovato nulla: dillo con sincerità e chiedi di riformulare.";
     status.textContent = "Uriel ci pensa…";
   } else if (RX_CERCA.test(testo) && !navigator.onLine) {
     extra += (extra ? "\n\n" : "") + "La persona ha chiesto di cercare online ma ora non c'è internet: diglielo brevemente e rispondi con quello che sai.";
@@ -617,14 +628,14 @@ $("usaG").addEventListener("click", () => {
 const panel = $("panel");
 function riempiVoci() {
   const sel = $("voice"), vs = voci(); sel.textContent = "";
-  { const o = document.createElement("option"); o.textContent = "Voce italiana del telefono (consigliata)"; o.value = ""; sel.appendChild(o); }
+  { const o = document.createElement("option"); o.textContent = "Automatica: la più calda disponibile (consigliata)"; o.value = ""; sel.appendChild(o); }
   const cur = voceScelta();
   for (const v of vs) { const o = document.createElement("option"); o.value = v.name; o.textContent = v.name + (v.localService ? "" : " (online)"); if (cur && cur.name === v.name) o.selected = true; sel.appendChild(o); }
 }
 if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {
   $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || "";
-  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("speak").checked = cfg.speak; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
+  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
@@ -638,8 +649,8 @@ addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
 $("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; const s = cfg.speak; cfg.speak = true; voceMuta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("save").addEventListener("click", () => {
   const nuovo = $("model").value;
-  Object.assign(cfg, { gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, speak: $("speak").checked, hands: $("hands").checked, web: $("web").checked });
-  salva(); $("savenote").textContent = "Salvato.";
+  Object.assign(cfg, { gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked });
+  salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);
 });
@@ -651,6 +662,7 @@ $("wipe").addEventListener("click", async () => {
 });
 
 /* ---------- avvio ---------- */
+document.body.classList.toggle("testo", !!cfg.testo);
 (async function avvio() {
   if ("serviceWorker" in navigator) { try { await navigator.serviceWorker.register("sw.js"); } catch (e) {} }
   preparaAscolto();
