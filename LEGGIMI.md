@@ -59,7 +59,8 @@ telefono (memoria del browser): usa "Scarica tutto" ogni tanto per farne una cop
 Nella scheda di un libro (Quaderno › libro › Pubblicazione) o a voce:
 - "Impagina il libro" apre l'anteprima di stampa, pagina per pagina: frontespizio, colophon, indice con
   i numeri di pagina, capitoli che iniziano a destra, margini a specchio, numeri di pagina e testatine,
-  bibliografia. "Stampa / PDF" stampa o salva il PDF nel formato scelto (15×21, A5, 17×24, 13×20, 12×19, A4).
+  bibliografia. "Salva PDF" crea il PDF direttamente sul telefono, nel formato scelto (15×21, A5, 17×24,
+  13×20, 12×19, A4), con il testo vero: si salva in File o si manda alla tipografia. "Stampa" usa la stampa dell'iPhone.
 - "Quante pagine fa il libro?" dice parole, pagine (a multipli di 4) e spessore del dorso.
 - "Suggerimenti per pubblicare il libro" (serve Gemini): valutazione, titoli, quarta di copertina,
   formato e prezzo, strade di pubblicazione in Italia, lista di controllo per la stampa.

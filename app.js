@@ -856,11 +856,11 @@ const paroleDi = libro => libro.capitoli.reduce((s, c) => s + c.testo.split(/\s+
 
 /* Impagina davvero il libro, pagina per pagina, nel formato scelto.
    Restituisce l'elemento con le pagine e i numeri utili. */
-function impagina(libro, dove) {
+function impagina(libro, dove, extraCls = "") {
   const f = formatoDi(libro);
   const m = { int: f.w >= 170 ? 22 : 19, est: f.w >= 170 ? 17 : 14, su: 17, giu: 19 };
   const corpoPt = f.w <= 120 ? 10 : f.w >= 210 ? 11.5 : 11;
-  const lista = document.createElement("div"); lista.className = "pg-lista";
+  const lista = document.createElement("div"); lista.className = "pg-lista " + extraCls;
   lista.style.cssText = `--w:${f.w}mm;--h:${f.h}mm;--int:${m.int}mm;--est:${m.est}mm;--su:${m.su}mm;--giu:${m.giu}mm;--corpo:${corpoPt}pt`;
   dove.textContent = ""; dove.appendChild(lista);
   let pag = null; const inizi = [];
@@ -928,7 +928,7 @@ function descriviPagine(libro, r) {
 /* anteprima di stampa a tutto schermo */
 const stampaBox = $("stampa");
 function apriStampa(libro) {
-  chiudiQuaderno();
+  chiudiQuaderno(); libroInStampa = libro;
   const sel = $("st-formato"); sel.textContent = "";
   for (const [k, v] of Object.entries(FORMATI)) { const o = document.createElement("option"); o.value = k; o.textContent = v.nome; sel.appendChild(o); }
   sel.value = Object.keys(FORMATI).find(k => FORMATI[k] === formatoDi(libro));
@@ -944,6 +944,63 @@ function apriStampa(libro) {
 }
 function chiudiStampa() { stampaBox.hidden = true; document.body.classList.remove("in-stampa"); }
 $("st-chiudi").addEventListener("click", chiudiStampa);
+/* PDF creato direttamente nel telefono, nel formato del libro, con il testo vero (non immagini).
+   Impagino con Times (come il PDF) e senza sillabazione automatica, poi copio la posizione
+   esatta di ogni parola nel PDF. */
+let libroInStampa = null;
+function caricaJsPDF() {
+  if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
+  return new Promise((ok, ko) => { const s = document.createElement("script"); s.crossOrigin = "anonymous"; s.src = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"; s.onload = () => ok(window.jspdf.jsPDF); s.onerror = () => ko({ codice: "jspdf" }); document.head.appendChild(s); });
+}
+const SOLO_LATINO = t => t.replace(/[‐‑‒]/g, "-").replace(/[^\x20-\x7E -ÿ–—‘’‚“”„•…€]/g, "");
+async function creaPDF(libro) {
+  const jsPDF = await caricaJsPDF();
+  const box = document.createElement("div"); box.className = "fuori"; document.body.appendChild(box);
+  try {
+    const finale = impagina(libro, box, "per-pdf");
+    const f = finale.f;
+    const doc = new jsPDF({ unit: "mm", format: [f.w, f.h], orientation: f.w > f.h ? "landscape" : "portrait", compress: true });
+    doc.setProperties({ title: libro.titolo, author: libro.autore || "Christian Sacchetti", creator: "Uriel" });
+    const pagine = [...finale.lista.querySelectorAll(".pg")];
+    pagine.forEach((pg, i) => {
+      if (i) doc.addPage([f.w, f.h], f.w > f.h ? "landscape" : "portrait");
+      const pr = pg.getBoundingClientRect(), k = f.w / pr.width;
+      const w = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const testo = n.nodeValue; if (!testo.trim()) continue;
+        const st = getComputedStyle(n.parentElement);
+        const px = parseFloat(st.fontSize);
+        const stile = (parseInt(st.fontWeight) >= 600 ? "bold" : "") + (st.fontStyle === "italic" ? "italic" : "");
+        doc.setFont("times", stile || "normal"); doc.setFontSize(px * k / 0.3528);
+        const c = (st.color.match(/\d+/g) || [0, 0, 0]).map(Number); doc.setTextColor(c[0], c[1], c[2]);
+        const maiusc = st.textTransform === "uppercase";
+        const re = /\S+/g; let m;
+        while ((m = re.exec(testo))) {
+          const rg = document.createRange(); rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+          const rr = rg.getClientRects(); if (!rr.length) continue;
+          const q = rr[0]; const parola = SOLO_LATINO(maiusc ? m[0].toUpperCase() : m[0]); if (!parola) continue;
+          doc.text(parola, (q.left - pr.left) * k, (q.top - pr.top + q.height * 0.8) * k);
+        }
+      }
+    });
+    return { blob: doc.output("blob"), n: pagine.length };
+  } finally { box.remove(); }
+}
+async function salvaPDF(libro) {
+  const b = $("st-pdf"), t0 = b.textContent; b.disabled = true; b.textContent = "Creo il PDF…";
+  try {
+    const { blob, n } = await creaPDF(libro);
+    const nome = (libro.titolo || "libro").replace(/[^\p{L}\p{N} ._-]+/gu, "").trim().slice(0, 60) + ".pdf";
+    const file = new File([blob], nome, { type: "application/pdf" });
+    $("st-info").textContent = `PDF pronto: ${n} pagine.`;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: libro.titolo }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  } catch (e) {
+    console.error(e);
+    $("st-info").textContent = e && e.codice === "jspdf" ? "Per creare il PDF la prima volta serve internet." : "Non sono riuscito a creare il PDF. Prova con Stampa.";
+  } finally { b.disabled = false; b.textContent = t0; }
+}
+$("st-pdf").addEventListener("click", () => libroInStampa && salvaPDF(libroInStampa));
 $("st-stampa").addEventListener("click", () => { const z = document.querySelector(".pg-lista"); const old = z && z.style.zoom; if (z) z.style.zoom = 1; window.print(); if (z) z.style.zoom = old; });
 
 /* suggerimenti editoriali e fonti: servono internet e Gemini (con la ricerca Google) */

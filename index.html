@@ -174,6 +174,8 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 .yvideo span{font-size:13px;color:var(--dim)}
 #yplayer{margin-top:12px}
 #yplayer iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+.pg-lista.per-pdf .pg{font-family:"Times New Roman",Times,serif}
+.pg-lista.per-pdf .pg-corpo p{hyphens:manual;-webkit-hyphens:manual}
 </style>
 </head>
 <body>
@@ -297,9 +299,10 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
   <div class="st-barra">
     <button class="btn" id="st-chiudi" type="button">‹ Chiudi</button>
     <select id="st-formato" aria-label="Formato di stampa"></select>
-    <button class="btn pri" id="st-stampa" type="button">Stampa / PDF</button>
+    <button class="btn pri" id="st-pdf" type="button">Salva PDF</button>
+    <button class="btn" id="st-stampa" type="button">Stampa</button>
     <p id="st-info"></p>
-    <p class="st-aiuto">Per il PDF: tocca Stampa, poi Condividi o "Salva come PDF". Le pagine bianche finali servono per arrivare a un multiplo di 4.</p>
+    <p class="st-aiuto">"Salva PDF" crea il PDF già nel formato del libro, da salvare in File o mandare alla tipografia. Le pagine bianche finali servono per arrivare a un multiplo di 4.</p>
   </div>
   <div id="st-pagine"></div>
 </section>
