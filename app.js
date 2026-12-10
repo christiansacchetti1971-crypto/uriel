@@ -161,7 +161,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 0.97, motoreVoce: "telefono", speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.85, pitch: 0.78, motoreVoce: "telefono", speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
 /* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
@@ -169,6 +169,9 @@ try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch
 if (cfg.voce3 !== true) { cfg.voce3 = true; cfg.pitch = 1; if (cfg.rate === 0.88) cfg.rate = 1; cfg.motoreVoce = "telefono"; }
 /* "leggermente più profonda": tono appena più basso e ritmo un po' più calmo, senza scendere sotto 0,96 */
 if (cfg.voce4 !== true) { cfg.voce4 = true; if (!cfg.pitch || cfg.pitch === 1) cfg.pitch = 0.97; if (!cfg.rate || cfg.rate === 1) cfg.rate = 0.94; }
+/* voce dell'arcangelo (richiesta di Christian del 10 dicembre): voce locale dell'iPhone,
+   Luca migliorata se c'è, tono 0,78, velocità 0,85, volume pieno */
+if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 0.78; cfg.rate = 0.85; cfg.motoreVoce = "telefono"; cfg.voice = ""; cfg.voceFissa = ""; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 /* aggiorno la frase sui tarocchi anche nel carattere salvato */
@@ -283,7 +286,9 @@ function voceScelta() {
   const robot = /eloquence|eddy|flo|grandma|grandpa|nonna|nonno|reed|rocko|sandy|shelley|bells|boing|bubbles|bad news|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|bahh|cellos|fred|junior|kathy|ralph/i;
   const loc = vs.filter(v => v.localService !== false && !robot.test(v.name) && !rotte.includes(idVoce(v)));
   const uomo = x => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(x.name);
-  const ord = [...loc].sort((a, b) => (uomo(b) - uomo(a)) || (qualita(b) - qualita(a)));  /* prima sempre le voci maschili */
+  const luca = x => /luca/i.test(x.name + " " + idVoce(x));
+  /* prima Luca (migliorata/premium prima della base), poi le altre voci maschili */
+  const ord = [...loc].sort((a, b) => (luca(b) - luca(a)) || (uomo(b) - uomo(a)) || (qualita(b) - qualita(a)));
   const v = ord[0] || null;
   if (v && cfg.voceFissa !== idVoce(v)) { cfg.voceFissa = idVoce(v); salva(); }
   return (voceCache = v);
