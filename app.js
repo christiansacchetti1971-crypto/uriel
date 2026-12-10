@@ -813,13 +813,26 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
   for (const modello of GEMINI_MODELLI) {
     for (const conRicerca of ricerca && ricercaFinita !== oggiISO() ? [true, false] : [false]) {
       const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: Math.max(maxTok, 8192), temperature: 0.7 } };  /* i modelli Gemini "pensano" e il pensiero consuma questo limite: se è basso la risposta si interrompe dopo poche parole */
+      /* RAPIDITÀ: i Gemini 3 di serie "pensano" a lungo prima di parlare (anche 30 secondi). Per una conversazione a voce basta poco. */
+      if (/^gemini-3/.test(modello)) body.generationConfig.thinkingConfig = { thinkingLevel: "low" };
       if (conRicerca) body.tools = [{ google_search: {} }];
+      /* se entro 15 secondi non arriva niente, lascio perdere questo tentativo e passo al successivo (senza ricerca o altro modello) */
+      const ctrl = new AbortController(); let scaduto = false;
+      const avanti = () => ctrl.abort();
+      if (signal) { if (signal.aborted) ctrl.abort(); else signal.addEventListener("abort", avanti, { once: true }); }
+      let timer = setTimeout(() => { scaduto = true; ctrl.abort(); }, 15000);
+      const pulisciTimer = () => { clearTimeout(timer); if (signal) signal.removeEventListener("abort", avanti); };
       let r;
       try {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modello}:streamGenerateContent?alt=sse`, {
-          method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey }, body: JSON.stringify(body),
+          method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey }, body: JSON.stringify(body),
         });
-      } catch (e) { if (e.name === "AbortError") throw e; throw { codice: "rete" }; }
+      } catch (e) {
+        pulisciTimer();
+        if (scaduto && !(signal && signal.aborted)) { diag.errore = modello + (conRicerca ? " con ricerca" : "") + ": nessuna risposta in 15 s"; errore = "lento"; if (conRicerca) continue; break; }
+        if (e.name === "AbortError") throw e; throw { codice: "rete" };
+      }
+      if (!r.ok) pulisciTimer();
       if (!r.ok) {
         let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch (e) {}
         if (r.status === 401 || r.status === 403 || (r.status === 400 && /api key|API_KEY/i.test(msg))) throw { codice: "chiave" };
@@ -832,8 +845,11 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
       }
       const reader = r.body.getReader(), dec = new TextDecoder();
       let buf = "", testo = "", fine = ""; const fonti = new Map();
+      let letto;
+      try {
       for (;;) {
-        const { value, done } = await reader.read();
+        letto = await reader.read();
+        const { value, done } = letto;
         if (done) break;
         buf += dec.decode(value, { stream: true });
         let i;
@@ -848,7 +864,15 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
           if (pezzo) { testo += pezzo; onText(testo); }
           for (const g of c?.groundingMetadata?.groundingChunks || []) if (g.web?.uri) fonti.set(g.web.uri, g.web.title || g.web.uri);
         }
+        if (testo) clearTimeout(timer);   /* la risposta è partita: niente più limite di tempo */
       }
+      } catch (e) {
+        pulisciTimer();
+        if (scaduto && !(signal && signal.aborted) && !testo.trim()) { diag.errore = modello + (conRicerca ? " con ricerca" : "") + ": nessuna risposta in 15 s"; errore = "lento"; if (conRicerca) continue; break; }
+        if (scaduto && testo.trim()) return { testo, fonti: [...fonti.values()] };
+        throw e;
+      }
+      pulisciTimer();
       diag.cervello = modello + (conRicerca ? " con ricerca" : ""); diag.fine = fine || "?"; diag.caratteri = testo.length;
       if (testo.trim()) return { testo, fonti: [...fonti.values()] };
       errore = "vuoto"; break;
@@ -2153,9 +2177,12 @@ async function chiedi(testo) {
     if (fonti.length) src.textContent = "Fonti: " + fonti.join(" · ");
   } catch (e) {
     hist.pop();
+    if (e && e.name === "AbortError") { diag.errore = "fermato da te"; await fineTurno(); return; }   /* l'hai fermato tu con un tocco: niente messaggio di errore */
     reply.textContent = e && e.codice === "limite" ? "Per oggi Google mi ha dato tutte le risposte gratuite. Domani si ricaricano da sole. Se vuoi che risponda anche senza Google, nelle impostazioni puoi scaricare il cervello nel telefono, con il Wi-Fi."
       : e && e.codice === "chiave" ? "La chiave di Gemini non funziona: controllala nelle impostazioni."
-      : e && e.codice === "rete" ? "Non riesco a collegarmi a internet." : "Qualcosa si è interrotto. Riprova tra un momento.";
+      : e && e.codice === "rete" ? "Non riesco a collegarmi a internet."
+      : e && e.codice === "lento" ? "Google in questo momento è troppo lento a rispondermi. Riprova tra poco."
+      : "Qualcosa si è interrotto. Riprova tra un momento.";
     diag.errore = (e && (e.codice || e.message)) ? String(e.codice || e.message).slice(0, 100) : String(e).slice(0, 100);
     if (cfg.speak) { go("speak", ""); diciFrase(reply.textContent); }   /* lo schermo è nero: l'errore va detto a voce */
     console.error(e);
