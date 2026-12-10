@@ -1,23 +1,562 @@
 {
  "titolo": "Il mio mazzo: Tarocchi Alchemici",
- "nota": "Il mazzo di Christian. Dai suoi documenti Master Tarocchi Alchemici e Progetto Tarocchi Alchemici. Le altre carte si aggiungono dalla scheda Il mio mazzo o dicendo a Uriel: la carta X nel mio mazzo significa…",
+ "nota": "Libretto dei 78 arcani di Christian Sacchetti (il PDF mandato in stampa). È il riferimento per nomi e significati delle carte nelle letture di Uriel.",
  "sezioni": [
   {
-   "titolo": "Il mazzo dei Tarocchi Alchemici",
-   "parole": "mazzo tarocchi alchemici regole stile linguaggio",
-   "testo": "I Tarocchi Alchemici sono il mazzo di Christian. Ogni carta ha: numero dell'arcano, lettera ebraica, fase lunare, tre glifi inferiori, il calcolo del nome, un rapporto musicale con la sua frequenza (sulla base di 432 Hz) e una chiave meditativa. Il linguaggio visivo è blu notte e oro antico, con geometrie celesti, cornice alchemica e il sigillo della spirale attraversata dal fulmine, che ritorna in tutte le carte: memoria in movimento e rivelazione che dà direzione. Il mazzo è un viaggio iniziatico: il Matto inaugura il percorso, il Mago trasforma il potenziale ricevuto in gesto consapevole."
+   "titolo": "Come si leggono i Tarocchi Alchemici",
+   "parole": "come leggere consultazione luce ombra domanda mazzo libretto regole",
+   "testo": "Libretto dei 78 arcani di Christian Sacchetti. Ogni scheda riporta il significato generale, la lettura in Luce e Ombra, i simboli e una domanda. Come iniziare: 1. formula una domanda aperta, per esempio: che cosa mi aiuterebbe a fare il primo passo? 2. Estrai una carta e osserva l'immagine prima di leggere le parole chiave. 3. Leggi Luce e Ombra insieme, con la carta dritta: la Luce esprime la qualità della carta, l'Ombra mostra come quella qualità può diventare eccessiva. 4. Scegli un piccolo gesto concreto in risposta alla domanda. I simboli: ogni scheda identifica i glifi alchemici, zodiacali o planetari, il sigillo originale e i dettagli che partecipano alla lettura; le spiegazioni dei sigilli e delle scene si riferiscono a questo mazzo. Il mazzo ha 22 Arcani Maggiori e quattro semi: Spade, Bastoni, Coppe e Denari, ciascuno con Asso, dal Due al Dieci, Principessa, Principe, Regina e Cavaliere."
+  },
+  {
+   "titolo": "Il retro comune delle carte",
+   "parole": "retro spirale fulmine firma TH",
+   "testo": "Il retro comune: la Spirale indica uno sviluppo per cicli, si torna vicino a un punto già attraversato con un'esperienza diversa. Il Fulmine attraversa il centro della spirale e rappresenta una svolta improvvisa dentro un processo graduale. La firma TH, la T dorata sovrapposta alla H nera in basso nell'ovale avorio, è la firma personale dell'autore."
   },
   {
    "titolo": "0 · Il Matto",
-   "parole": "matto zero aleph prima materia viaggio soglia",
-   "testo": "Il Matto, arcano 0, la Prima Materia. Formula del viaggio: dalla memoria nasce il seme; dal seme si apre la porta; dalla porta comincia il viaggio. Numero 0: il vuoto fertile, l'origine del possibile. Lettera ebraica Aleph, il respiro originario e il principio non ancora articolato. Calcolo: IL MATTO = 90, Aleph = 1, arcano 0: 90 + 1 + 0 = 91, poi 10, poi 1. Frequenza 648 Hz (432 per 3/2), nota Mi, la Quinta della Soglia. Fase lunare: luna nuova, ciò che è già presente ma non ancora visibile. Glifi: a sinistra il Vortice della Memoria (memoria profonda, acqua originaria, conoscenza che si rivela per gradi); al centro il Seme della Coscienza (potenziale vivente, unione di spirito e materia, nascita della possibilità); a destra la Porta della Stella (soglia, chiamata verso l'ignoto, direzione senza certezza). Altri elementi: il viandante di spalle (identità non ancora fissata, chiunque può iniziare il viaggio); spirale e fulmine; seme luminoso e uccello di luce (possibilità superiore e intuizione che precedono la ragione); mare, cristalli e mandala siderale (inconscio, materia grezza, campo delle possibilità). Dal progetto: energia del caos primordiale e del potenziale infinito, frequenza di liberazione e salto quantico, il Nulla da cui tutto si genera; simboli la spirale, Urano, l'elemento Aria. Chiave meditativa: «Accolgo il primo passo, anche senza conoscere tutta la strada.»",
-   "carta": 0
+   "parole": "il matto",
+   "testo": "Il Matto. Significato generale · Inizio e libertà Luce · Fiducia nel primo passo Ombra · Impulsività di fronte all’ignoto Simboli della carta - Triangolo con barra — È il segno alchemico dell’Aria. Richiama il respiro, la curiosità e la libertà di cambiare direzione. - Spirale sopra la mano — Una possibilità prende forma mentre il viandante si muove. - Cerchio con tratto obliquo — Il sigillo sulla roccia indica l’uscita da un confine conosciuto. - Piede sospeso e luce lontana — Il passo tra le rocce mostra il rischio dell’inizio. La luce all’orizzonte indica una direzione ancora da esplorare. In Luce, il viandante accetta che una parte del cammino si chiarirà dopo il primo passo. In Ombra, la fretta di partire gli fa trascurare il punto in cui dovrà appoggiare il piede. Domanda di lettura · Quale primo passo posso fare oggi, e che cosa mi conviene guardare prima di compierlo?",
+   "carta": 0,
+   "nome": "Il Matto"
   },
   {
-   "titolo": "1 · Il Mago",
-   "parole": "mago uno beth trasmutatore volontà manifestare",
-   "testo": "Il Mago, arcano 1, il Trasmutatore. Formula del viaggio: Ricevere, Ordinare, Manifestare. Numero 1: il primo atto cosciente, la capacità di dirigere le forze. Lettera ebraica Beth: casa, recipiente, dimora data all'energia. Calcolo: IL MAGO = 57, Beth = 2, arcano 1: 57 + 2 + 1 = 60, poi 6. Frequenza 540 Hz (432 per 5/4), nota Do diesis, la Terza della Manifestazione. Fase lunare: luna crescente iniziale, l'intenzione comincia a diventare visibile. Glifi: a sinistra il Sigillo del Ricevere (spirale-coppa rivolta verso l'interno, disponibilità a raccogliere luce e ispirazione); al centro il Sigillo dell'Ordinare (bussola delle quattro direzioni con seme luminoso, coordinamento delle forze interiori ed esteriori); a destra il Sigillo del Manifestare (porta cristallina aperta, passaggio dell'intenzione nella forma e nell'azione). Altri elementi: stella ottagonale e fascio verticale (la Camera della Causa, energia ordinata ricevuta dall'alto); glifo mercuriale alato (Mercurio del Passaggio, intuizione resa operativa); ruota dei quattro campi (equilibrio tra visione, materia, ricezione e azione); spirale e fulmine sul petto (la coscienza dà direzione alla potenza); quattro strumenti sull'altare: prisma dorato per il Fuoco, coppa lunare per l'Acqua, lama accordante per l'Aria, cubo minerale per la Terra; solido luminoso sospeso (il Vaso di Trasmutazione). Dal progetto: energia di creazione e trasmutazione alchemica, frequenza della volontà diretta e focalizzata, come in alto così in basso; simboli Mercurio, il caduceo di Ermete, Solve et Coagula. Chiave meditativa: «Ricevo la luce, ordino le forze, manifesto la forma.»",
-   "carta": 1
+   "titolo": "I · Il Mago",
+   "parole": "il mago",
+   "testo": "Il Mago. Significato generale · Volontà e azione Luce · Ingegno Ombra · Manipolazione Simboli della carta - Glifo di Mercurio — La falce sopra il cerchio e la croce richiama l’adattabilità e la precisione nell’uso di parole e strumenti. - Filo d’oro e ampolla — Ciò che è raccolto nel recipiente acquista una direzione quando il Mago lo solleva. - Due rombi e asse verticale — Il sigillo collega l’intenzione al gesto che la traduce in pratica. - Banco e strumenti — Il mortaio e gli altri utensili mostrano le risorse concrete a disposizione del Mago. In Luce, il Mago riconosce le risorse che ha già e le usa per dare forma a un’idea. In Ombra, la stessa abilità può diventare manipolazione quando usa le parole per orientare le scelte altrui senza dichiarare il proprio intento. Domanda di lettura · Quale risorsa ho già a disposizione per trasformare la mia intenzione in un gesto concreto?",
+   "carta": 1,
+   "nome": "Il Mago"
+  },
+  {
+   "titolo": "II · La Papessa",
+   "parole": "la papessa",
+   "testo": "La Papessa. Significato generale · Ascolto e intuizione Luce · Discernimento Ombra · Chiusura Simboli della carta - Triangolo rovesciato — È il segno alchemico dell’Acqua. Richiama la ricettività e l’ascolto. - Vasca e riflesso — L’acqua ferma permette di scorgere dettagli che il movimento confonderebbe. - Due curve e un punto — Il sigillo inciso nella pietra rappresenta l’attenzione che si raccoglie attorno a ciò che conta. - Cisterna e abito chiuso — Lo spazio raccolto suggerisce il silenzio in cui un’intuizione può emergere. In Luce, la Papessa si concede il tempo di distinguere ciò che osserva da ciò che immagina. In Ombra, la riservatezza diventa chiusura quando tace anche ciò che avrebbe bisogno di condividere. Domanda di lettura · Che cosa sto iniziando a capire, e di che cosa ho bisogno per dirlo ad alta voce?",
+   "carta": 2,
+   "nome": "La Papessa"
+  },
+  {
+   "titolo": "III · L’Imperatrice",
+   "parole": "l’imperatrice",
+   "testo": "L’Imperatrice. Significato generale · Creazione e crescita Luce · Nutrimento Ombra · Possessività Simboli della carta - Glifo di Venere — Il cerchio sopra la croce richiama la fertilità e la cura. - Semi e mani aperte — L’Imperatrice distribuisce ciò che può crescere e gli lascia spazio. - Radici incise sul muretto — Il sigillo rappresenta il lavoro che comincia sotto la superficie. - Alba e terrazzamenti — L’alba indica l’inizio della crescita. I filari e i frutti del frutteto mostrano ciò che una cura ripetuta può maturare. In Luce, l’Imperatrice offre tempo, risorse e spazio perché qualcosa possa svilupparsi. In Ombra, la cura diventa possessività quando pretende di decidere come e in quale direzione debba crescere ciò che ha fatto nascere. Domanda di lettura · Che cosa sto facendo crescere, e dove posso lasciargli più spazio?",
+   "carta": 3,
+   "nome": "L’Imperatrice"
+  },
+  {
+   "titolo": "IV · L’Imperatore",
+   "parole": "l’imperatore",
+   "testo": "L’Imperatore. Significato generale · Ordine e struttura Luce · Stabilità Ombra · Rigidità Simboli della carta - Glifo dell’Ariete — Le due corna richiamano l’iniziativa e la responsabilità di dirigere l’opera. - Filo a piombo — Offre un riferimento stabile per verificare la costruzione. - Quadrato attraversato da una verticale — Il sigillo unisce la solidità della base alla precisione della misura. - Fondamenta, arco e utensili — Le fondamenta sostengono l’opera. L’arco in costruzione mostra come strumenti e regole diano forma a un progetto. In Luce, l’Imperatore stabilisce regole e confini che permettono a un progetto di reggere. In Ombra, si aggrappa a quelle regole anche quando le circostanze chiedono di rivederle. Domanda di lettura · Quale regola sostiene il mio progetto, e quando dovrei rivederla?",
+   "carta": 4,
+   "nome": "L’Imperatore"
+  },
+  {
+   "titolo": "V · Il Papa",
+   "parole": "il papa",
+   "testo": "Il Papa. Significato generale · Tradizione e insegnamento Luce · Guida Ombra · Dogmatismo Simboli della carta - Glifo del Toro — Richiama la pazienza necessaria per acquisire un sapere attraverso la pratica. - Sfera armillare e strumenti di osservazione — Gli anelli rappresentano il cielo. Il maestro mostra agli allievi come orientarsi e i diversi strumenti suggeriscono modi di osservare e verificare ciò che si apprende. - Maestro e due allievi — Il gesto del maestro indirizza gli sguardi verso lo stesso oggetto di studio. - Arco tra due tratti — Il sigillo rappresenta il passaggio del sapere tra persone. In Luce, l’insegnamento dà all’allievo strumenti per esercitare il proprio giudizio. In Ombra, la lezione diventa una regola sottratta a ogni domanda. Domanda di lettura · Quale insegnamento posso mettere alla prova con la mia esperienza?",
+   "carta": 5,
+   "nome": "Il Papa"
+  },
+  {
+   "titolo": "VI · Gli Amanti",
+   "parole": "gli amanti",
+   "testo": "Gli Amanti. Significato generale · Unione e scelta Luce · Reciprocità Ombra · Dipendenza Simboli della carta - Glifo dei Gemelli — Richiama il dialogo tra due persone che possono contribuire in modi diversi. - Oro, argento e recipiente comune — I due metalli si incontrano grazie a un gesto scelto da entrambe le figure. - Due cerchi intrecciati — Il sigillo mostra due spazi distinti con una parte in comune. - Sguardi e colate simultanee — Le figure si guardano mentre agiscono. La scena lega la scelta reciproca alla responsabilità condivisa. In Luce, ciascuno contribuisce alla scelta comune. In Ombra, il bisogno di restare uniti può portare una persona a rinunciare alla propria voce. Domanda di lettura · Che cosa scelgo liberamente di condividere?",
+   "carta": 6,
+   "nome": "Gli Amanti"
+  },
+  {
+   "titolo": "VII · Il Carro",
+   "parole": "il carro",
+   "testo": "Il Carro. Significato generale · Direzione e slancio Luce · Padronanza Ombra · Forzatura Simboli della carta - Glifo del Cancro — Richiama la protezione di ciò che si porta con sé. - Cavallo chiaro e cavallo scuro — Rappresentano due spinte distinte che il conducente deve coordinare. - Redini e strada in curva — Le redini permettono di dosare lo slancio secondo il terreno. - Due archi e tratto obliquo — Il sigillo rappresenta la direzione mantenuta mentre il percorso cambia. In Luce, chi guida sa dosare lo slancio secondo il terreno. In Ombra, insiste sull’accelerazione quando servirebbe correggere la traiettoria. Domanda di lettura · Dove mi serve cambiare ritmo per tenere la direzione?",
+   "carta": 7,
+   "nome": "Il Carro"
+  },
+  {
+   "titolo": "VIII · La Giustizia",
+   "parole": "la giustizia",
+   "testo": "La Giustizia. Significato generale · Equilibrio e misura Luce · Equità Ombra · Severità Simboli della carta - Glifo della Bilancia — Richiama il confronto tra posizioni diverse. - Bilancia e peso di ferro — Invitano a verificare la misura prima di giudicare. - Libri e strumenti di misurazione — Richiamano la necessità di consultare riferimenti e verificare i fatti prima di decidere. - Linea tra due punti — Nel sigillo, i due punti rappresentano due parti valutate con lo stesso criterio. In Luce, la Giustizia considera i fatti e il loro contesto. In Ombra, applica il criterio con tanta severità da perdere di vista le circostanze. Domanda di lettura · Quale fatto devo ancora considerare prima di decidere?",
+   "carta": 8,
+   "nome": "La Giustizia"
+  },
+  {
+   "titolo": "IX · L’Eremita",
+   "parole": "l’eremita",
+   "testo": "L’Eremita. Significato generale · Ricerca e silenzio Luce · Chiarezza Ombra · Isolamento Simboli della carta - Glifo della Vergine — Richiama l’attenzione ai dettagli. - Lanterna e cristalli — La lanterna illumina un tratto di caverna e rivela venature e cristalli nella roccia. La ricerca procede per osservazioni circoscritte. - Triangolo con punto al centro — Il triangolo richiama la fiamma e il punto è la piccola luce che basta per vedere il prossimo passo. Se l’attenzione si restringe troppo, si perde di vista il resto. - Bastone e caverna — Il bastone sostiene il cammino. La caverna offre il silenzio necessario all’osservazione, con il rischio che il ritiro diventi isolamento. In Luce, la solitudine offre spazio per osservare e riflettere. In Ombra, il ritiro diventa isolamento quando impedisce di chiedere aiuto o confrontarsi. Domanda di lettura · Che cosa riesco a vedere meglio quando mi concedo silenzio?",
+   "carta": 9,
+   "nome": "L’Eremita"
+  },
+  {
+   "titolo": "X · La Ruota",
+   "parole": "la ruota",
+   "testo": "La Ruota. Significato generale · Ciclo e svolta Luce · Adattamento Ombra · Inerzia Simboli della carta - Glifo di Giove — Richiama le possibilità che si aprono quando cambiano le circostanze. - Ruota del mulino e acqua — La ruota trasforma in movimento la spinta dell’acqua. Il flusso mostra come ciò che arriva dall’esterno possa cambiare il ritmo. - Cerchio aperto con tre punti — Nel sigillo, i punti segnano momenti diversi dello stesso ciclo. L’apertura suggerisce che una nuova fase può modificare il corso degli eventi. In Luce, la Ruota invita a cambiare ritmo quando la situazione cambia. In Ombra, l’inerzia ci fa ripetere una risposta che ha già esaurito la sua utilità. Domanda di lettura · Quale abitudine posso modificare per rispondere a ciò che sta cambiando?",
+   "carta": 10,
+   "nome": "La Ruota"
+  },
+  {
+   "titolo": "XI · La Forza",
+   "parole": "la forza",
+   "testo": "La Forza. Significato generale · Coraggio e misura Luce · Autocontrollo Ombra · Prepotenza Simboli della carta - Glifo del Leone — Richiama il coraggio di esporsi e assumersi il peso di un gesto. - Leone e mano aperta — Il leone rappresenta la forza dell’istinto. La mano aperta indica un avvicinamento che lascia spazio alla risposta dell’animale. - Arco sopra un punto — Nel sigillo, l’arco contiene l’energia concentrata nel punto. In Luce, la forza si esprime con fermezza e misura. In Ombra, la sicurezza diventa prepotenza quando cerca di ottenere obbedienza. Domanda di lettura · Dove posso essere fermo senza impormi?",
+   "carta": 11,
+   "nome": "La Forza"
+  },
+  {
+   "titolo": "XII · L’Appeso",
+   "parole": "l’appeso",
+   "testo": "L’Appeso. Significato generale · Attesa e prospettiva Luce · Resa consapevole Ombra · Stallo Simboli della carta - Triangolo con la punta in basso — Il segno alchemico dell’Acqua richiama la disponibilità a ricevere una nuova impressione. - Figura capovolta e riflesso — Sospensione e riflesso presentano la stessa scena da due orientamenti. La pausa permette di cambiare punto di vista. - Linea verticale interrotta — Il sigillo visualizza una sospensione nel corso delle azioni. In Luce, sospendere una decisione lascia il tempo di rivederla. In Ombra, l’attesa diventa stallo quando si prolunga anche dopo che la situazione è chiara. Domanda di lettura · Che cosa posso vedere cambiando posizione prima di agire?",
+   "carta": 12,
+   "nome": "L’Appeso"
+  },
+  {
+   "titolo": "XIII · La Morte",
+   "parole": "la morte",
+   "testo": "La Morte. Significato generale · Fine e trasformazione Luce · Rinnovamento Ombra · Attaccamento Simboli della carta - Glifo dello Scorpione — Richiama la trasformazione che tocca ciò a cui si è più legati. - Ceppo e terreno bruciato — Mostrano che una forma di vita o una fase si è chiusa, lasciando tracce visibili. - Germoglio e luce dell’alba — Presentano un inizio possibile dentro le condizioni lasciate dalla fine. - Anello spezzato — Il sigillo rappresenta il punto in cui un ciclo si interrompe. In Luce, riconoscere una fine libera spazio per ciò che può nascere. In Ombra, l’attaccamento consuma energie nel tentativo di mantenere in vita una forma che ha concluso il suo corso. Domanda di lettura · Quale fase posso riconoscere come conclusa?",
+   "carta": 13,
+   "nome": "La Morte"
+  },
+  {
+   "titolo": "XIV · La Temperanza",
+   "parole": "la temperanza",
+   "testo": "La Temperanza. Significato generale · Dosaggio e armonia Luce · Integrazione Ombra · Squilibrio Simboli della carta - Freccia del Sagittario — Indica la direzione verso cui orientare il lavoro di trasformazione. - Flussi blu e ambra — Rappresentano qualità diverse che possono entrare nella stessa composizione se dosate con attenzione. - Recipiente di vetro e focolare — Il vetro rende visibile la mescolanza. Il fuoco ricorda che anche le condizioni in cui avviene l’unione vanno regolate. - Due linee convergenti verso un punto — Il sigillo rappresenta il luogo in cui due apporti diventano parte di una sola opera. In Luce, la Temperanza trova una proporzione che permette alle differenze di convivere. In Ombra, uno degli apporti prevale e rende instabile l’insieme. Domanda di lettura · A che cosa devo dare più spazio, e che cosa posso dosare meglio?",
+   "carta": 14,
+   "nome": "La Temperanza"
+  },
+  {
+   "titolo": "XV · Il Diavolo",
+   "parole": "il diavolo",
+   "testo": "Il Diavolo. Significato generale · Desiderio e vincolo Luce · Vitalità Ombra · Ossessione Simboli della carta - Glifo del Capricorno — Richiama il rapporto con la materia e con i limiti concreti del desiderio. - Specchio d’ossidiana — Fa emergere una parte del desiderio che la figura può riconoscere guardando il proprio riflesso. - Corna nel riflesso — Riprendono la figura caprina del Capricorno e danno forma alla componente istintiva del desiderio. - Bagliore rosso — Richiama l’energia che alimenta il desiderio, sia come vitalità sia come fissazione. - Manetta aperta e catena corta — In primo piano, il sigillo rappresenta il margine di scelta che si apre quando si riconosce un vincolo. In Luce, il desiderio dà energia a una scelta consapevole. In Ombra, l’ossessione riduce le possibilità finché tutto sembra dipendere dalla stessa cosa. Domanda di lettura · Questo desiderio amplia le mie possibilità o le restringe?",
+   "carta": 15,
+   "nome": "Il Diavolo"
+  },
+  {
+   "titolo": "XVI · La Torre",
+   "parole": "la torre",
+   "testo": "La Torre. Significato generale · Rottura e rivelazione Luce · Liberazione Ombra · Resistenza Simboli della carta - Glifo di Marte — Richiama l’urto che porta allo scoperto una tensione. - Torre di pietra — Rappresenta una struttura che finora ha sostenuto o protetto qualcosa. - Fulmine e fenditura illuminata — L’urto apre una frattura. La luce mostra ciò che le pareti tenevano nascosto. - Rettangolo spezzato da uno zigzag — Il sigillo concentra in un segno la rottura di una forma rigida. In Luce, la rottura libera spazio e rende visibile il problema. In Ombra, la resistenza mantiene in piedi a ogni costo una struttura già compromessa. Domanda di lettura · Che cosa è diventato visibile grazie a questa rottura?",
+   "carta": 16,
+   "nome": "La Torre"
+  },
+  {
+   "titolo": "XVII · La Stella",
+   "parole": "la stella",
+   "testo": "La Stella. Significato generale · Speranza e fiducia Luce · Ispirazione Ombra · Idealizzazione Simboli della carta - Glifo dell’Acquario — Le due onde richiamano ciò che può tornare a circolare dopo una fase di chiusura. - Stella a otto punte — Offre un riferimento luminoso nel paesaggio notturno. - Mani raccolte e acqua — La luce lontana si fa vicina nel riflesso. L’ispirazione prende forma in un gesto concreto. - Raggio e punto — Il sigillo unisce la direzione indicata dalla luce e il punto da cui muovere il primo passo. In Luce, la fiducia torna a orientare le scelte. In Ombra, si idealizza una possibilità fino a trascurare ciò che serve per realizzarla. Domanda di lettura · Quale gesto può dare forma alla mia speranza?",
+   "carta": 17,
+   "nome": "La Stella"
+  },
+  {
+   "titolo": "XVIII · La Luna",
+   "parole": "la luna",
+   "testo": "La Luna. Significato generale · Sogno e incertezza Luce · Immaginazione Ombra · Illusione Simboli della carta - Glifo dei Pesci — Richiama la sensibilità alle impressioni e alle immagini interiori. - Luna e riflessi — Una stessa luce appare diversamente sulle superfici d’acqua. La percezione cambia con il punto da cui osserviamo. - Canali e sentiero — I percorsi si intrecciano e la figura deve distinguere il terreno percorribile dai riflessi. - Due onde parallele — Il sigillo accosta ciò che si osserva e ciò che l’immaginazione aggiunge. In Luce, l’immaginazione suggerisce possibilità da esplorare. In Ombra, una sensazione può essere scambiata per un fatto. Domanda di lettura · Che cosa ho osservato, e che cosa sto immaginando?",
+   "carta": 18,
+   "nome": "La Luna"
+  },
+  {
+   "titolo": "XIX · Il Sole",
+   "parole": "il sole",
+   "testo": "Il Sole. Significato generale · Chiarezza e gioia Luce · Vitalità Ombra · Ostentazione Simboli della carta - Cerchio con punto centrale — Il glifo del Sole richiama la luce che rende visibili ciò che facciamo e ciò che condividiamo. - Grano disteso nell’aia — Il raccolto rende visibile il risultato di una cura protratta. - Due figure al lavoro — La gioia si esprime in un’attività e in un risultato condivisi. - Tre raggi sopra una linea — Il sigillo collega la luce al terreno su cui può produrre effetti. In Luce, la vitalità dà energia e rende più semplice condividere un risultato. In Ombra, il bisogno di attirare attenzione occupa lo spazio degli altri. Domanda di lettura · Che cosa sono felice di condividere?",
+   "carta": 19,
+   "nome": "Il Sole"
+  },
+  {
+   "titolo": "XX · Il Giudizio",
+   "parole": "il giudizio",
+   "testo": "Il Giudizio. Significato generale · Risveglio e scelta Luce · Responsabilità Ombra · Autocondanna Simboli della carta - Triangolo con la punta in alto — Il segno alchemico del Fuoco richiama l’impulso a rispondere a ciò che torna alla coscienza. - Campana e corda — Tirare la corda dà origine a un suono che si allarga. Una decisione porta conseguenze oltre il momento in cui viene presa. - Alba sulla cresta — La luce che torna rende leggibile una situazione prima in ombra. - Due archi concentrici — Il sigillo raffigura un richiamo che si propaga. In Luce, riconoscere una propria scelta permette di assumersene la responsabilità. In Ombra, il giudizio diventa autocondanna e impedisce di agire sul presente. Domanda di lettura · A che cosa posso rispondere concretamente oggi?",
+   "carta": 20,
+   "nome": "Il Giudizio"
+  },
+  {
+   "titolo": "XXI · Il Mondo",
+   "parole": "il mondo",
+   "testo": "Il Mondo. Significato generale · Compimento e unità Luce · Pienezza Ombra · Immobilità Simboli della carta - Glifo di Saturno — Richiama il tempo e i limiti che permettono a un’opera di compiersi. - Quattro settori — La fiamma, l’acqua, la pietra e i nastri al vento danno forma ai quattro elementi e mostrano il contributo di ciascuno all’insieme. - Albero al centro — Le radici tengono insieme il terreno. Il tronco e la chioma mostrano ciò che il percorso ha fatto crescere. - Cerchio con quattro stelle — Il sigillo raccoglie i quattro contributi in un’unica forma. In Luce, il compimento permette di riconoscere quanto si è costruito. In Ombra, l’attaccamento al risultato impedisce di iniziare un altro ciclo. Domanda di lettura · Che cosa posso considerare compiuto e portare con me nel prossimo ciclo? Il seme delle Spade Nel mazzo, le Spade corrispondono all’Aria. Il seme riguarda il pensiero, la parola, il discernimento e le scelte. Il glifo comune è il triangolo con la punta verso l’alto attraversato da una barra orizzontale.",
+   "carta": 21,
+   "nome": "Il Mondo"
+  },
+  {
+   "titolo": "Asso di Spade",
+   "parole": "asso di spade",
+   "testo": "Asso di Spade. Significato generale · Chiarezza e verità Luce · Lucidità Ombra · Taglio impulsivo Simboli della carta - Glifo dell’Aria — Richiama il pensiero che distingue ciò che prima appariva confuso. - Spada verticale — Indica una decisione che separa l’essenziale dal superfluo. - Nebbia e fessura luminosa — La luce rende visibile una direzione dentro l’incertezza. - Cerchio diviso da una verticale — Il sigillo rappresenta il discernimento che apre uno spazio prima indistinto. In Luce, riconoscere e dire una verità chiarisce la situazione. In Ombra, si usa la stessa lama per troncare una conversazione prima di aver ascoltato. Domanda di lettura · Quale fatto mi aiuterebbe a vedere la questione con chiarezza?",
+   "carta": 50,
+   "nome": "Asso di Spade"
+  },
+  {
+   "titolo": "Due di Spade",
+   "parole": "due di spade",
+   "testo": "Due di Spade. Significato generale · Pausa ed equilibrio Luce · Ascolto Ombra · Indecisione Simboli della carta - Glifo dell’Aria — Richiama le ragioni e le parole che entrano in gioco quando due posizioni si confrontano. - Due lame orizzontali — Tengono in sospeso la decisione e rappresentano due possibilità da soppesare. - Luna riflessa nell’acqua ferma — La luce indiretta richiama una situazione che si chiarisce osservandola con calma. L’acqua ferma suggerisce la quiete necessaria all’ascolto. - Due punti divisi da una linea — Il sigillo mantiene distinte le due posizioni mentre le si valuta. In Luce, la pausa permette di ascoltare e capire meglio entrambe le possibilità. In Ombra, rinviare la scelta diventa un modo di evitare le sue conseguenze. Domanda di lettura · Che cosa devo ancora ascoltare prima di scegliere?",
+   "carta": 51,
+   "nome": "Due di Spade"
+  },
+  {
+   "titolo": "Tre di Spade",
+   "parole": "tre di spade",
+   "testo": "Tre di Spade. Significato generale · Ferita e verità Luce · Elaborazione Ombra · Rimuginio Simboli della carta - Glifo dell’Aria — Richiama parole e pensieri che possono ferire oppure aiutare a dare un nome a ciò che è accaduto. - Tre lame nella roccia — Rendono visibili le ferite e invitano a riconoscerle. - Fenditure e luce tra le nuvole — Le crepe conservano la traccia dell’accaduto. La luce che filtra durante la pioggia suggerisce che si può cominciare a vedere ciò che è accaduto. - Tre tratti sotto un arco — Il sigillo rappresenta l’impatto di una verità su qualcosa che prima teneva insieme l’esperienza. In Luce, dare un nome alla ferita aiuta a elaborarla. In Ombra, ripetere la stessa scena nella mente rinnova il dolore. Domanda di lettura · A quale parte di ciò che è accaduto posso dare un nome oggi?",
+   "carta": 52,
+   "nome": "Tre di Spade"
+  },
+  {
+   "titolo": "Quattro di Spade",
+   "parole": "quattro di spade",
+   "testo": "Quattro di Spade. Significato generale · Riposo e recupero Luce · Raccoglimento Ombra · Evasione Simboli della carta - Glifo dell’Aria — È il pensiero che si calma dopo una fase intensa. - Quattro spade deposte — Le lame restano disponibili mentre si sospende l’azione. - Pietra e luce del mattino — La pietra offre una base stabile. La luce suggerisce che il tempo del riposo prepara il ritorno all’azione. - Tre tratti nel quadrato — Il quadrato delimita uno spazio di riposo. I tre tratti paralleli evocano un ritmo regolare ritrovato. In Luce, il riposo restituisce attenzione ed energia. In Ombra, si prolunga la pausa per evitare ciò che chiede una risposta. Domanda di lettura · Che cosa mi aiuterebbe a riposare abbastanza da poter riprendere?",
+   "carta": 53,
+   "nome": "Quattro di Spade"
+  },
+  {
+   "titolo": "Cinque di Spade",
+   "parole": "cinque di spade",
+   "testo": "Cinque di Spade. Significato generale · Conflitto e costo Luce · Consapevolezza Ombra · Accanimento Simboli della carta - Glifo dell’Aria — Richiama le parole e le ragioni che possono tenere vivo uno scontro. - Cinque spade sulla riva — Le lame a terra e quelle ancora dritte mostrano come un conflitto lasci conseguenze e tensioni irrisolte. - Vento e acqua — Il vento è l’elemento dominante e rende visibile il disordine del confronto. L’acqua suggerisce le emozioni che ne ricevono l’urto. - Pentagono spezzato — Il sigillo raffigura un equilibrio comune interrotto dallo scontro. In Luce, misurare il costo dello scontro permette di decidere se proseguirlo. In Ombra, l’accanimento dà più importanza all’ultima parola che a ciò che resta dopo. Domanda di lettura · Quanto mi costa continuare questo conflitto?",
+   "carta": 54,
+   "nome": "Cinque di Spade"
+  },
+  {
+   "titolo": "Sei di Spade",
+   "parole": "sei di spade",
+   "testo": "Sei di Spade. Significato generale · Passaggio e intesa Luce · Orientamento Ombra · Fuga Simboli della carta - Glifo dell’Aria — Indica la lucidità con cui si riconosce una direzione. - Tre figure sul traghetto — Il traghettatore orienta la barca. Una figura compie il passaggio, l’altra le offre compagnia. Chi guida, chi affronta il cambiamento e chi accompagna hanno ruoli diversi. - Sei spade e acqua del fiume — Le lame accompagnano il passaggio. Le esperienze e i pensieri maturati viaggiano con chi attraversa. - Sei punti divisi da una diagonale — Il sigillo distingue due sponde e suggerisce la traiettoria che le collega. In Luce, affrontare il passaggio con una direzione e un sostegno rende possibile il cambiamento. In Ombra, il movimento diventa fuga se serve soltanto a rimandare la questione. Domanda di lettura · Verso quale sponda mi sto muovendo, e chi può accompagnarmi?",
+   "carta": 55,
+   "nome": "Sei di Spade"
+  },
+  {
+   "titolo": "Sette di Spade",
+   "parole": "sette di spade",
+   "testo": "Sette di Spade. Significato generale · Strategia e riserva Luce · Accortezza Ombra · Inganno Simboli della carta - Aria — È la capacità di valutare le mosse prima di agire. - Sette spade e sfera luminosa — Le lame rappresentano risorse distinte. La sfera esprime la conoscenza unitaria che permette di coordinarle. - Punto nel quadrato — Il sigillo custodisce un’intenzione precisa entro confini definiti. In Luce, la riserva protegge una scelta in preparazione. In Ombra, trattenere informazioni può servire a ingannare chi ha bisogno di conoscerle. Domanda di lettura · Che cosa è prudente tenere per me, e che cosa è giusto condividere?",
+   "carta": 56,
+   "nome": "Sette di Spade"
+  },
+  {
+   "titolo": "Otto di Spade",
+   "parole": "otto di spade",
+   "testo": "Otto di Spade. Significato generale · Limite e percezione Luce · Discernimento Ombra · Blocco Simboli della carta - Aria — Riguarda il modo in cui il pensiero interpreta un ostacolo. - Otto lame e varco — Le spade marcano il limite. Il sentiero mostra lo spazio ancora praticabile. - Porta aperta — Il sigillo indica che un confine può conservare un passaggio. In Luce, si distingue il limite reale da quello presunto. In Ombra, l’idea di essere bloccati impedisce di esplorare le possibilità. Domanda di lettura · Quale margine d’azione ho già davanti?",
+   "carta": 57,
+   "nome": "Otto di Spade"
+  },
+  {
+   "titolo": "Nove di Spade",
+   "parole": "nove di spade",
+   "testo": "Nove di Spade. Significato generale · Inquietudine e pensiero Luce · Consapevolezza Ombra · Angoscia Simboli della carta - Aria — Richiama il pensiero che continua a muoversi nelle ore del silenzio. - Nove spade, panca vuota e luce notturna — La ripetizione delle lame raffigura un pensiero ricorrente. La panca offre un luogo dove fermarsi e osservarlo. La luce dalla finestra rivela quanto basta per distinguere una preoccupazione alla volta. - Tre archi concentrici — Il sigillo mostra un’inquietudine che si allarga quando le si dà continuamente attenzione. In Luce, riconoscere la preoccupazione consente di darle un nome. In Ombra, ogni ipotesi diventa una nuova ragione per allarmarsi. Domanda di lettura · Quale pensiero torna, e quale fatto posso verificare?",
+   "carta": 58,
+   "nome": "Nove di Spade"
+  },
+  {
+   "titolo": "Dieci di Spade",
+   "parole": "dieci di spade",
+   "testo": "Dieci di Spade. Significato generale · Fine e distacco Luce · Accettazione Ombra · Ostinazione Simboli della carta - Aria — Richiama il giudizio con cui si riconosce che una situazione ha esaurito il suo corso. - Dieci spade e ponte — Le lame segnano quanto si accumula lungo una fase. Il ponte indica la possibilità di lasciarla alle spalle. - Alba e cerchio sopra una linea — L’alba rende visibile il terreno dopo la tempesta. Nel sigillo, la linea segna una conclusione e il cerchio richiama il ciclo che può ricominciare. In Luce, il distacco restituisce energia. In Ombra, l’ostinazione mantiene vivo un conflitto concluso. Domanda di lettura · Che cosa posso smettere di trascinare con me?",
+   "carta": 59,
+   "nome": "Dieci di Spade"
+  },
+  {
+   "titolo": "Principessa di Spade",
+   "parole": "principessa di spade",
+   "testo": "Principessa di Spade. Significato generale · Curiosità e indagine Luce · Osservazione Ombra · Sospetto Simboli della carta - Aria e Terra — L’Aria pone domande. La Terra chiede di provarle attraverso osservazioni concrete. È la Terra dell’Aria. - Lama e superficie riflettente — La Principessa osserva come cambia ciò che vede a seconda dell’angolo. - Rombo con punto — Il sigillo raccoglie l’attenzione su un particolare da esaminare. In Luce, indagare significa verificare prima di concludere. In Ombra, la curiosità cerca conferme per un sospetto già formato. Domanda di lettura · Che cosa posso osservare direttamente?",
+   "carta": 60,
+   "nome": "Principessa di Spade"
+  },
+  {
+   "titolo": "Principe di Spade",
+   "parole": "principe di spade",
+   "testo": "Principe di Spade. Significato generale · Idea e movimento Luce · Prontezza Ombra · Dispersione Simboli della carta - Aria — Nel Principe il pensiero del seme si rafforza. È l’Aria dell’Aria. - Crinale, vento e progetti — Il percorso esposto mette alla prova le idee mentre passano all’azione. La spada indica la possibilità di scegliere fra direzioni diverse. - Tre raggi divergenti — Il sigillo mostra idee che si diramano dallo stesso punto. In Luce, il Principe sa orientarsi rapidamente tra opzioni. In Ombra, avvia troppe direzioni e disperde il proprio lavoro. Domanda di lettura · Quale delle mie idee merita di essere portata avanti per prima?",
+   "carta": 61,
+   "nome": "Principe di Spade"
+  },
+  {
+   "titolo": "Regina di Spade",
+   "parole": "regina di spade",
+   "testo": "Regina di Spade. Significato generale · Lucidità e autonomia Luce · Franchezza Ombra · Freddezza Simboli della carta - Aria e Acqua — L’Aria dà precisione alla parola. L’Acqua le permette di tenere conto di ciò che si prova. È l’Acqua dell’Aria. - Spada, piuma d’argento e Luna — La lama è il discernimento. La piuma suggerisce la misura delle parole e la Luna illumina la scena con luce riflessa. - Piuma nell’ovale — Il sigillo racchiude la chiarezza della parola entro il rispetto di un confine. In Luce, la Regina sa dire una verità rispettando l’interlocutore. In Ombra, la distanza che protegge il suo giudizio diventa freddezza. Domanda di lettura · Come posso dire ciò che penso lasciando spazio alla risposta?",
+   "carta": 62,
+   "nome": "Regina di Spade"
+  },
+  {
+   "titolo": "Cavaliere di Spade",
+   "parole": "cavaliere di spade",
+   "testo": "Cavaliere di Spade. Significato generale · Slancio e decisione Luce · Determinazione Ombra · Avventatezza Simboli della carta - Aria e Fuoco — L’Aria orienta il pensiero. Il Fuoco lo spinge all’azione. È il Fuoco dell’Aria. - Cavallo e spada sollevata — Il cavallo dà velocità al gesto. La spada indica la direzione scelta. - Linea nel chevron aperto — Il sigillo rappresenta una decisione che attraversa una soglia. In Luce, il Cavaliere agisce con decisione quando riconosce una direzione. In Ombra, lo slancio precede la valutazione del terreno e delle conseguenze. Domanda di lettura · Che cosa posso verificare prima di accelerare? Il seme dei Bastoni I Bastoni corrispondono al Fuoco. Nel mazzo rappresentano la spinta creativa, l’iniziativa e la capacità di sostenere un progetto. Il glifo del seme è il triangolo con la punta in alto.",
+   "carta": 63,
+   "nome": "Cavaliere di Spade"
+  },
+  {
+   "titolo": "Asso di Bastoni",
+   "parole": "asso di bastoni",
+   "testo": "Asso di Bastoni. Significato generale · Scintilla e inizio Luce · Ispirazione Ombra · Impulso Simboli della carta - Triangolo del Fuoco — Richiama l’energia che mette in moto una scelta. - Bastone in sospensione — Rappresenta una possibilità che ha appena preso forma. - Brace e cerchi di fuoco — Un punto di calore si diffonde nello spazio circostante, come un’idea che comincia a generare altre possibilità. In Luce, l’ispirazione trova un primo gesto. In Ombra, si agisce sull’impulso del momento senza valutare la direzione. Domanda di lettura · Quale primo gesto può dare forma alla mia idea?",
+   "carta": 22,
+   "nome": "Asso di Bastoni"
+  },
+  {
+   "titolo": "Due di Bastoni",
+   "parole": "due di bastoni",
+   "testo": "Due di Bastoni. Significato generale · Intento e direzione Luce · Iniziativa Ombra · Controllo Simboli della carta - Triangolo del Fuoco — Indica la volontà che orienta l’energia. - Due bastoni ai lati del passaggio — Delimitano il campo della scelta e lasciano libero il centro. - Soglia e orizzonte — La soglia è il passaggio dall’intenzione all’azione. L’orizzonte ricorda che una parte del percorso si chiarisce avanzando. In Luce, l’iniziativa dà una direzione al progetto. In Ombra, voler controllare ogni sviluppo impedisce di varcare la soglia. Domanda di lettura · Che cosa posso scegliere adesso?",
+   "carta": 23,
+   "nome": "Due di Bastoni"
+  },
+  {
+   "titolo": "Tre di Bastoni",
+   "parole": "tre di bastoni",
+   "testo": "Tre di Bastoni. Significato generale · Sviluppo e visione Luce · Fiducia Ombra · Dispersione Simboli della carta - Triangolo del Fuoco — Indica l’energia necessaria a far maturare un progetto. - Tre bastoni sui sostegni di pietra — Rappresentano tre parti distinte di un’opera che può avanzare su più fronti. - Germogli, fornace e scintille — I germogli rendono visibile lo sviluppo. La fornace raccoglie il calore perché produca una trasformazione. Le scintille mostrano dove l’energia può disperdersi. In Luce, la fiducia permette di dare tempo al progetto e osservarne gli sviluppi. In Ombra, l’attenzione salta fra possibilità senza approfondirne alcuna. Domanda di lettura · Quale parte del progetto ha bisogno della mia energia oggi?",
+   "carta": 24,
+   "nome": "Tre di Bastoni"
+  },
+  {
+   "titolo": "Quattro di Bastoni",
+   "parole": "quattro di bastoni",
+   "testo": "Quattro di Bastoni. Significato generale · Accordo e festa Luce · Condivisione Ombra · Conformismo Simboli della carta - Triangolo del Fuoco — Rappresenta il calore che si può condividere. - Quattro bastoni e cortile — I bastoni delimitano uno spazio comune. Il centro resta disponibile per l’incontro. - Lanterna e mosaico floreale — La luce sospesa segna il centro dell’incontro. Il fiore del mosaico raffigura un traguardo che può essere riconosciuto insieme. In Luce, il successo diventa un’occasione di incontro. In Ombra, il bisogno di appartenere spinge a uniformarsi. Domanda di lettura · Quale traguardo voglio riconoscere insieme a chi vi ha contribuito?",
+   "carta": 25,
+   "nome": "Quattro di Bastoni"
+  },
+  {
+   "titolo": "Cinque di Bastoni",
+   "parole": "cinque di bastoni",
+   "testo": "Cinque di Bastoni. Significato generale · Attrito e prova Luce · Confronto Ombra · Rivalità Simboli della carta - Triangolo del Fuoco — Indica l’energia che aumenta quando più volontà si misurano tra loro. - Cinque bastoni inclinati — Ogni inclinazione rappresenta una spinta diversa. La vicinanza delle traiettorie crea attrito. - Scintille — Rendono visibile il punto in cui il confronto può produrre una nuova idea o inasprirsi. In Luce, il confronto mette alla prova le idee e ne migliora alcune. In Ombra, prevale il bisogno di superare gli altri. Domanda di lettura · Che cosa posso imparare da chi propone una direzione diversa?",
+   "carta": 26,
+   "nome": "Cinque di Bastoni"
+  },
+  {
+   "titolo": "Sei di Bastoni",
+   "parole": "sei di bastoni",
+   "testo": "Sei di Bastoni. Significato generale · Riuscita e riconoscimento Luce · Merito Ombra · Vanità Simboli della carta - Triangolo del Fuoco — Richiama l’energia che ha sostenuto il lavoro fino al risultato. - Sei bastoni ai lati del percorso — Accompagnano il passaggio verso il luogo in cui il risultato diventa visibile. - Corona d’alloro — Dà forma al riconoscimento. La sua posizione sopra il percorso lega il premio al cammino compiuto. In Luce, si riconosce il merito e si condivide il risultato. In Ombra, l’applauso diventa più importante dell’opera. Domanda di lettura · Quale lavoro concreto merita di essere riconosciuto?",
+   "carta": 27,
+   "nome": "Sei di Bastoni"
+  },
+  {
+   "titolo": "Sette di Bastoni",
+   "parole": "sette di bastoni",
+   "testo": "Sette di Bastoni. Significato generale · Difesa e tenacia Luce · Fermezza Ombra · Chiusura Simboli della carta - Fuoco — Richiama l’energia necessaria a sostenere una posizione. - Sette bastoni sul promontorio — La posizione esposta mette alla prova la tenuta di ciò che si difende. Il bastone centrale indica il punto da presidiare. In Luce, la fermezza protegge ciò che conta. In Ombra, ogni divergenza sembra una minaccia. Domanda di lettura · Quale confine vale la pena difendere?",
+   "carta": 28,
+   "nome": "Sette di Bastoni"
+  },
+  {
+   "titolo": "Otto di Bastoni",
+   "parole": "otto di bastoni",
+   "testo": "Otto di Bastoni. Significato generale · Moto e messaggio Luce · Tempismo Ombra · Fretta Simboli della carta - Fuoco — È la spinta che accelera una situazione già in movimento. - Otto bastoni in volo e scie — Le direzioni convergenti indicano il movimento coordinato di azioni o messaggi. Le scie rendono visibile il ritmo. In Luce, si riconosce il momento giusto per agire. In Ombra, si accelera prima di aver chiarito dove andare. Domanda di lettura · Che cosa è pronto a partire adesso?",
+   "carta": 29,
+   "nome": "Otto di Bastoni"
+  },
+  {
+   "titolo": "Nove di Bastoni",
+   "parole": "nove di bastoni",
+   "testo": "Nove di Bastoni. Significato generale · Resistenza e vigilanza Luce · Costanza Ombra · Diffidenza Simboli della carta - Fuoco — È l’energia mantenuta viva dopo una prova. - Nove bastoni e torre di guardia — Le difese ricordano le esperienze già affrontate. La torre offre un punto da cui osservare. - Lampada — Rappresenta l’attenzione che si conserva quando la forza fisica diminuisce. In Luce, la vigilanza permette di tenere il passo. In Ombra, si rimane sulla difensiva anche quando il pericolo è passato. Domanda di lettura · Quale cautela mi serve ancora?",
+   "carta": 30,
+   "nome": "Nove di Bastoni"
+  },
+  {
+   "titolo": "Dieci di Bastoni",
+   "parole": "dieci di bastoni",
+   "testo": "Dieci di Bastoni. Significato generale · Carico e responsabilità Luce · Priorità Ombra · Sovraccarico Simboli della carta - Fuoco — Rappresenta l’energia necessaria a sostenere ciò che si è iniziato. - Dieci bastoni e carretto — Gli impegni separati diventano un carico comune. Il carretto invita a trovare un modo pratico per distribuirlo. - Strada al tramonto — Mostra che portare avanti un’opera richiede anche di riconoscere il limite delle proprie forze. In Luce, si distingue l’essenziale da ciò che si può delegare o lasciare. In Ombra, si assume ogni impegno come se fosse indispensabile. Domanda di lettura · Che cosa posso deporre senza abbandonare il mio obiettivo?",
+   "carta": 31,
+   "nome": "Dieci di Bastoni"
+  },
+  {
+   "titolo": "Principessa di Bastoni",
+   "parole": "principessa di bastoni",
+   "testo": "Principessa di Bastoni. Significato generale · Esplorazione e slancio Luce · Entusiasmo Ombra · Irrequietezza Simboli della carta - Terra e Fuoco — La Terra offre una base concreta all’energia del Fuoco. È la Terra del Fuoco. - Bastone ardente e germoglio — Il gesto di piantare porta l’entusiasmo a contatto con la terra. Il germoglio rappresenta un primo risultato da coltivare. In Luce, l’entusiasmo diventa esperienza. In Ombra, l’irrequietezza spinge a cambiare attività prima che qualcosa possa attecchire. Domanda di lettura · Quale piccola prova renderebbe concreta la mia curiosità?",
+   "carta": 32,
+   "nome": "Principessa di Bastoni"
+  },
+  {
+   "titolo": "Principe di Bastoni",
+   "parole": "principe di bastoni",
+   "testo": "Principe di Bastoni. Significato generale · Iniziativa e persuasione Luce · Inventiva Ombra · Incostanza Simboli della carta - Aria e Fuoco — L’Aria immagina percorsi possibili e il Fuoco mette in moto l’iniziativa. È l’Aria del Fuoco. - Mappa e bastone indicatore — I percorsi tracciati rendono condivisibile una visione. Il gesto del Principe indica una direzione. - Lampade — Illuminano il tavolo di lavoro e richiamano il valore di rendere chiaro il piano a chi vi partecipa. In Luce, una buona idea convince perché offre un percorso concreto. In Ombra, l’entusiasmo cambia oggetto prima che il piano prenda corpo. Domanda di lettura · Quale direzione posso spiegare con chiarezza e seguire con costanza?",
+   "carta": 33,
+   "nome": "Principe di Bastoni"
+  },
+  {
+   "titolo": "Regina di Bastoni",
+   "parole": "regina di bastoni",
+   "testo": "Regina di Bastoni. Significato generale · Presenza e calore Luce · Generosità Ombra · Invadenza Simboli della carta - Acqua e Fuoco — L’Acqua rende sensibile il calore del Fuoco ai bisogni altrui. È l’Acqua del Fuoco. - Focolare — Il fuoco raccolto nel camino offre calore a chi si avvicina. - Bastone fiorito — Mostra che l’energia diventa feconda quando alimenta qualcosa oltre sé stessa. In Luce, la Regina accoglie e incoraggia. In Ombra, vuole decidere di quanto calore o attenzione abbiano bisogno gli altri. Domanda di lettura · Come posso offrire sostegno lasciando all’altra persona la libertà di accoglierlo?",
+   "carta": 34,
+   "nome": "Regina di Bastoni"
+  },
+  {
+   "titolo": "Cavaliere di Bastoni",
+   "parole": "cavaliere di bastoni",
+   "testo": "Cavaliere di Bastoni. Significato generale · Azione e impeto Luce · Audacia Ombra · Temerarietà Simboli della carta - Fuoco — Nel Cavaliere l’impulso del seme si intensifica. È il Fuoco del Fuoco. - Cavallo e bastone acceso — Il cavallo dà velocità all’azione. Il bastone acceso mostra l’energia che il Cavaliere porta con sé. - Pianura vulcanica — Il terreno evidenzia il bisogno di leggere le condizioni anche quando la spinta ad avanzare è forte. In Luce, l’audacia apre una strada. In Ombra, la velocità rende più difficile vedere il rischio e correggere la rotta. Domanda di lettura · Quale condizione devo verificare prima di lanciarmi? Il seme delle Coppe Le Coppe corrispondono all’Acqua. Nel mazzo rappresentano la vita affettiva, l’ascolto, lo scambio e il modo in cui si accolgono le emozioni. Il glifo del seme è il triangolo con la punta rivolta in basso.",
+   "carta": 35,
+   "nome": "Cavaliere di Bastoni"
+  },
+  {
+   "titolo": "Asso di Coppe",
+   "parole": "asso di coppe",
+   "testo": "Asso di Coppe. Significato generale · Apertura e sentire Luce · Ricettività Ombra · Traboccamento Simboli della carta - Triangolo dell’Acqua — Richiama la disponibilità a ricevere e sentire. - Coppa e acqua che scende — La coppa raccoglie ciò che si prova. L’acqua che ne esce mostra che anche un contenitore ha un limite. - Cerchi sull’acqua — Un’emozione può estendersi oltre la situazione che l’ha suscitata. In Luce, si riconosce ciò che si prova e si sceglie come accoglierlo. In Ombra, l’intensità dell’emozione occupa tutto lo spazio. Domanda di lettura · Quale emozione chiede di essere ascoltata?",
+   "carta": 36,
+   "nome": "Asso di Coppe"
+  },
+  {
+   "titolo": "Due di Coppe",
+   "parole": "due di coppe",
+   "testo": "Due di Coppe. Significato generale · Incontro e scambio Luce · Reciprocità Ombra · Fusione Simboli della carta - Triangolo dell’Acqua — Rappresenta la sensibilità che permette l’incontro. - Due coppe distinte — Ciascuna rappresenta ciò che una persona può offrire e ricevere. - Guado e luce riflessa — L’acqua collega le due sponde. Il guado permette di raggiungere l’altro senza perdere il proprio punto di partenza. In Luce, lo scambio coinvolge entrambe le persone. In Ombra, il bisogno di vicinanza cancella le differenze. Domanda di lettura · Che cosa posso condividere conservando il mio spazio?",
+   "carta": 37,
+   "nome": "Due di Coppe"
+  },
+  {
+   "titolo": "Tre di Coppe",
+   "parole": "tre di coppe",
+   "testo": "Tre di Coppe. Significato generale · Gioia e comunione Luce · Condivisione Ombra · Eccesso Simboli della carta - Triangolo dell’Acqua — Rappresenta la gioia che si diffonde nel gruppo. - Tre coppe e tavola circolare — Le coppe occupano posti distinti attorno a un centro comune. - Rami fioriti — Richiamano il momento in cui un incontro porta qualcosa a fiorire. In Luce, la festa dà spazio a chi vi partecipa. In Ombra, si cerca nell’eccesso di prolungare un momento già compiuto. Domanda di lettura · Che cosa merita di essere festeggiato insieme?",
+   "carta": 38,
+   "nome": "Tre di Coppe"
+  },
+  {
+   "titolo": "Quattro di Coppe",
+   "parole": "quattro di coppe",
+   "testo": "Quattro di Coppe. Significato generale · Sosta e ascolto Luce · Introspezione Ombra · Apatia Simboli della carta - Triangolo dell’Acqua — Richiama l’ascolto di ciò che si muove sotto la superficie. - Quattro coppe raccolte — La disposizione regolare dà forma a una pausa e invita a osservare ciò che è già presente. - Finestra e lago immobile — La finestra offre un punto da cui osservare. La quiete del lago può essere raccoglimento o immobilità. In Luce, fermarsi permette di capire che cosa si desidera. In Ombra, la distanza rende indifferenti anche alle possibilità che si hanno davanti. Domanda di lettura · Che cosa emerge quando mi prendo un momento di silenzio?",
+   "carta": 39,
+   "nome": "Quattro di Coppe"
+  },
+  {
+   "titolo": "Cinque di Coppe",
+   "parole": "cinque di coppe",
+   "testo": "Cinque di Coppe. Significato generale · Perdita e memoria Luce · Elaborazione Ombra · Rimpianto Simboli della carta - Triangolo dell’Acqua — Richiama il tempo necessario per attraversare un sentimento di perdita. - Tre coppe rovesciate e due in piedi — Le prime mostrano ciò che è andato perduto. Le altre mostrano ciò che si può ancora custodire. - Riva bagnata e alba — Le tracce dell’accaduto restano visibili mentre arriva una luce nuova. In Luce, si dà un posto alla perdita e si riconosce ciò che resta. In Ombra, il rimpianto riporta continuamente al momento in cui qualcosa si è spezzato. Domanda di lettura · Che cosa posso custodire anche dopo questa perdita?",
+   "carta": 40,
+   "nome": "Cinque di Coppe"
+  },
+  {
+   "titolo": "Sei di Coppe",
+   "parole": "sei di coppe",
+   "testo": "Sei di Coppe. Significato generale · Ricordo e tenerezza Luce · Riconciliazione Ombra · Nostalgia Simboli della carta - Triangolo dell’Acqua — Richiama la memoria affettiva. - Sei coppe e fiori — Le coppe richiamano ricordi distinti. I fiori suggeriscono la cura con cui si può accogliere ciò che si ricorda. - Fontana e cortile — Il luogo familiare invita a guardare il passato. L’acqua che scorre ricorda che il presente continua a muoversi. In Luce, si recupera dal passato qualcosa che può nutrire il presente. In Ombra, la nostalgia rende difficile riconoscere ciò che il presente offre. Domanda di lettura · Quale ricordo posso portare nel presente con tenerezza?",
+   "carta": 41,
+   "nome": "Sei di Coppe"
+  },
+  {
+   "titolo": "Sette di Coppe",
+   "parole": "sette di coppe",
+   "testo": "Sette di Coppe. Significato generale · Desiderio e scelta Luce · Immaginazione Ombra · Illusione Simboli della carta - Triangolo dell’Acqua — Richiama il desiderio che dà colore a ciò che si immagina. - Sette coppe e bagliori diversi — Ogni coppa offre un richiamo. Le luci invitano a distinguere la possibilità concreta da ciò che seduce per un istante. - Grotta — Lo spazio chiuso concentra lo sguardo sui riflessi e mostra quanto sia facile perdervisi. In Luce, immaginare più possibilità aiuta a scegliere. In Ombra, si continua a fantasticare quando è il momento di verificare. Domanda di lettura · Quale possibilità voglio mettere alla prova?",
+   "carta": 42,
+   "nome": "Sette di Coppe"
+  },
+  {
+   "titolo": "Otto di Coppe",
+   "parole": "otto di coppe",
+   "testo": "Otto di Coppe. Significato generale · Distacco e ricerca Luce · Coraggio Ombra · Fuga Simboli della carta - Triangolo dell’Acqua — Richiama il valore affettivo di ciò che si lascia. - Otto coppe sulla riva — Rappresentano esperienze raccolte durante una fase che ora cambia. - Viandante e sentiero — La figura si allontana e avvia una ricerca di cui vede solo il primo tratto. In Luce, partire richiede il coraggio di riconoscere che una fase è finita. In Ombra, si parte per evitare una conversazione ancora necessaria. Domanda di lettura · Che cosa sto cercando quando scelgo di allontanarmi?",
+   "carta": 43,
+   "nome": "Otto di Coppe"
+  },
+  {
+   "titolo": "Nove di Coppe",
+   "parole": "nove di coppe",
+   "testo": "Nove di Coppe. Significato generale · Piacere e pienezza Luce · Gratitudine Ombra · Compiacimento Simboli della carta - Triangolo dell’Acqua — Indica la capacità di assaporare ciò che si è ricevuto. - Nove coppe su tre livelli — Le coppe disposte con ordine rendono visibile ciò che si è raccolto nel tempo. - Fontana — Il flusso suggerisce una pienezza che può ancora circolare. In Luce, si riconosce il valore di ciò che basta. In Ombra, la soddisfazione diventa motivo per ignorare ciò che accade attorno. Domanda di lettura · Di che cosa posso essere grato oggi?",
+   "carta": 44,
+   "nome": "Nove di Coppe"
+  },
+  {
+   "titolo": "Dieci di Coppe",
+   "parole": "dieci di coppe",
+   "testo": "Dieci di Coppe. Significato generale · Legame e armonia Luce · Appartenenza Ombra · Idealizzazione Simboli della carta - Triangolo dell’Acqua — Richiama gli affetti che tengono insieme una comunità. - Dieci coppe sulle due tavole — Il legame comune lascia posto a contributi e prospettive distinti. - Cortile e fiume — Il cortile protegge l’incontro. L’acqua ricorda che le relazioni condivise continuano a cambiare. In Luce, l’appartenenza permette di sentirsi accolti con le proprie differenze. In Ombra, si protegge un’immagine di armonia anche quando qualcuno ha bisogno di parlare. Domanda di lettura · Che cosa rende questo legame davvero accogliente?",
+   "carta": 45,
+   "nome": "Dieci di Coppe"
+  },
+  {
+   "titolo": "Principessa di Coppe",
+   "parole": "principessa di coppe",
+   "testo": "Principessa di Coppe. Significato generale · Sensibilità e scoperta Luce · Meraviglia Ombra · Ingenuità Simboli della carta - Terra e Acqua — La Terra dà un luogo concreto all’emozione. È la Terra dell’Acqua. - Coppa e conchiglia a spirale — La coppa rende osservabile ciò che emerge. La conchiglia rappresenta una piccola scoperta concreta che suscita meraviglia. - Estuario — È la soglia in cui una piccola esperienza incontra una corrente più ampia. In Luce, la meraviglia apre la curiosità. In Ombra, si attribuisce subito un significato certo alla prima impressione. Domanda di lettura · Quale sorpresa posso osservare prima di interpretarla?",
+   "carta": 46,
+   "nome": "Principessa di Coppe"
+  },
+  {
+   "titolo": "Principe di Coppe",
+   "parole": "principe di coppe",
+   "testo": "Principe di Coppe. Significato generale · Ascolto e immaginazione Luce · Empatia Ombra · Mutevolezza Simboli della carta - Aria e Acqua — L’Aria dà parole e forma a ciò che si sente. È l’Aria dell’Acqua. - Vela e vento — La vela si orienta secondo il vento. Il Principe coglie le variazioni di un sentimento per trovare come accoglierlo. - Coppa singola — Indica l’emozione a cui si può dare attenzione anche mentre il contesto cambia. In Luce, il Principe ascolta e sa tradurre un’impressione in parole. In Ombra, segue ogni mutamento d’umore come una nuova direzione definitiva. Domanda di lettura · Quali parole descrivono davvero ciò che sto sentendo?",
+   "carta": 47,
+   "nome": "Principe di Coppe"
+  },
+  {
+   "titolo": "Regina di Coppe",
+   "parole": "regina di coppe",
+   "testo": "Regina di Coppe. Significato generale · Intuizione e cura Luce · Comprensione Ombra · Assorbimento Simboli della carta - Triangolo dell’Acqua — Nella Regina si esprime l’Acqua dell’Acqua, una ricettività capace di percepire sfumature. - Coppa tenuta ferma — La cura offre uno spazio in cui un sentimento può essere accolto. - Acqua profonda e riflessi — Invitano a distinguere ciò che si percepisce dagli stati d’animo che si raccolgono dagli altri. In Luce, si comprende e si accoglie. In Ombra, si assorbono emozioni altrui fino a confonderle con le proprie. Domanda di lettura · Quale emozione è mia, e quale sto raccogliendo dall’ambiente?",
+   "carta": 48,
+   "nome": "Regina di Coppe"
+  },
+  {
+   "titolo": "Cavaliere di Coppe",
+   "parole": "cavaliere di coppe",
+   "testo": "Cavaliere di Coppe. Significato generale · Offerta e slancio Luce · Dedizione Ombra · Idealismo Simboli della carta - Fuoco e Acqua — Il Fuoco mette in moto l’intenzione affettiva. È il Fuoco dell’Acqua. - Coppa offerta — Il sentimento si traduce in un gesto rivolto a qualcuno. - Cavallo e guado — Il movimento rende possibile l’incontro. Attraversare l’acqua richiede attenzione a come ci si avvicina. In Luce, l’offerta è accompagnata dalla disponibilità a rispettare la risposta. In Ombra, si insegue l’idea dell’incontro ignorando ciò che l’altro desidera. Domanda di lettura · Quale gesto esprime ciò che sento e lascia libera la risposta? Il seme dei Denari I Denari corrispondono alla Terra. Rappresentano le risorse, il tempo, il lavoro e ciò che può durare grazie alla cura. Il glifo del seme è un triangolo con la punta in basso attraversato da una barra orizzontale.",
+   "carta": 49,
+   "nome": "Cavaliere di Coppe"
+  },
+  {
+   "titolo": "Asso di Denari",
+   "parole": "asso di denari",
+   "testo": "Asso di Denari. Significato generale · Risorsa e inizio Luce · Concretezza Ombra · Possesso Simboli della carta - Terra — Dà sostanza alla possibilità iniziale. - Denaro, spiga e radici — La moneta è la risorsa disponibile. La spiga mostra il frutto possibile. Le radici ricordano il lavoro necessario a farlo crescere. In Luce, si usa una risorsa per cominciare qualcosa di concreto. In Ombra, si trattiene ciò che si possiede senza farlo fruttare. Domanda di lettura · Quale risorsa posso mettere al lavoro?",
+   "carta": 64,
+   "nome": "Asso di Denari"
+  },
+  {
+   "titolo": "Due di Denari",
+   "parole": "due di denari",
+   "testo": "Due di Denari. Significato generale · Ritmo ed equilibrio Luce · Adattamento Ombra · Instabilità Simboli della carta - Terra — Richiama le condizioni pratiche entro cui si cerca un equilibrio. - Due monete e bilancia — Il peso di un impegno modifica quello che si può dedicare all’altro. La bilancia rende visibile il continuo aggiustamento. In Luce, si trova un ritmo sostenibile fra due esigenze. In Ombra, si cambia continuamente senza stabilire una priorità. Domanda di lettura · Quale aggiustamento renderebbe più sostenibile il mio ritmo?",
+   "carta": 65,
+   "nome": "Due di Denari"
+  },
+  {
+   "titolo": "Tre di Denari",
+   "parole": "tre di denari",
+   "testo": "Tre di Denari. Significato generale · Abilità e opera Luce · Collaborazione Ombra · Competizione Simboli della carta - Terra — È la materia che mette alla prova l’abilità. - Tre monete, banco e mani — I tre pezzi mostrano le parti di un lavoro. Le mani e gli strumenti indicano contributi diversi alla sua riuscita. In Luce, le competenze si integrano in un’opera comune. In Ombra, si misura il proprio valore soltanto confrontandosi con chi lavora accanto. Domanda di lettura · Quale competenza posso affiancare alla mia?",
+   "carta": 66,
+   "nome": "Tre di Denari"
+  },
+  {
+   "titolo": "Quattro di Denari",
+   "parole": "quattro di denari",
+   "testo": "Quattro di Denari. Significato generale · Custodia e confine Luce · Prudenza Ombra · Avarizia Simboli della carta - Terra — Richiama il bisogno di una base sicura. - Quattro monete nel forziere — I comparti conservano le risorse e consentono di sapere che cosa si ha. La pietra protegge, ma può diventare una barriera troppo rigida. In Luce, si custodisce ciò che serve. In Ombra, la paura di perdere rende difficile usare o condividere le risorse. Domanda di lettura · Che cosa devo proteggere, e che cosa posso rimettere in circolo?",
+   "carta": 67,
+   "nome": "Quattro di Denari"
+  },
+  {
+   "titolo": "Cinque di Denari",
+   "parole": "cinque di denari",
+   "testo": "Cinque di Denari. Significato generale · Mancanza e aiuto Luce · Solidarietà Ombra · Isolamento Simboli della carta - Terra — Richiama un bisogno materiale che domanda una risposta concreta. - Cinque monete, porta illuminata e viandanti — Le monete indicano il valore delle risorse disponibili. La luce mostra un luogo in cui chiedere sostegno durante il cammino. In Luce, si riconosce il bisogno e si apre alla solidarietà. In Ombra, la vergogna o la paura spingono a restare soli. Domanda di lettura · Quale aiuto concreto posso chiedere o offrire?",
+   "carta": 68,
+   "nome": "Cinque di Denari"
+  },
+  {
+   "titolo": "Sei di Denari",
+   "parole": "sei di denari",
+   "testo": "Sei di Denari. Significato generale · Scambio e misura Luce · Generosità Ombra · Dipendenza Simboli della carta - Terra — Rende visibile ciò che viene dato, ricevuto o restituito. - Sei monete e due mani — Le due file mostrano ciò che può essere ripartito. Le mani ricordano che lo scambio coinvolge più persone. In Luce, la generosità risponde a un bisogno con misura. In Ombra, lo scambio crea un debito che riduce la libertà di una delle parti. Domanda di lettura · Come posso dare o ricevere senza creare un obbligo implicito?",
+   "carta": 69,
+   "nome": "Sei di Denari"
+  },
+  {
+   "titolo": "Sette di Denari",
+   "parole": "sette di denari",
+   "testo": "Sette di Denari. Significato generale · Attesa e raccolto Luce · Pazienza Ombra · Inerzia Simboli della carta - Terra — Rappresenta i tempi necessari alla crescita. - Sette monete e frutteto — Le monete mostrano ciò che il lavoro ha già prodotto. Il frutteto invita a osservare ciò che può ancora maturare. In Luce, si valuta il lavoro e si rispetta il suo tempo. In Ombra, si aspetta senza intervenire quando occorre cambiare qualcosa. Domanda di lettura · Che cosa deve maturare e che cosa richiede il mio intervento?",
+   "carta": 70,
+   "nome": "Sette di Denari"
+  },
+  {
+   "titolo": "Otto di Denari",
+   "parole": "otto di denari",
+   "testo": "Otto di Denari. Significato generale · Pratica e precisione Luce · Dedizione Ombra · Perfezionismo Simboli della carta - Terra — È il materiale che restituisce il risultato del gesto. - Otto monete e bulino — I pezzi ripetuti rendono visibile il progresso della pratica. Il bulino richiede precisione nei piccoli gesti. In Luce, la ripetizione affina l’abilità. In Ombra, si continua a correggere anche quando l’opera è già utilizzabile. Domanda di lettura · Quale dettaglio merita davvero un’altra passata?",
+   "carta": 71,
+   "nome": "Otto di Denari"
+  },
+  {
+   "titolo": "Nove di Denari",
+   "parole": "nove di denari",
+   "testo": "Nove di Denari. Significato generale · Autonomia e frutto Luce · Soddisfazione Ombra · Autosufficienza Simboli della carta - Terra — Richiama l’autonomia costruita nel tempo. - Nove monete e giardino — L’ordine delle monete mostra ciò che si è raccolto. Il giardino è uno spazio reso abitabile dalla cura. In Luce, si gode del proprio lavoro con soddisfazione. In Ombra, il bisogno di bastare a sé stessi esclude ogni sostegno. Domanda di lettura · Di quale risultato posso godere e a chi posso aprire il mio spazio?",
+   "carta": 72,
+   "nome": "Nove di Denari"
+  },
+  {
+   "titolo": "Dieci di Denari",
+   "parole": "dieci di denari",
+   "testo": "Dieci di Denari. Significato generale · Eredità e continuità Luce · Stabilità Ombra · Rigidità Simboli della carta - Terra — Richiama la durata delle risorse e delle opere condivise. - Dieci monete nel muro e ulivo — Il muro sostiene ciò che più persone possono conservare nel tempo. L’ulivo cresce oltre la generazione che lo ha piantato. In Luce, si consegna agli altri una base solida. In Ombra, mantenere la forma ereditata conta più dei bisogni di chi la riceve. Domanda di lettura · Quale parte della mia eredità voglio conservare e quale deve evolvere?",
+   "carta": 73,
+   "nome": "Dieci di Denari"
+  },
+  {
+   "titolo": "Principessa di Denari",
+   "parole": "principessa di denari",
+   "testo": "Principessa di Denari. Significato generale · Apprendimento e cura Luce · Costanza Ombra · Inerzia Simboli della carta - Terra — Nella Principessa è la Terra della Terra, l’apprendimento attraverso le cose. - Moneta, ulivo e germogli — La moneta è l’oggetto da studiare. I germogli mostrano un lavoro appena iniziato e l’ulivo ne suggerisce il tempo lungo. In Luce, la costanza trasforma l’interesse in abilità. In Ombra, si ripete un gesto anche quando occorre sperimentarne un altro. Domanda di lettura · Quale piccola pratica posso ripetere con attenzione?",
+   "carta": 74,
+   "nome": "Principessa di Denari"
+  },
+  {
+   "titolo": "Principe di Denari",
+   "parole": "principe di denari",
+   "testo": "Principe di Denari. Significato generale · Metodo e progetto Luce · Organizzazione Ombra · Rigidità Simboli della carta - Aria e Terra — L’Aria elabora il piano e la Terra lo sottopone a una prova concreta. È l’Aria della Terra. - Moneta, mappa e tracciato — La moneta rappresenta le risorse. La mappa e il tracciato mostrano come organizzarle per intervenire sul terreno. In Luce, il metodo aiuta a portare a termine un’opera. In Ombra, il piano non si adatta più alle condizioni reali. Domanda di lettura · Quale parte del mio piano va adattata?",
+   "carta": 75,
+   "nome": "Principe di Denari"
+  },
+  {
+   "titolo": "Regina di Denari",
+   "parole": "regina di denari",
+   "testo": "Regina di Denari. Significato generale · Cura e abbondanza Luce · Accoglienza Ombra · Possessività Simboli della carta - Acqua e Terra — L’Acqua rende la cura sensibile ai bisogni reali. È l’Acqua della Terra. - Moneta, frutti e vasca — La moneta è ciò che si può amministrare. I frutti sono ciò che la cura rende disponibile. L’acqua ricorda il nutrimento necessario alla crescita. In Luce, l’abbondanza permette di accogliere. In Ombra, chi offre sostegno pretende di decidere come gli altri debbano usarlo. Domanda di lettura · Come posso offrire una risorsa senza trattenerne il controllo?",
+   "carta": 76,
+   "nome": "Regina di Denari"
+  },
+  {
+   "titolo": "Cavaliere di Denari",
+   "parole": "cavaliere di denari",
+   "testo": "Cavaliere di Denari. Significato generale · Lavoro e perseveranza Luce · Affidabilità Ombra · Ostinazione Simboli della carta - Fuoco e Terra — Il Fuoco mette in moto l’opera e la Terra le dà consistenza. È il Fuoco della Terra. - Moneta, cavallo e campo — La moneta indica il valore del lavoro. Il cavallo suggerisce una forza sostenuta. Il campo è il luogo in cui la perseveranza produce risultati. In Luce, si procede con un ritmo che si può mantenere. In Ombra, si insiste sullo stesso percorso anche quando il terreno richiede un’altra direzione. Domanda di lettura · Dove la perseveranza mi aiuta e dove è tempo di cambiare percorso?",
+   "carta": 77,
+   "nome": "Cavaliere di Denari"
   }
  ]
 }

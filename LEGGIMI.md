@@ -128,9 +128,11 @@ sono voci diverse. Uriel non la cambia mai da sola: se non parte, riprova e avvi
 
 ## Il mio mazzo: Tarocchi Alchemici
 
-Le letture usano il mazzo di Christian: nomi e significati delle sue carte sono il riferimento principale,
-con regole ferme contro carte, simboli o elementi inventati. Il Matto e il Mago sono già completi (dal
-Master Tarocchi Alchemici). Le altre carte si completano:
+Le letture usano il mazzo di Christian, preso dal suo Libretto dei 78 arcani (conoscenze/tarocchi-alchemici.json):
+nomi esatti (corti: Principessa, Principe, Regina, Cavaliere), Luce, Ombra, simboli e domanda di lettura,
+carte sempre dritte. Nomi e significati delle sue carte sono il riferimento principale,
+con regole ferme contro carte, simboli o elementi inventati. I nomi delle carte li annuncia l'app, esatti.
+Si possono correggere:
 - dalla scheda "Il mio mazzo" (pulsante con la carta e la stella): nome, significato e foto della carta vera;
 - a voce: "la Papessa nel mio mazzo significa …", "nel mio mazzo la Papessa si chiama …".
 Le carte appaiono come le foto di Christian o come tessere blu notte e oro; il mazzo Rider-Waite si può
@@ -141,3 +143,9 @@ ancora scegliere nelle impostazioni.
 Con internet Uriel parla con una voce fissa di Gemini (predefinita Charon, maschile e profonda), sempre
 la stessa. Senza internet, o se la voce di Gemini finisce per il giorno, usa la voce del telefono, solo
 tra le voci maschili. Si sceglie in Impostazioni › Voce di Uriel.
+
+## Versione e aggiornamenti
+
+La versione è VERSIONE in sw.js, unica fonte: all'avvio Uriel la mostra in basso insieme alla voce in uso.
+Quando l'app torna in primo piano controlla il sito e, se c'è una versione nuova, si aggiorna da sola.
+In Impostazioni c'è anche "Aggiorna Uriel adesso".

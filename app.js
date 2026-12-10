@@ -601,8 +601,8 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
   throw { codice: errore };
 }
 
-const ARCANI = ["il Matto", "il Mago", "la Papessa", "l'Imperatrice", "l'Imperatore", "il Papa", "gli Amanti", "il Carro", "la Giustizia", "l'Eremita", "la Ruota della Fortuna", "la Forza", "l'Appeso", "la Morte", "la Temperanza", "il Diavolo", "la Torre", "la Stella", "la Luna", "il Sole", "il Giudizio", "il Mondo"];
-const MAZZO = [...ARCANI, ...["Bastoni", "Coppe", "Spade", "Denari"].flatMap(s => ["Asso", "Due", "Tre", "Quattro", "Cinque", "Sei", "Sette", "Otto", "Nove", "Dieci", "Fante", "Cavaliere", "Regina", "Re"].map(r => r + " di " + s))];
+const ARCANI = ["il Matto", "il Mago", "la Papessa", "l'Imperatrice", "l'Imperatore", "il Papa", "gli Amanti", "il Carro", "la Giustizia", "l'Eremita", "la Ruota", "la Forza", "l'Appeso", "la Morte", "la Temperanza", "il Diavolo", "la Torre", "la Stella", "la Luna", "il Sole", "il Giudizio", "il Mondo"];
+const MAZZO = [...ARCANI, ...["Bastoni", "Coppe", "Spade", "Denari"].flatMap(s => ["Asso", "Due", "Tre", "Quattro", "Cinque", "Sei", "Sette", "Otto", "Nove", "Dieci", "Principessa", "Principe", "Regina", "Cavaliere"].map(r => r + " di " + s))];
 /* stese dei tarocchi: posizioni e significato di ogni posto */
 const STESE = {
   una: { nome: "una carta, il messaggio del momento", pos: ["Il messaggio per te"] },
@@ -615,7 +615,9 @@ let letturaInCorso = null;
 /* riconosce la richiesta di una lettura e sceglie la stesa; null se non è una lettura */
 function lettura(testo) {
   const t = testo.toLowerCase();
-  if (!/\b(tarocc\w*|carte|carta|arcan\w*|stesa|croce celtica)\b/.test(t)) return null;
+  /* "fammi un'estrazione" o "fammi una lettura" bastano anche senza dire tarocchi */
+  const sola = /\b(estrazion\w*|estra\w*mi|fammi una lettura|fai una lettura|una lettura)\b/.test(t) && !/\b(lotto|superenalotto|dent\w*|dati|file|libr\w*|capitol\w*|mail|caff)\b/.test(t);
+  if (!sola && !/\b(tarocc\w*|carte|carta|arcan\w*|stesa|croce celtica)\b/.test(t)) return null;
   if (!/\b(tir\w*|estra\w*|pesc\w*|stesa|legg\w*|lettura|fa|fai|fammi|fare|facciamo|consult\w*|dicono|gir\w*|mischi\w*|interrog\w*|vediamo)\b/.test(t)) return null;
   /* "cosa significa la Torre?" o "fammi vedere la Torre" non sono estrazioni */
   if (/\b(vedere|mostra\w*|immagin\w*|significa\w*|vuol dire)\b/.test(t) && !/\b(tir\w*|estra\w*|pesc\w*|lettura|stesa)\b/.test(t)) return null;
@@ -649,9 +651,10 @@ const IMG_MAGGIORI = [
   [/\bSole\b/, "19 Sun", "Sun"], [/\bGiudizio\b/, "20 Judgement", "Judgement"], [/\bMondo\b/, "21 World", "World"]
 ];
 const SEMI = { bastoni: ["Wands", "Wands"], coppe: ["Cups", "Cups"], spade: ["Swords", "Swords"], denari: ["Pents", "Pentacles"], pentacoli: ["Pents", "Pentacles"], monete: ["Pents", "Pentacles"] };
-const GRADI = { asso: 1, uno: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, fante: 11, paggio: 11, cavaliere: 12, cavallo: 12, regina: 13, dama: 13, re: 14 };
+/* corti del mazzo di Christian: Principessa (11), Principe (12), Regina (13), Cavaliere (14) */
+const GRADI = { asso: 1, uno: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, principessa: 11, fante: 11, paggio: 11, principe: 12, cavallo: 12, regina: 13, dama: 13, cavaliere: 14, re: 14 };
 const GRADI_EN = ["", "Ace", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Page", "Knight", "Queen", "King"];
-const RX_MINORE = /\b(asso|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|fante|paggio|cavaliere|cavallo|regina|dama|re) (?:di|dei|delle) (bastoni|coppe|spade|denari|pentacoli|monete)\b/gi;
+const RX_MINORE = /\b(asso|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|principessa|principe|fante|paggio|cavaliere|cavallo|regina|dama|re) (?:di|dei|delle) (bastoni|coppe|spade|denari|pentacoli|monete)\b/gi;
 const urlCarta = f => "https://commons.wikimedia.org/wiki/Special:FilePath/" + encodeURIComponent(f) + "?width=360";
 /* trova le carte nominate in un testo, nell'ordine in cui compaiono */
 function carteNelTesto(t) {
@@ -681,21 +684,23 @@ let mioMazzo = {};
 try { mioMazzo = JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch (e) {}
 const salvaMazzo = () => { try { localStorage.setItem(TKEY, JSON.stringify(mioMazzo)); } catch (e) {} };
 const normCarta = t => t.toLowerCase().replace(/\(rovesciata\)/g, "").replace(/^\s*\d+\s*[·.\-–]\s*/, "").replace(/^(il|lo|la|l'|gli|i|le)\s*/, "").replace(/[^a-zà-ü ]/g, "").trim();
-function nomeCarta(i) { return (mioMazzo[i] && mioMazzo[i].nome) || MAZZO[i].replace(/^./, x => x.toUpperCase()); }
+function nomeCarta(i) { const s0 = sezioni.find(x => x.carta === i); return (mioMazzo[i] && mioMazzo[i].nome) || (s0 && s0.nome) || MAZZO[i].replace(/^./, x => x.toUpperCase()); }
 function defCarta(i) {
   if (mioMazzo[i] && mioMazzo[i].testo) return mioMazzo[i].testo;
   const s0 = sezioni.find(x => x.carta === i); return s0 ? s0.testo : "";
 }
 function indiceCarta(nome) {
   const n = normCarta(nome);
-  for (let i = 0; i < MAZZO.length; i++) if (normCarta(MAZZO[i]) === n || (mioMazzo[i] && mioMazzo[i].nome && normCarta(mioMazzo[i].nome) === n)) return i;
+  for (let i = 0; i < MAZZO.length; i++) if (normCarta(MAZZO[i]) === n || normCarta(nomeCarta(i)) === n || (mioMazzo[i] && mioMazzo[i].nome && normCarta(mioMazzo[i].nome) === n)) return i;
+  if (/^ruota/.test(n)) return 10;
   if (/^(bagatto|mago)$/.test(n)) return 1;
   return -1;
 }
 function estraiIndici(n) {
   const c = new Uint32Array(1), scelte = new Set();
   while (scelte.size < n) { crypto.getRandomValues(c); scelte.add(c[0] % MAZZO.length); }
-  return [...scelte].map(i => { crypto.getRandomValues(c); return { i, rov: c[0] % 4 === 0 }; });
+  /* nel mazzo di Christian le carte si leggono sempre dritte, unendo Luce e Ombra */
+  return [...scelte].map(i => { crypto.getRandomValues(c); return { i, rov: !!cfg.rovesciate && c[0] % 4 === 0 }; });
 }
 /* foto delle carte vere, salvate nel telefono */
 async function fotoCarta(i) { try { const r = await (await caches.open("carte-mie")).match("/carte-mie/" + i); return r ? URL.createObjectURL(await r.blob()) : ""; } catch (e) { return ""; } }
@@ -1663,7 +1668,7 @@ function apriMazzo(filtro) {
   const cerca = $("tcerca"); if (filtro != null) cerca.value = filtro;
   const q = normCarta(cerca.value || "");
   const fatte = MAZZO.filter((_, i) => defCarta(i)).length;
-  $("tinfo").textContent = `${fatte} carte su 78 hanno già il significato del tuo mazzo. Le altre Uriel le legge con il significato tradizionale.`;
+  $("tinfo").textContent = fatte === 78 ? "Le 78 carte del libretto dei Tarocchi Alchemici: nomi e significati sono quelli che Uriel usa nelle letture." : `${fatte} carte su 78 hanno già il significato del tuo mazzo. Le altre Uriel le legge con il significato tradizionale.`;
   MAZZO.forEach((_, i) => {
     const nome = nomeCarta(i); if (q && !normCarta(nome).includes(q) && !normCarta(MAZZO[i]).includes(q)) return;
     const b = document.createElement("button"); b.type = "button"; b.className = "qitem tcarta";
@@ -1771,9 +1776,9 @@ async function chiedi(testo) {
     extra += (extra ? "\n\n" : "") + `LETTURA DEI TAROCCHI CON IL MAZZO DI CHRISTIAN (Tarocchi Alchemici). Stesa scelta: ${stesa.nome}. Carte estratte DAVVERO a caso dall'app (usa queste, in quest'ordine, con questi nomi esatti):\n` +
       estratte.map((c, k) => `${k + 1}. ${stesa.pos[k]}: ${c.nome}`).join("\n") +
       "\n\nSIGNIFICATI DEL MAZZO DI CHRISTIAN, il tuo riferimento principale:\n" +
-      estratte.map(c => c.def ? `- ${nomeCarta(c.i)}: ${c.def}` : `- ${nomeCarta(c.i)}: il mazzo di Christian non ha ancora una descrizione per questa carta; usa il significato tradizionale e riconosciuto di questa carta dei tarocchi.`).join("\n") +
-      "\n\nI nomi delle carte li ha già letti l'app ad alta voce: non ripetere l'elenco all'inizio. REGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto, compresi i semi Bastoni, Coppe, Spade e Denari. Non inventare carte, nomi, elementi alchemici (come zolfo, sale o mercurio), glifi, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
-      "\n\nFai una vera lettura, con calma e profondità, come una presenza saggia: annuncia in una frase la stesa; poi per ogni carta di' la posizione, il nome della carta (e se è rovesciata) e il suo significato in quella posizione, collegato alla domanda o alla situazione di Christian se l'ha detta; poi una sintesi che leghi le carte tra loro e un consiglio finale. Una o due frasi per carta: per questa lettura puoi superare la regola delle risposte brevi. Presentala come spunto di riflessione, non come una previsione certa. Niente elenchi puntati né simboli: frasi da ascoltare.";
+      estratte.map(c => c.def ? `- ${nomeCarta(c.i)}: ${online ? c.def : c.def.slice(0, stesa.pos.length > 3 ? 300 : 600)}` : `- ${nomeCarta(c.i)}: il mazzo di Christian non ha ancora una descrizione per questa carta; usa il significato tradizionale e riconosciuto di questa carta dei tarocchi.`).join("\n") +
+      "\n\nI nomi delle carte li ha già letti l'app ad alta voce: non ripetere l'elenco all'inizio. Il libretto del mazzo dice: le carte si leggono dritte, unendo Luce e Ombra; la Luce è la qualità della carta, l'Ombra mostra come può diventare eccessiva; alla fine si sceglie un piccolo gesto concreto. Puoi usare la domanda di lettura di ogni carta. REGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto, compresi i semi Spade, Bastoni, Coppe e Denari e le figure Principessa, Principe, Regina e Cavaliere. I glifi (per esempio il glifo di Mercurio o del Sale) sono simboli dentro le carte, non nomi di carte: citali solo se sono nella descrizione e chiamali simboli. Non inventare carte, nomi, elementi alchemici (come zolfo, sale o mercurio), glifi, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
+      "\n\nFai una vera lettura, con calma e profondità, come una presenza saggia: annuncia in una frase la stesa; poi per ogni carta di' la posizione, il nome della carta e il suo significato (Luce e Ombra) in quella posizione, collegato alla domanda o alla situazione di Christian se l'ha detta; poi una sintesi che leghi le carte tra loro e un consiglio finale. Una o due frasi per carta: per questa lettura puoi superare la regola delle risposte brevi. Presentala come spunto di riflessione, non come una previsione certa. Niente elenchi puntati né simboli: frasi da ascoltare.";
     /* le carte estratte compaiono subito sullo schermo, con la loro posizione */
     mostraCarte(estratte.map((c, k) => { const r = carteNelTesto(MAZZO[c.i])[0] || {}; return { ...r, i: c.i, nome: c.nome, posizione: stesa.pos.length > 1 ? stesa.pos[k] : "" }; }));
     /* i nomi delle carte li dice l'app, esatti, prima della lettura di Uriel */
