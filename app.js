@@ -152,7 +152,7 @@ const MOTORI = [
    (si crea su https://aistudio.google.com/apikey). Senza rete Uriel usa il
    cervello scaricato nel telefono. */
 /* ogni modello ha la sua quota gratuita: se uno finisce, si passa al successivo */
-const GEMINI_MODELLI = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const GEMINI_MODELLI = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 const ISTRUZIONI_RICERCA = "Hai a disposizione la ricerca Google: usala per notizie, prezzi, orari, fatti recenti e ogni volta che non sei sicuro. Cerca in modo ampio, con più ricerche e in più lingue. Quando la persona chiede fonti estere o il punto di vista di altri paesi, o quando l'argomento riguarda Cina, Russia, India o il mondo, cerca anche in cinese, russo, hindi e inglese, includendo fonti di quei paesi (per esempio Baidu Baike, Xinhua, Global Times per la Cina; Yandex, TASS, RIA Novosti per la Russia; The Hindu, Times of India, Dainik Bhaskar per l'India) e confrontale con quelle italiane ed europee. Traduci sempre tutto in italiano e di' in breve da quale fonte e da quale paese viene ogni informazione.";
 
 /* ===================================================================== */
@@ -809,8 +809,9 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
     if (l && l.role === role) l.parts[0].text += "\n" + m.content; else contents.push({ role, parts: [{ text: m.content }] });
   }
   while (contents.length && contents[0].role !== "user") contents.shift();
-  let errore = "altro";
+  let errore = "altro"; const inizioGemini = Date.now();
   for (const modello of GEMINI_MODELLI) {
+    if (errore === "lento" && Date.now() - inizioGemini > 20000) break;   /* Google non risponde: meglio dirlo subito che restare muti */
     for (const conRicerca of ricerca && ricercaFinita !== oggiISO() ? [true, false] : [false]) {
       const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: Math.max(maxTok, 8192), temperature: 0.7 } };  /* i modelli Gemini "pensano" e il pensiero consuma questo limite: se è basso la risposta si interrompe dopo poche parole */
       /* RAPIDITÀ: i Gemini 3 di serie "pensano" a lungo prima di parlare (anche 30 secondi). Per una conversazione a voce basta poco. */
@@ -820,7 +821,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
       const ctrl = new AbortController(); let scaduto = false;
       const avanti = () => ctrl.abort();
       if (signal) { if (signal.aborted) ctrl.abort(); else signal.addEventListener("abort", avanti, { once: true }); }
-      let timer = setTimeout(() => { scaduto = true; ctrl.abort(); }, 15000);
+      let timer = setTimeout(() => { scaduto = true; ctrl.abort(); }, errore === "lento" ? 8000 : 15000);
       const pulisciTimer = () => { clearTimeout(timer); if (signal) signal.removeEventListener("abort", avanti); };
       let r;
       try {
@@ -2181,7 +2182,7 @@ async function chiedi(testo) {
     reply.textContent = e && e.codice === "limite" ? "Per oggi Google mi ha dato tutte le risposte gratuite. Domani si ricaricano da sole. Se vuoi che risponda anche senza Google, nelle impostazioni puoi scaricare il cervello nel telefono, con il Wi-Fi."
       : e && e.codice === "chiave" ? "La chiave di Gemini non funziona: controllala nelle impostazioni."
       : e && e.codice === "rete" ? "Non riesco a collegarmi a internet."
-      : e && e.codice === "lento" ? "Google in questo momento è troppo lento a rispondermi. Riprova tra poco."
+      : e && e.codice === "lento" ? "Non riesco a raggiungere Google. Se è accesa la VPN di WireGuard, spegnila e riprova."
       : "Qualcosa si è interrotto. Riprova tra un momento.";
     diag.errore = (e && (e.codice || e.message)) ? String(e.codice || e.message).slice(0, 100) : String(e).slice(0, 100);
     if (cfg.speak) { go("speak", ""); diciFrase(reply.textContent); }   /* lo schermo è nero: l'errore va detto a voce */
