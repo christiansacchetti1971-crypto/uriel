@@ -161,7 +161,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false, pitch: 0.95 };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
@@ -254,7 +254,9 @@ function voceScelta() {
   /* voce calda e naturale: prima le voci italiane "migliorate/premium" scaricate nel telefono
      (maschili come Luca prima, Uriel è un uomo), poi le voci normali. Se una voce non parte,
      il controllo in prossimaFrase passa da solo alla voce di base. */
-  const loc = vs.filter(v => v.localService !== false);
+  /* niente voci "Eloquence" e voci buffe di iOS: suonano robotiche */
+  const robot = /eloquence|eddy|flo|grandma|grandpa|nonna|nonno|reed|rocko|sandy|shelley|bells|boing|bubbles|bad news|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|bahh|cellos|fred|junior|kathy|ralph/i;
+  const loc = vs.filter(v => v.localService !== false && /^it/i.test(v.lang) && !robot.test(v.name));
   const buona = x => /premium|enhanced|migliorat|neural|natural/i.test(x.name);
   return loc.find(v => buona(v) && /luca|diego|cosimo|paolo|giorgio/i.test(v.name)) || loc.find(buona)
     || loc.find(v => /luca/i.test(v.name)) || loc.find(v => /alice|federica|paola|emma/i.test(v.name)) || null;
@@ -289,7 +291,7 @@ function prossimaFrase() {
   parlando = true; luce(true);
   const frase = codaVoce.shift();
   const u = new SpeechSynthesisUtterance(frase);
-  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 0.95; u.pitch = cfg.pitch || 0.95; u.volume = 1;
+  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 1; u.pitch = 1; u.volume = 1;
   try { if (synth.paused) synth.resume(); } catch (e) {}
   let fatto = false, partita = false;
   const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
