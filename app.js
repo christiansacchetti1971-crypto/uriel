@@ -326,7 +326,14 @@ function usaVoceGemini() {
 const PIPER_LIB = "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm";
 const PIPER_VOCE = "it_IT-riccardo-x_low";
 let piper = null, piperPronto = false, piperErrore = "", riverbero = null;
-function usaVocePiper() { return cfg.motoreVoce === "piper" && !!(window.AudioContext || window.webkitAudioContext); }
+/* Piper anche quando la "voce del telefono" non ha nessuna voce maschile: succede nell'app installata
+   (lì l'iPhone dà solo Alice, non Luca). Mai voci femminili. */
+function usaVocePiper() {
+  if (!(window.AudioContext || window.webkitAudioContext)) return false;
+  if (cfg.motoreVoce === "piper") return true;
+  if (cfg.motoreVoce === "telefono") { const v = voceScelta(); return !(v && eMaschile(v)); }
+  return false;
+}
 async function caricaPiper() {
   if (!piper) piper = await import(PIPER_LIB);
   return piper;
@@ -2338,6 +2345,7 @@ let ultimoErroreTts = "";
 function versioneVisibile() { let v = VERSIONE_APP; if (!v) try { v = localStorage.getItem("uriel.versione") || ""; } catch (e) {} return (v || "?").replace("uriel-", ""); }
 function statoVoce() {
   const tel = voceScelta();
+  if (usaVocePiper() && !usaVoceGemini()) return "voce Piper Riccardo, maschile, nel telefono" + (cfg.motoreVoce === "telefono" ? " (il telefono qui non offre voci maschili)" : "") + (piperErrore ? ", errore: " + piperErrore : "");
   if (usaVoceGemini()) return "voce di Gemini " + (cfg.voceGemini || "Charon") + (cfg.ttsModello ? " (" + cfg.ttsModello + ")" : "");
   const perche = cfg.motoreVoce === "telefono" ? "scelta nelle impostazioni" : !cfg.gkey ? "manca la chiave di Gemini" : !navigator.onLine ? "senza internet" : cfg.ttsFinita === oggiISO() ? "voce di Gemini finita per oggi" : Date.now() <= ttsSospesaFino ? "voce di Gemini in pausa per un errore" : "";
   return "voce del telefono " + (tel ? nomeQualita(tel) : "predefinita") + (perche ? " (" + perche + ")" : "");
