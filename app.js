@@ -161,8 +161,10 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.88, pitch: 0.75, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+/* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
+if (cfg.voce2 !== true) { cfg.voce2 = true; cfg.pitch = 0.75; if (!cfg.rate || cfg.rate >= 1) cfg.rate = 0.88; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 let hist = [];
@@ -244,24 +246,37 @@ async function cercaOnline(domanda) {
 /* ---------- voce in uscita (sintesi del telefono, funziona offline) ---------- */
 const synth = window.speechSynthesis || null;
 function voci() { try { return synth ? synth.getVoices().filter(v => /^it/i.test(v.lang)) : []; } catch (e) { return []; } }
+/* VOCE STABILE: la prima volta Uriel sceglie la voce più profonda disponibile e se la
+   "fissa" nella memoria (cfg.voceFissa). Da lì in poi usa sempre quella, a ogni frase
+   e a ogni avvio. La cambia solo se il telefono la rifiuta più volte di fila. */
 function voceScelta() {
   const vs = voci();
-  /* Su iPhone una voce scelta ma non scaricata resta muta: senza una scelta esplicita
-     lasciamo decidere al telefono la sua voce italiana, che è sempre presente. */
-  if (voceMuta) return null;
+  if (!vs.length) return null;
+  const rotte = cfg.vociRotte || [];
+  /* 1. la voce scelta a mano nelle impostazioni */
   const scelta = cfg.voice && vs.find(v => v.name === cfg.voice);
   if (scelta) return scelta;
-  /* voce calda e naturale: prima le voci italiane "migliorate/premium" scaricate nel telefono
-     (maschili come Luca prima, Uriel è un uomo), poi le voci normali. Se una voce non parte,
-     il controllo in prossimaFrase passa da solo alla voce di base. */
+  /* 2. la voce già fissata le volte scorse */
+  const fissa = cfg.voceFissa && !rotte.includes(cfg.voceFissa) && vs.find(v => v.name === cfg.voceFissa);
+  if (fissa) return fissa;
+  /* 3. prima scelta: voce maschile, profonda e naturale (Uriel è un angelo, un uomo) */
   /* niente voci "Eloquence" e voci buffe di iOS: suonano robotiche */
   const robot = /eloquence|eddy|flo|grandma|grandpa|nonna|nonno|reed|rocko|sandy|shelley|bells|boing|bubbles|bad news|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|bahh|cellos|fred|junior|kathy|ralph/i;
-  const loc = vs.filter(v => v.localService !== false && /^it/i.test(v.lang) && !robot.test(v.name));
+  const loc = vs.filter(v => v.localService !== false && !robot.test(v.name) && !rotte.includes(v.name));
   const buona = x => /premium|enhanced|migliorat|neural|natural/i.test(x.name);
-  return loc.find(v => buona(v) && /luca|diego|cosimo|paolo|giorgio/i.test(v.name)) || loc.find(buona)
-    || loc.find(v => /luca/i.test(v.name)) || loc.find(v => /alice|federica|paola|emma/i.test(v.name)) || null;
+  const uomo = x => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(x.name);
+  const v = loc.find(x => buona(x) && uomo(x)) || loc.find(uomo) || loc.find(buona)
+    || loc.find(x => /alice|federica|paola|emma/i.test(x.name)) || loc[0] || null;
+  if (v && cfg.voceFissa !== v.name) { cfg.voceFissa = v.name; salva(); }
+  return v;
 }
-let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, voceMuta = false, daSbloccare = "";
+let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, daSbloccare = "";
+let soloStaVolta = false, falliVoce = 0, ultimaFallita = "", attesaVoci = false;
+/* tono e velocità: profondo, calmo, rilassante */
+function regolaVoce(u, v) {
+  if (v) u.voice = v; u.lang = v ? v.lang : "it-IT";
+  u.rate = cfg.rate || 0.88; u.pitch = cfg.pitch || 0.75;
+}
 
 /* iOS: dopo che il microfono ha ascoltato, l'audio resta in modalità "chiamata"
    e la voce di Uriel esce bassissima o non esce. Qui diciamo al telefono
@@ -275,7 +290,7 @@ function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo
   try {
     if (synth.paused) synth.resume();
     /* niente cancel() qui: su iOS una frase pronunciata subito dopo cancel() viene scartata */
-    const u = new SpeechSynthesisUtterance(daSbloccare || "."); u.volume = daSbloccare ? 1 : 0.05; u.lang = "it-IT"; u.rate = cfg.rate || 1;
+    const u = new SpeechSynthesisUtterance(daSbloccare || "."); regolaVoce(u, voceScelta()); u.volume = daSbloccare ? 1 : 0.05;
     daSbloccare = ""; synth.speak(u); primeVoce.ok = true;
   } catch (e) {}
 }
@@ -288,26 +303,44 @@ function diciFrase(t) {
 }
 function prossimaFrase() {
   if (fermaVoce || !codaVoce.length) { parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
+  /* le voci del telefono arrivano un attimo dopo l'avvio: se non ci sono ancora,
+     aspetto (al massimo 2 secondi) invece di partire con una voce qualsiasi */
+  if (!voci().length && !attesaVoci) {
+    attesaVoci = true; parlando = true;
+    let via = false; const vai = () => { if (via) return; via = true; try { synth.removeEventListener("voiceschanged", vai); } catch (e) {} prossimaFrase(); };
+    try { synth.addEventListener("voiceschanged", vai); } catch (e) {}
+    setTimeout(vai, 2000); return;
+  }
   parlando = true; luce(true);
   const frase = codaVoce.shift();
   const u = new SpeechSynthesisUtterance(frase);
-  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 1; u.pitch = 1; u.volume = 1;
+  const v = soloStaVolta ? null : voceScelta(); regolaVoce(u, v); u.volume = 1;
   try { if (synth.paused) synth.resume(); } catch (e) {}
   let fatto = false, partita = false;
   const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
   const g = setTimeout(fine, Math.max(8000, frase.length * 160));
-  /* Controllo: se dopo 2,5 secondi la voce non è partita, riprovo con la voce di base;
-     se ancora niente, il telefono vuole un tocco: la frase la dico al prossimo tocco. */
+  /* Controllo: se dopo 2,5 secondi la voce non è partita, riprovo SOLO questa frase con la
+     voce di base (la voce fissata non si perde); se anche quella tace, il telefono vuole
+     un tocco: la frase la dico al prossimo tocco. */
   const w = setTimeout(() => {
     if (partita || fatto) return;
     fatto = true; clearTimeout(g);
     try { synth.cancel(); } catch (e) {}
-    if (!voceMuta && v) { voceMuta = true; codaVoce.unshift(frase); setTimeout(prossimaFrase, 400); return; }
+    if (v && !soloStaVolta) { soloStaVolta = true; ultimaFallita = v.name; codaVoce.unshift(frase); setTimeout(prossimaFrase, 400); return; }
+    soloStaVolta = false; falliVoce = 0;
     daSbloccare = [frase, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false);
     hint.textContent = "Il telefono ha bloccato la voce: tocca il volto e te lo dico.";
     if (voceFinita) { const f = voceFinita; voceFinita = null; f(); }
   }, 2500);
-  u.onstart = () => { partita = true; hint.textContent = hint.textContent.startsWith("Il telefono ha bloccato") ? "" : hint.textContent; };
+  u.onstart = () => {
+    partita = true; hint.textContent = hint.textContent.startsWith("Il telefono ha bloccato") ? "" : hint.textContent;
+    if (soloStaVolta) {
+      /* la voce di base parte ma quella fissata no: dopo 3 volte di fila la voce fissata
+         è davvero rotta (per esempio non scaricata) e ne fisso un'altra, una volta sola */
+      soloStaVolta = false;
+      if (++falliVoce >= 3) { falliVoce = 0; cfg.vociRotte = [...new Set([...(cfg.vociRotte || []), ultimaFallita])]; if (cfg.voceFissa === ultimaFallita) cfg.voceFissa = ""; if (cfg.voice === ultimaFallita) cfg.voice = ""; salva(); }
+    } else if (v) falliVoce = 0;
+  };
   u.onend = fine; u.onerror = e => { if (e && e.error === "not-allowed") { partita = false; return; } fine(); };
   synth.speak(u);
 }
@@ -630,14 +663,14 @@ $("usaG").addEventListener("click", () => {
 const panel = $("panel");
 function riempiVoci() {
   const sel = $("voice"), vs = voci(); sel.textContent = "";
-  { const o = document.createElement("option"); o.textContent = "Automatica: la più calda disponibile (consigliata)"; o.value = ""; sel.appendChild(o); }
+  { const o = document.createElement("option"); o.textContent = "Automatica: profonda, sempre la stessa (consigliata)"; o.value = ""; sel.appendChild(o); }
   const cur = voceScelta();
-  for (const v of vs) { const o = document.createElement("option"); o.value = v.name; o.textContent = v.name + (v.localService ? "" : " (online)"); if (cur && cur.name === v.name) o.selected = true; sel.appendChild(o); }
+  for (const v of vs) { const o = document.createElement("option"); o.value = v.name; o.textContent = v.name + (v.localService ? "" : " (online)") + (cfg.voceFissa === v.name && !cfg.voice ? " — fissata" : ""); if (cfg.voice && cur && cur.name === v.name) o.selected = true; sel.appendChild(o); }
 }
 if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {
   $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || "";
-  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
+  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("pitch").value = cfg.pitch; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
@@ -648,10 +681,10 @@ function chiudiP() { panel.classList.remove("open"); }
 $("gear").addEventListener("click", apriP); $("close").addEventListener("click", chiudiP);
 panel.addEventListener("click", e => { if (e.target === panel) chiudiP(); });
 addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
-$("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; const s = cfg.speak; cfg.speak = true; voceMuta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
+$("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("save").addEventListener("click", () => {
   const nuovo = $("model").value;
-  Object.assign(cfg, { gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked });
+  Object.assign(cfg, { gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked });
   salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);
