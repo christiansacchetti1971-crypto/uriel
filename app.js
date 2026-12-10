@@ -309,8 +309,9 @@ async function sintetizza(testo, signal) {
     let r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", { method: "POST", signal, headers: h, body: JSON.stringify({
       model: m, input: [{ type: "user_input", content: [{ type: "text", text: testo, annotations: [{ type: "speech_metadata", style: STILE_VOCE }] }] }],
       response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: voce }] } }) });
-    if (r.status === 429) throw { codice: "limite" };
-    if (r.status === 401 || r.status === 403) throw { codice: "chiave" };
+    if (r.status === 429) { ultimoErroreTts = "limite raggiunto (429)"; throw { codice: "limite" }; }
+    if (r.status === 401 || r.status === 403) { ultimoErroreTts = "chiave non accettata (" + r.status + ")"; throw { codice: "chiave" }; }
+    if (!r.ok) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
     if (r.ok) {
       const j = await r.json();
       const a = (j.steps || []).filter(x => x.type === "model_output").flatMap(x => x.content || []).filter(c => c.type === "audio").pop() || j.output_audio;
@@ -320,7 +321,8 @@ async function sintetizza(testo, signal) {
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal, headers: h, body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: "Leggi con voce maschile profonda, calma e rilassante, come un angelo: " + testo }] }],
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voce } } } } }) });
-    if (r.status === 429) throw { codice: "limite" };
+    if (r.status === 429) { ultimoErroreTts = "limite raggiunto (429)"; throw { codice: "limite" }; }
+    if (!r.ok) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
     if (r.ok) {
       const j = await r.json(); const p = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data); const d = p && (p.inlineData || p.inline_data);
       if (d && d.data) { if (cfg.ttsModello !== m) { cfg.ttsModello = m; salva(); } return { b64: d.data, mime: d.mimeType || d.mime_type || "audio/L16;rate=24000" }; }
@@ -348,7 +350,8 @@ async function prossimaGemini() {
   catch (e) {
     if (fermaVoce || (e && e.name === "AbortError")) { parlando = false; luce(false); return; }
     if (e && e.codice === "limite") { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce del telefono."; }
-    else if (++ttsFalliti >= 2) { ttsSospesaFino = Date.now() + 10 * 60000; ttsFalliti = 0; }
+    else { if (e && e.codice === "chiave") ttsSospesaFino = Date.now() + 60 * 60000; else if (++ttsFalliti >= 2) { ttsSospesaFino = Date.now() + 10 * 60000; ttsFalliti = 0; }
+      hint.textContent = "La voce di Gemini non risponde" + (ultimoErroreTts ? " (" + ultimoErroreTts + ")" : "") + ": parlo con la voce del telefono."; }
     codaVoce.unshift(blocco.testo); prossimaFrase(); return;   /* questo pezzo lo dice la voce (maschile) del telefono */
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
@@ -1761,7 +1764,7 @@ async function chiedi(testo) {
     extra += (extra ? "\n\n" : "") + "La persona ha chiesto di cercare online ma ora non c'è internet: diglielo brevemente e rispondi con quello che sai.";
   }
 
-  const stesa = lettura(testo);
+  const stesa = lettura(testo); let annuncioCarte = "";
   if (stesa) {
     const estratte = estraiIndici(stesa.pos.length).map(c => ({ ...c, nome: nomeCarta(c.i) + (c.rov ? " (rovesciata)" : ""), def: defCarta(c.i) }));
     letturaInCorso = { stesa, estratte: estratte.map(c => c.nome) };
@@ -1769,10 +1772,13 @@ async function chiedi(testo) {
       estratte.map((c, k) => `${k + 1}. ${stesa.pos[k]}: ${c.nome}`).join("\n") +
       "\n\nSIGNIFICATI DEL MAZZO DI CHRISTIAN, il tuo riferimento principale:\n" +
       estratte.map(c => c.def ? `- ${nomeCarta(c.i)}: ${c.def}` : `- ${nomeCarta(c.i)}: il mazzo di Christian non ha ancora una descrizione per questa carta; usa il significato tradizionale e riconosciuto di questa carta dei tarocchi.`).join("\n") +
-      "\n\nREGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto. Non inventare carte, nomi, elementi alchemici (come zolfo, sale o mercurio), glifi, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
+      "\n\nI nomi delle carte li ha già letti l'app ad alta voce: non ripetere l'elenco all'inizio. REGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto, compresi i semi Bastoni, Coppe, Spade e Denari. Non inventare carte, nomi, elementi alchemici (come zolfo, sale o mercurio), glifi, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
       "\n\nFai una vera lettura, con calma e profondità, come una presenza saggia: annuncia in una frase la stesa; poi per ogni carta di' la posizione, il nome della carta (e se è rovesciata) e il suo significato in quella posizione, collegato alla domanda o alla situazione di Christian se l'ha detta; poi una sintesi che leghi le carte tra loro e un consiglio finale. Una o due frasi per carta: per questa lettura puoi superare la regola delle risposte brevi. Presentala come spunto di riflessione, non come una previsione certa. Niente elenchi puntati né simboli: frasi da ascoltare.";
     /* le carte estratte compaiono subito sullo schermo, con la loro posizione */
     mostraCarte(estratte.map((c, k) => { const r = carteNelTesto(MAZZO[c.i])[0] || {}; return { ...r, i: c.i, nome: c.nome, posizione: stesa.pos.length > 1 ? stesa.pos[k] : "" }; }));
+    /* i nomi delle carte li dice l'app, esatti, prima della lettura di Uriel */
+    annuncioCarte = "Le carte uscite sono: " + estratte.map((c, k) => (stesa.pos.length > 1 ? stesa.pos[k] + ", " : "") + c.nome).join("; ") + ".";
+    if (cfg.speak) { go("speak", ""); diciFrase(annuncioCarte); }
   } else {
     /* "fammi vedere la Torre": mostro le carte nominate nella domanda */
     const chieste = RX_TAROCCHI.test(testo) || /\b(vedere|mostra|fammi vedere|immagin)\w*/i.test(testo) ? carteNelTesto(testo) : [];
@@ -1792,7 +1798,7 @@ async function chiedi(testo) {
   let tutto = "", detto = 0, iniziato = false;
   const mostra = () => {
       const vis = pulisci(tutto);
-      reply.textContent = vis;
+      reply.textContent = (annuncioCarte ? annuncioCarte + "\n\n" : "") + vis;
       /* parla frase per frase mentre la risposta arriva: niente attese */
       if (cfg.speak) {
         const resto = vis.slice(detto);
@@ -1824,7 +1830,7 @@ async function chiedi(testo) {
       }
     }
     const out = pulisci(tutto);
-    reply.textContent = out || "…";
+    reply.textContent = (annuncioCarte ? annuncioCarte + "\n\n" : "") + (out || "…");
     /* se Uriel ha parlato di tarocchi e non c'erano carte estratte, mostro quelle che ha nominato */
     if ((contestoCarte || RX_TAROCCHI.test(out)) && boxCarte && boxCarte.hidden) { const nominate = carteNelTesto(out); if (nominate.length) mostraCarte(nominate); }
     if (cfg.speak && out.slice(detto).trim()) { if (!iniziato) go("speak", ""); diciFrase(out.slice(detto)); }
@@ -1951,7 +1957,7 @@ function apriP() {
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
-  $("info").textContent = "Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ".";
+  $("info").textContent = "Versione: " + versioneVisibile() + ". Voce in uso: " + statoVoce() + "." + (ultimoErroreTts ? " Ultimo errore della voce di Gemini: " + ultimoErroreTts + "." : "") + " Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ".";
   panel.classList.add("open");
 }
 function chiudiP() { panel.classList.remove("open"); }
@@ -1976,7 +1982,43 @@ $("wipe").addEventListener("click", async () => {
 
 /* ---------- avvio ---------- */
 document.body.classList.toggle("testo", !!cfg.testo);
+/* ---------- VERSIONE E AGGIORNAMENTO ----------
+   L'unica fonte della versione è VERSIONE in sw.js. All'avvio leggo quella del sito (che è
+   quella appena caricata); quando l'app torna in primo piano ricontrollo: se sul sito ce n'è
+   una più nuova di quella con cui è partita, aggiorno da sola. */
+let VERSIONE_APP = "";
+const leggiVersione = async () => { const t = await (await fetch("sw.js?c=" + Date.now(), { cache: "no-store" })).text(); return (t.match(/VERSIONE\s*=\s*"([^"]+)"/) || [])[1] || ""; };
+async function aggiornaAdesso(motivo) {
+  try { sessionStorage.setItem("uriel.aggiornato", String(Date.now())); } catch (e) {}
+  hint.textContent = motivo || "Aggiorno Uriel…";
+  try { for (const k of await caches.keys()) if (k.startsWith("uriel-") && !k.endsWith("-motore")) await caches.delete(k); } catch (e) {}
+  try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.unregister(); } catch (e) {}
+  location.replace(location.pathname + "?v=" + Date.now());
+}
+async function controllaVersione() {
+  if (!navigator.onLine) return;
+  try {
+    const v = await leggiVersione();
+    if (!VERSIONE_APP) { VERSIONE_APP = v; try { localStorage.setItem("uriel.versione", v); } catch (e) {} return; }
+    let recente = 0; try { recente = +sessionStorage.getItem("uriel.aggiornato") || 0; } catch (e) {}
+    if (v && v !== VERSIONE_APP && Date.now() - recente > 60000) aggiornaAdesso("È uscita una nuova versione di Uriel: aggiorno…");
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") controllaVersione(); });
+$("aggiorna").addEventListener("click", () => aggiornaAdesso());
+let ultimoErroreTts = "";
+function versioneVisibile() { let v = VERSIONE_APP; if (!v) try { v = localStorage.getItem("uriel.versione") || ""; } catch (e) {} return (v || "?").replace("uriel-", ""); }
+function statoVoce() {
+  const tel = voceScelta();
+  if (usaVoceGemini()) return "voce di Gemini " + (cfg.voceGemini || "Charon") + (cfg.ttsModello ? " (" + cfg.ttsModello + ")" : "");
+  const perche = cfg.motoreVoce === "telefono" ? "scelta nelle impostazioni" : !cfg.gkey ? "manca la chiave di Gemini" : !navigator.onLine ? "senza internet" : cfg.ttsFinita === oggiISO() ? "voce di Gemini finita per oggi" : Date.now() <= ttsSospesaFino ? "voce di Gemini in pausa per un errore" : "";
+  return "voce del telefono " + (tel ? nomeQualita(tel) : "predefinita") + (perche ? " (" + perche + ")" : "");
+}
+
 (async function avvio() {
+  try { VERSIONE_APP = ""; } catch (e) {}
+  controllaVersione();
+  setTimeout(() => { if (!hint.textContent || /Tocca il volto/.test(hint.textContent)) { const h = hint.textContent; hint.textContent = "Uriel versione " + versioneVisibile() + " · " + statoVoce(); setTimeout(() => { if (/^Uriel versione/.test(hint.textContent)) hint.textContent = h; }, 9000); } }, 2500);
   if ("serviceWorker" in navigator) { try { await navigator.serviceWorker.register("sw.js"); } catch (e) {} }
   preparaAscolto();
   caricaConoscenze();
