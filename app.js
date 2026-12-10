@@ -768,6 +768,7 @@ function istruzioni(extra, online) {
 /* Chiede a Gemini e restituisce il testo man mano (onText) e le fonti trovate. */
 /* diagnosi visibile nelle impostazioni: cosa è successo nell'ultima risposta */
 const diag = { cervello: "", fine: "", caratteri: 0, errore: "", ora: "" };
+let ricercaFinita = "";
 async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricerca = true) {
   const contents = [];
   for (const m of storia) {
@@ -778,7 +779,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
   while (contents.length && contents[0].role !== "user") contents.shift();
   let errore = "altro";
   for (const modello of GEMINI_MODELLI) {
-    for (const conRicerca of ricerca ? [true, false] : [false]) {
+    for (const conRicerca of ricerca && ricercaFinita !== oggiISO() ? [true, false] : [false]) {
       const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: Math.max(maxTok, 8192), temperature: 0.7 } };  /* i modelli Gemini "pensano" e il pensiero consuma questo limite: se è basso la risposta si interrompe dopo poche parole */
       if (conRicerca) body.tools = [{ google_search: {} }];
       let r;
@@ -791,6 +792,9 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
         let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch (e) {}
         if (r.status === 401 || r.status === 403 || (r.status === 400 && /api key|API_KEY/i.test(msg))) throw { codice: "chiave" };
         errore = r.status === 429 ? "limite" : "altro";
+        diag.errore = modello + (conRicerca ? " con ricerca" : "") + ": " + r.status + " " + msg.slice(0, 80);
+        /* il 429 spesso è solo la ricerca Google finita per oggi: riprovo lo stesso modello senza ricerca, e per oggi niente ricerca */
+        if (r.status === 429 && conRicerca) { ricercaFinita = oggiISO(); continue; }
         if (r.status === 400 && conRicerca) continue;   /* riprova senza ricerca */
         break;                                         /* prova il modello successivo */
       }
@@ -2010,7 +2014,7 @@ async function chiedi(testo) {
   } catch (e) {
     if (e && e.name === "AbortError") { await fineTurno(); return; }
     console.error(e);
-    reply.textContent = e && e.codice === "limite" ? "Per ora ho finito le risposte gratuite di Gemini. Riprova più tardi." : "Non sono riuscito a scrivere il testo. Riprova tra un momento.";
+    reply.textContent = e && e.codice === "limite" ? "Per oggi Google mi ha dato tutte le risposte gratuite. Domani si ricaricano da sole." : "Non sono riuscito a scrivere il testo. Riprova tra un momento.";
     if (cfg.speak) diciFrase(reply.textContent);
     await fineTurno(); return;
   }
@@ -2117,7 +2121,7 @@ async function chiedi(testo) {
     if (fonti.length) src.textContent = "Fonti: " + fonti.join(" · ");
   } catch (e) {
     hist.pop();
-    reply.textContent = e && e.codice === "limite" ? "Per ora ho finito le risposte gratuite di Gemini. Riprova più tardi, oppure scarica il cervello nel telefono dalle impostazioni."
+    reply.textContent = e && e.codice === "limite" ? "Per oggi Google mi ha dato tutte le risposte gratuite. Domani si ricaricano da sole. Se vuoi che risponda anche senza Google, nelle impostazioni puoi scaricare il cervello nel telefono, con il Wi-Fi."
       : e && e.codice === "chiave" ? "La chiave di Gemini non funziona: controllala nelle impostazioni."
       : e && e.codice === "rete" ? "Non riesco a collegarmi a internet." : "Qualcosa si è interrotto. Riprova tra un momento.";
     diag.errore = (e && (e.codice || e.message)) ? String(e.codice || e.message).slice(0, 100) : String(e).slice(0, 100);
