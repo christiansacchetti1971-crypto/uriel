@@ -161,7 +161,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.85, pitch: 0.78, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: true, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.85, pitch: 1, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: true, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
 /* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
@@ -171,7 +171,9 @@ if (cfg.voce3 !== true) { cfg.voce3 = true; cfg.pitch = 1; if (cfg.rate === 0.88
 if (cfg.voce4 !== true) { cfg.voce4 = true; if (!cfg.pitch || cfg.pitch === 1) cfg.pitch = 0.97; if (!cfg.rate || cfg.rate === 1) cfg.rate = 0.94; }
 /* voce dell'arcangelo (richiesta di Christian del 10 dicembre): voce locale dell'iPhone,
    Luca migliorata se c'è, tono 0,78, velocità 0,85, volume pieno */
-if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 0.78; cfg.rate = 0.85; cfg.motoreVoce = "telefono"; cfg.voice = ""; cfg.voceFissa = ""; }
+/* tono 0,78 sull'iPhone rende la voce metallica: torno al tono naturale, la profondità la dà Luca migliorata e il ritmo lento */
+if (cfg.voce6 !== true) { cfg.voce6 = true; if (cfg.voce5 === true && cfg.pitch <= 0.8) cfg.pitch = 1; if (cfg.motoreVoce === "piper") cfg.motoreVoce = "telefono"; }
+if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.motoreVoce = "telefono"; cfg.voice = ""; cfg.voceFissa = ""; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 /* aggiorno la frase sui tarocchi anche nel carattere salvato */
@@ -772,7 +774,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
   let errore = "altro";
   for (const modello of GEMINI_MODELLI) {
     for (const conRicerca of ricerca ? [true, false] : [false]) {
-      const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: maxTok, temperature: 0.7 } };
+      const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: Math.max(maxTok, 8192), temperature: 0.7 } };  /* i modelli Gemini "pensano" e il pensiero consuma questo limite: se è basso la risposta si interrompe dopo poche parole */
       if (conRicerca) body.tools = [{ google_search: {} }];
       let r;
       try {
@@ -2070,7 +2072,7 @@ async function chiedi(testo) {
     if (online) {
       ctrlGemini = new AbortController();
       try {
-        const g = await chiediGemini(istruzioni(extra, true), storia, t => { tutto = t; mostra(); }, ctrlGemini.signal, stesa ? (stesa.pos.length >= 10 ? 2600 : 1600) : 900);
+        const g = await chiediGemini(istruzioni(extra, true), storia, t => { tutto = t; mostra(); }, ctrlGemini.signal, stesa ? (stesa.pos.length >= 10 ? 2600 : 1600) : 900, !stesa);
         tutto = g.testo; usato = true;
         fonti.push(...g.fonti.slice(0, 5));
       } catch (e) {
@@ -2108,6 +2110,7 @@ async function chiedi(testo) {
     reply.textContent = e && e.codice === "limite" ? "Per ora ho finito le risposte gratuite di Gemini. Riprova più tardi, oppure scarica il cervello nel telefono dalle impostazioni."
       : e && e.codice === "chiave" ? "La chiave di Gemini non funziona: controllala nelle impostazioni."
       : e && e.codice === "rete" ? "Non riesco a collegarmi a internet." : "Qualcosa si è interrotto. Riprova tra un momento.";
+    if (cfg.speak) { go("speak", ""); diciFrase(reply.textContent); }   /* lo schermo è nero: l'errore va detto a voce */
     console.error(e);
   }
   await fineTurno();
