@@ -176,6 +176,7 @@ if (cfg.voce4 !== true) { cfg.voce4 = true; if (!cfg.pitch || cfg.pitch === 1) c
 if (cfg.voce6 !== true) { cfg.voce6 = true; if (cfg.voce5 === true && cfg.pitch <= 0.8) cfg.pitch = 1; if (cfg.motoreVoce === "piper") cfg.motoreVoce = "telefono"; }
 /* microfono come prima: si spegne da solo quando hai finito di parlare (la conversazione naturale sempre aperta resta facoltativa) */
 if (cfg.micClassico !== true) { cfg.micClassico = true; cfg.modoVad = false; }
+if (cfg.maniLibere2 !== true) { cfg.maniLibere2 = true; cfg.hands = true; }   /* dopo la risposta torna ad ascoltarti da solo */
 if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.motoreVoce = "telefono"; cfg.voice = ""; cfg.voceFissa = ""; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
@@ -771,7 +772,7 @@ q.addEventListener("input", e => {
 q.addEventListener("keydown", () => { /* se si scrive a mano, niente invio automatico */ if (!dettato) clearTimeout(timerInvio); });
 q.addEventListener("input", () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 120) + "px"; send.classList.toggle("con-testo", !!q.value.trim()); send.setAttribute("aria-label", q.value.trim() ? "Invia" : "Parla con Uriel"); });
 q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
-$("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); const t = q.value; if (!t.trim() && e.submitter === send) { tocco(); return; } q.value = ""; q.style.height = "auto"; send.classList.remove("con-testo"); lungPrima = 0; dettato = false; clearTimeout(timerInvio); chiedi(t); });
+$("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); const t = q.value; if (!t.trim() && e.submitter === send) { tocco(); return; } q.value = ""; q.style.height = "auto"; send.classList.remove("con-testo"); lungPrima = 0; if (dettato) { conv = cfg.hands && !!rec; nienteSentito = 0; try { q.blur(); } catch (e) {} } dettato = false; clearTimeout(timerInvio); chiedi(t); });
 
 /* ---------- il cuore: domanda e risposta ---------- */
 function pulisci(t) {
