@@ -185,6 +185,7 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 #tpanel label{display:block;font-size:13px;color:var(--dim);margin:12px 0 4px}
 .tcarta b{font-weight:600}
 @media (max-width:440px){.top{gap:6px!important}.top .ib{width:38px;height:38px}.top .ib svg{width:20px;height:20px}.top .name{font-size:17px}.top .badge{padding:2px 6px;font-size:11px}}
+.send .ico-invia{display:none}.send.con-testo .ico-invia{display:block}.send.con-testo .ico-mic{display:none}
 </style>
 </head>
 <body>
@@ -211,8 +212,8 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 </main>
 
 <form class="bar" id="form" autocomplete="off">
+  <button type="submit" class="send" id="send" aria-label="Parla con Uriel"><svg class="ico-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="ico-invia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   <div class="field"><textarea id="q" rows="1" placeholder="Scrivi o detta a Uriel…" aria-label="Messaggio per Uriel"></textarea></div>
-  <button type="submit" class="send" id="send" aria-label="Invia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 </form>
 
 <section class="setup" id="setup" aria-labelledby="sh">

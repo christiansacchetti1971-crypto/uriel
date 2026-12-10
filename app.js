@@ -161,12 +161,14 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 1, pitch: 1, motoreVoce: "telefono", speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 0.97, motoreVoce: "telefono", speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
 /* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
    la rende metallica). La voce di Gemini resta una scelta nelle impostazioni. */
 if (cfg.voce3 !== true) { cfg.voce3 = true; cfg.pitch = 1; if (cfg.rate === 0.88) cfg.rate = 1; cfg.motoreVoce = "telefono"; }
+/* "leggermente più profonda": tono appena più basso e ritmo un po' più calmo, senza scendere sotto 0,96 */
+if (cfg.voce4 !== true) { cfg.voce4 = true; if (!cfg.pitch || cfg.pitch === 1) cfg.pitch = 0.97; if (!cfg.rate || cfg.rate === 1) cfg.rate = 0.94; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 /* aggiorno la frase sui tarocchi anche nel carattere salvato */
@@ -531,9 +533,21 @@ addEventListener("keydown", e => {
 });
 
 /* ---------- scrittura ---------- */
-q.addEventListener("input", () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 120) + "px"; });
+/* DETTATURA CON LA TASTIERA: quando il testo arriva dettato (a pezzi di più lettere, non una alla
+   volta come scrivendo) e poi non cambia per 2 secondi, Uriel lo invia da solo, senza la freccia. */
+let lungPrima = 0, dettato = false, timerInvio = null;
+q.addEventListener("input", e => {
+  const delta = q.value.length - lungPrima; lungPrima = q.value.length;
+  if (e.inputType === "insertFromPaste") dettato = false;
+  else if (delta >= 3 || e.inputType === "insertReplacementText" || e.inputType === "insertFromDictation") dettato = true;
+  clearTimeout(timerInvio);
+  if (dettato && q.value.trim() && cfg.invioAuto !== false) timerInvio = setTimeout(() => { if (q.value.trim() && !busy) { dettato = false; lungPrima = 0; $("form").requestSubmit(); } }, 2000);
+  if (!q.value.trim()) { dettato = false; }
+});
+q.addEventListener("keydown", () => { /* se si scrive a mano, niente invio automatico */ if (!dettato) clearTimeout(timerInvio); });
+q.addEventListener("input", () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 120) + "px"; send.classList.toggle("con-testo", !!q.value.trim()); send.setAttribute("aria-label", q.value.trim() ? "Invia" : "Parla con Uriel"); });
 q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
-$("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); const t = q.value; q.value = ""; q.style.height = "auto"; chiedi(t); });
+$("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); const t = q.value; if (!t.trim() && e.submitter === send) { tocco(); return; } q.value = ""; q.style.height = "auto"; send.classList.remove("con-testo"); lungPrima = 0; dettato = false; clearTimeout(timerInvio); chiedi(t); });
 
 /* ---------- il cuore: domanda e risposta ---------- */
 function pulisci(t) {
@@ -693,6 +707,17 @@ const normCarta = t => t.toLowerCase().replace(/\(rovesciata\)/g, "").replace(/^
    la correggo con la carta estratta dello stesso grado, oppure la sostituisco con "questa carta" */
 const RX_SEME_SBAGLIATO = /\b(Asso|Due|Tre|Quattro|Cinque|Sei|Sette|Otto|Nove|Dieci|Principessa|Principe|Regina|Cavaliere|Fante|Re)\s+(?:di|dei|delle|del)\s+(?!Spade\b|Bastoni\b|Coppe\b|Denari\b)([A-ZÀ-Ü][a-zà-ü]+|[a-zà-ü]+)\b/g;
 const SEMI_VERI = /^(spade|bastoni|coppe|denari)$/i;
+/* nella lettura ogni carta comincia con il suo nome: l'etichetta CARTA n: scritta dal modello
+   diventa "posizione, nome della carta." (per esempio "Il passato, Il Mago.") */
+function etichetteCarte(t) {
+  if (!letturaInCorso) return t;
+  const { stesa, estratte } = letturaInCorso;
+  return t.replace(/\**\s*CARTA\s*(\d+)\s*\**\s*:\s*/gi, (x, n) => {
+    const k = +n - 1; const nome = (estratte[k] || "").replace(/\s*\(rovesciata\)/, "");
+    if (!nome) return "";
+    return "\n" + (stesa.pos.length > 1 ? stesa.pos[k] + ", " : "") + nome + ". ";
+  }).replace(/\**\s*SINTESI\s*\**\s*:\s*/gi, "\nIn sintesi: ").replace(/^\n+/, "");
+}
 function correggiCarte(t, estratte) {
   if (estratte && estratte.length) {
     /* in una lettura: ogni carta numerata o figura nominata deve essere una di quelle estratte */
@@ -1815,13 +1840,13 @@ async function chiedi(testo) {
       estratte.map((c, k) => `${k + 1}. ${stesa.pos[k]}: ${c.nome}`).join("\n") +
       "\n\nSIGNIFICATI DEL MAZZO DI CHRISTIAN, il tuo riferimento principale:\n" +
       estratte.map(c => c.def ? `- ${nomeCarta(c.i)}: ${online ? c.def : c.def.slice(0, stesa.pos.length > 3 ? 300 : 600)}` : `- ${nomeCarta(c.i)}: il mazzo di Christian non ha ancora una descrizione per questa carta; usa il significato tradizionale e riconosciuto di questa carta dei tarocchi.`).join("\n") +
-      "\n\nI nomi delle carte li ha già letti l'app ad alta voce: non ripetere l'elenco all'inizio. Il libretto del mazzo dice: le carte si leggono dritte, unendo Luce e Ombra; la Luce è la qualità della carta, l'Ombra mostra come può diventare eccessiva; alla fine si sceglie un piccolo gesto concreto. Puoi usare la domanda di lettura di ogni carta. REGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto, compresi i semi Spade, Bastoni, Coppe e Denari e le figure Principessa, Principe, Regina e Cavaliere. I glifi disegnati sulle carte sono simboli, non nomi di carte: citali solo se sono nella descrizione. Il mazzo ha soltanto quattro semi, Spade, Bastoni, Coppe e Denari: ogni carta numerata o figura appartiene a uno di questi. Non aggiungere carte, nomi, simboli, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
-      "\n\nFai una vera lettura, con calma e profondità, come una presenza saggia: annuncia in una frase la stesa; poi per ogni carta di' la posizione, il nome della carta e il suo significato (Luce e Ombra) in quella posizione, collegato alla domanda o alla situazione di Christian se l'ha detta; poi una sintesi che leghi le carte tra loro e un consiglio finale. Una o due frasi per carta: per questa lettura puoi superare la regola delle risposte brevi. Presentala come spunto di riflessione, non come una previsione certa. Niente elenchi puntati né simboli: frasi da ascoltare.";
+      "\n\nNon fare un elenco delle carte all'inizio. Il libretto del mazzo dice: le carte si leggono dritte, unendo Luce e Ombra; la Luce è la qualità della carta, l'Ombra mostra come può diventare eccessiva; alla fine si sceglie un piccolo gesto concreto. Puoi usare la domanda di lettura di ogni carta. REGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto, compresi i semi Spade, Bastoni, Coppe e Denari e le figure Principessa, Principe, Regina e Cavaliere. I glifi disegnati sulle carte sono simboli, non nomi di carte: citali solo se sono nella descrizione. Il mazzo ha soltanto quattro semi, Spade, Bastoni, Coppe e Denari: ogni carta numerata o figura appartiene a uno di questi. Non aggiungere carte, nomi, simboli, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
+      "\n\nFai una vera lettura, con calma e profondità, come una presenza saggia. FORMATO OBBLIGATORIO: per ogni carta comincia una riga nuova esattamente con CARTA 1:, CARTA 2: e così via (l'app sostituisce questa etichetta con la posizione e il nome della carta), poi scrivi subito il suo significato (Luce e Ombra) in quella posizione, collegato alla domanda o alla situazione di Christian se l'ha detta; dopo l'ultima carta comincia una riga con SINTESI: e scrivi la sintesi che leghi le carte tra loro e un consiglio finale. Una o due frasi per carta: per questa lettura puoi superare la regola delle risposte brevi. Presentala come spunto di riflessione, non come una previsione certa. Niente elenchi puntati né simboli: frasi da ascoltare.";
     /* le carte estratte compaiono subito sullo schermo, con la loro posizione */
     mostraCarte(estratte.map((c, k) => { const r = carteNelTesto(MAZZO[c.i])[0] || {}; return { ...r, i: c.i, nome: c.nome, posizione: stesa.pos.length > 1 ? stesa.pos[k] : "" }; }));
     /* i nomi delle carte li dice l'app, esatti, prima della lettura di Uriel */
     annuncioCarte = "Le carte uscite sono: " + estratte.map((c, k) => (stesa.pos.length > 1 ? stesa.pos[k] + ", " : "") + c.nome).join("; ") + ".";
-    if (cfg.speak) { go("speak", ""); diciFrase(annuncioCarte); }
+    if (cfg.speak) { go("speak", ""); diciFrase(estratte.length === 1 ? "Ho estratto una carta." : "Ho estratto " + (["", "", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove", "dieci"][estratte.length] || estratte.length) + " carte."); }
   } else {
     /* "fammi vedere la Torre": mostro le carte nominate nella domanda */
     const chieste = RX_TAROCCHI.test(testo) || /\b(vedere|mostra|fammi vedere|immagin)\w*/i.test(testo) ? carteNelTesto(testo) : [];
@@ -1840,7 +1865,7 @@ async function chiedi(testo) {
 
   let tutto = "", detto = 0, iniziato = false;
   const mostra = () => {
-      const vis = correggiCarte(pulisci(tutto), letturaInCorso && stesa ? letturaInCorso.estratte : null);
+      const vis = correggiCarte(stesa ? etichetteCarte(pulisci(tutto)) : pulisci(tutto), letturaInCorso && stesa ? letturaInCorso.estratte : null);
       reply.textContent = (annuncioCarte ? annuncioCarte + "\n\n" : "") + vis;
       /* parla frase per frase mentre la risposta arriva: niente attese */
       if (cfg.speak) {
@@ -1872,7 +1897,7 @@ async function chiedi(testo) {
         tutto += d; mostra();
       }
     }
-    const out = correggiCarte(pulisci(tutto), letturaInCorso && stesa ? letturaInCorso.estratte : null);
+    const out = correggiCarte(stesa ? etichetteCarte(pulisci(tutto)) : pulisci(tutto), letturaInCorso && stesa ? letturaInCorso.estratte : null);
     reply.textContent = (annuncioCarte ? annuncioCarte + "\n\n" : "") + (out || "…");
     /* se Uriel ha parlato di tarocchi e non c'erano carte estratte, mostro quelle che ha nominato */
     if ((contestoCarte || RX_TAROCCHI.test(out)) && boxCarte && boxCarte.hidden) { const nominate = carteNelTesto(out); if (nominate.length) mostraCarte(nominate); }

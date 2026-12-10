@@ -154,3 +154,13 @@ In Impostazioni c'è anche "Aggiorna Uriel adesso".
 Nelle letture i nomi delle carte sono controllati: un seme inesistente o una carta numerata non estratta
 viene sostituita con la carta estratta dello stesso grado. Nel prompt non si nominano semi alchemici
 (Sale, Zolfo, Mercurio), perché nominarli, anche per vietarli, spinge il modello a usarli.
+
+## Parlare con Uriel
+
+- Pulsante tondo a sinistra in basso: con la casella vuota è il microfono di Uriel (ascolta e invia da solo
+  dopo una pausa), con del testo scritto diventa la freccia di invio.
+- Dettando con il microfono della tastiera dell'iPhone, il testo si invia da solo 2 secondi dopo che si smette
+  di parlare. Scrivendo a mano lettera per lettera non parte niente da solo.
+- Voce del telefono "leggermente più profonda": tono 0,97 e velocità 0,94 (sotto 0,95 diventa metallica).
+- Letture: il modello scrive CARTA 1:, CARTA 2:… e l'app le sostituisce con "posizione, nome della carta.",
+  così ogni carta è nominata prima della sua descrizione.
