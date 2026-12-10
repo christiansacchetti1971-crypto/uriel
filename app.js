@@ -438,7 +438,7 @@ function istruzioni(extra, online) {
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
-  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Puoi anche impaginare i libri per la stampa e il PDF (impagina il libro), calcolare pagine e dorso (quante pagine fa il libro), dare consigli per pubblicare (suggerimenti per pubblicare il libro) e trovare fonti adatte (trova le fonti per il libro). Non dire mai che non puoi scrivere mail o libri, impaginarli o cercare fonti.";
+  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Puoi anche impaginare i libri per la stampa e il PDF (impagina il libro), calcolare pagine e dorso (quante pagine fa il libro), dare consigli per pubblicare (suggerimenti per pubblicare il libro) e trovare fonti adatte (trova le fonti per il libro). Hai anche il GPS del telefono e una mappa con strade, curve di livello e sentieri CAI: per queste cose basta dire dove sono, apri la mappa, che sentieri ci sono qui vicino, portami a…, registra il percorso. Non dire mai che non puoi scrivere mail o libri, impaginarli, cercare fonti o usare il GPS.";
   { const qn = (typeof quaderno !== "undefined" ? quaderno : []); const libri = qn.filter(x => x.tipo === "libro").slice(0, 3), idee = qn.filter(x => x.tipo === "idea").slice(0, 10);
     if (libri.length) s += "\nLibri in corso: " + libri.map(l => `${l.titolo} (${l.capitoli.length} capitoli scritti su ${l.indice.length})`).join("; ") + ".";
     if (idee.length) s += "\nUltime idee annotate: " + idee.map(x => x.testo.slice(0, 160)).join(" | ") + "."; }
@@ -756,9 +756,9 @@ function testoCompleto(d) {
   if (d.tipo === "libro") return d.titolo + "\n\n" + (d.idea ? d.idea + "\n\n" : "") + "Indice\n" + d.indice.map((c, i) => (i + 1) + ". " + c).join("\n") + "\n\n" + d.capitoli.map((c, i) => `Capitolo ${i + 1}: ${c.titolo}\n\n${c.testo}`).join("\n\n\n");
   return (d.tipo === "mail" ? (d.a ? "A: " + d.a + "\n" : "") + "Oggetto: " + d.oggetto + "\n\n" : "") + d.testo;
 }
-function scaricaFile(nome, testo) {
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testo], { type: "text/plain;charset=utf-8" }));
-  a.download = nome.replace(/[^\p{L}\p{N} ._-]+/gu, "").slice(0, 60).trim() + ".txt"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+function scaricaFile(nome, testo, ext = "txt", tipo = "text/plain") {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testo], { type: tipo + ";charset=utf-8" }));
+  a.download = nome.replace(/[^\p{L}\p{N} ._-]+/gu, "").slice(0, 60).trim() + "." + ext; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 async function condividi(titolo, testo) {
   if (navigator.share) { try { await navigator.share({ title: titolo, text: testo }); return; } catch (e) { if (e.name === "AbortError") return; } }
@@ -823,6 +823,7 @@ function apriDoc(d, capitolo) {
       qvista.append(a, o);
     }
     qvista.append(editor(d.testo, v => { d.testo = v; if (d.tipo === "idea") d.titolo = v.slice(0, 60) || "Nuova idea"; }, d.tipo !== "idea"));
+    if (d.gpx) r.append(bottone("Scarica GPX", () => scaricaFile(d.titolo, d.gpx, "gpx", "application/gpx+xml"), "pri"));
     if (d.tipo === "mail") r.append(bottone("Apri in Mail", () => { location.href = "mailto:" + encodeURIComponent(/@/.test(d.a || "") ? d.a.trim() : "") + "?subject=" + encodeURIComponent(d.oggetto || "") + "&body=" + encodeURIComponent(d.testo); }, "pri"));
     r.append(bottone("Condividi", () => condividi(d.titolo, testoCompleto(d)), d.tipo === "mail" ? "" : "pri"), bottone("Leggimelo", () => { zittisci(); for (const f of frasi(testoDaLeggere("ultimo"))) diciFrase(f); }));
   }
@@ -1029,6 +1030,223 @@ function sezionePubblica(d, dove) {
   dove.appendChild(box); setTimeout(aggiorna, 0);
 }
 
+/* =====================================================================
+   MAPPE E GPS: strade, mappa topografica, sentieri CAI (dati OpenStreetMap),
+   dove sono, sentieri vicini, navigazione con Mappe, registrazione del percorso.
+   Le zone già viste restano salvate nel telefono (sw.js) e si vedono offline.
+   ===================================================================== */
+const LEAFLET = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/";
+const STRATI = {
+  topo: { nome: "Topografica (curve di livello)", url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", max: 17, attr: 'Dati © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM · Stile © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' },
+  strade: { nome: "Strade", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", max: 19, attr: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
+};
+const SENTIERI_URL = "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png";
+const DIFFICOLTA = { T: "turistico", E: "escursionistico", EE: "per escursionisti esperti", EEA: "per esperti con attrezzatura", EAI: "in ambiente innevato" };
+let mappa = null, stratoBase = null, stratoSentieri = null, segnaPos = null, cerchioPos = null, seguo = true, idGps = null, ultimaPos = null, disegnoSentiero = null, registro = null;
+const mappaBox = $("mappe");
+
+function caricaLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  return new Promise((ok, ko) => {
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.crossOrigin = "anonymous"; l.href = LEAFLET + "leaflet.css"; document.head.appendChild(l);
+    const s = document.createElement("script"); s.crossOrigin = "anonymous"; s.src = LEAFLET + "leaflet.js";
+    s.onload = () => ok(window.L); s.onerror = () => ko({ codice: "leaflet" }); document.head.appendChild(s);
+  });
+}
+function posizione(precisa = true) {
+  return new Promise(res => {
+    if (ultimaPos && Date.now() - ultimaPos.timestamp < 20000) return res(ultimaPos);
+    try { navigator.geolocation.getCurrentPosition(p => { ultimaPos = p; res(p); }, () => res(null), { enableHighAccuracy: precisa, timeout: 12000, maximumAge: 30000 }); } catch (e) { res(null); }
+  });
+}
+const distanzaM = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(x)); };
+const km = m => m < 1000 ? Math.round(m / 10) * 10 + " metri" : (m / 1000).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + " km";
+
+async function luogoDi(lat, lon) {
+  try {
+    const j = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=it&lat=${lat}&lon=${lon}`)).json();
+    const a = j.address || {};
+    const posto = a.road || a.path || a.footway || a.hamlet || a.locality || "";
+    const paese = a.village || a.town || a.city || a.municipality || a.hamlet || "";
+    return { posto, paese, provincia: a.county || "", regione: a.state || "", completo: j.display_name || "" };
+  } catch (e) { return null; }
+}
+async function altitudine(p) {
+  if (p.coords.altitude != null && p.coords.altitudeAccuracy != null && p.coords.altitudeAccuracy < 40) return Math.round(p.coords.altitude);
+  try { const j = await (await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}`)).json(); return Math.round(j.elevation?.[0]); } catch (e) { return p.coords.altitude != null ? Math.round(p.coords.altitude) : null; }
+}
+async function doveSono() {
+  const p = await posizione();
+  if (!p) return { dici: "Non riesco a sapere dove sei: controlla che Uriel abbia il permesso di usare la posizione, nelle impostazioni di Safari." };
+  const { latitude: la, longitude: lo } = p.coords;
+  const [l, alt] = await Promise.all([navigator.onLine ? luogoDi(la, lo) : null, altitudine(p)]);
+  const coord = `${la.toFixed(5)}, ${lo.toFixed(5)}`;
+  const quota = alt != null && !isNaN(alt) ? `, a circa ${alt} metri di altitudine` : "";
+  if (!l) return { dici: `Sei alle coordinate ${coord}${quota}. Senza internet non so dirti il nome del posto, ma la mappa delle zone già viste funziona.`, mostra: coord };
+  const dove = [l.posto, l.paese].filter(Boolean).join(", a ") || l.completo.split(",").slice(0, 2).join(",");
+  return { dici: `Sei ${l.posto ? "in " : "a "}${dove}${l.provincia ? ", " + l.provincia.replace(/^Provincia (di |del |della )?/i, "provincia di ") : ""}${quota}.`, mostra: l.completo + "\n" + coord + quota };
+}
+
+async function sentieriVicini(lat, lon, raggio = 4000) {
+  const q = `[out:json][timeout:25];relation["route"="hiking"](around:${raggio},${lat},${lon});out tags center;`;
+  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) });
+  if (!r.ok) throw { codice: "overpass" };
+  const j = await r.json();
+  return (j.elements || []).map(e => {
+    const t = e.tags || {};
+    const cai = /\bcai\b|club alpino/i.test((t.operator || "") + " " + (t.network || "") + " " + (t.name || ""));
+    const nome = (t.ref ? (cai ? "Sentiero CAI " : "Sentiero ") + t.ref : "") + (t.name ? (t.ref ? ": " : "") + t.name : "") || "Sentiero senza nome";
+    const tratto = t.from && t.to ? `da ${t.from} a ${t.to}` : "";
+    return { id: e.id, nome, cai, tratto, diff: DIFFICOLTA[(t.cai_scale || "").toUpperCase()] || "", lung: t.distance ? parseFloat(String(t.distance).replace(",", ".")) : null, d: e.center ? distanzaM(lat, lon, e.center.lat, e.center.lon) : 1e9 };
+  }).sort((a, b) => (b.cai - a.cai) || (a.d - b.d)).slice(0, 25);
+}
+async function disegnaSentiero(id) {
+  await apriMappa();
+  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(`[out:json][timeout:25];relation(${id});out geom;`) });
+  const j = await r.json(); const rel = j.elements?.[0]; if (!rel) return;
+  const linee = (rel.members || []).filter(m => m.type === "way" && m.geometry).map(m => m.geometry.map(g => [g.lat, g.lon]));
+  if (disegnoSentiero) disegnoSentiero.remove();
+  disegnoSentiero = L.polyline(linee, { color: "#e3342f", weight: 5, opacity: .85 }).addTo(mappa);
+  seguo = false; mappa.fitBounds(disegnoSentiero.getBounds(), { padding: [30, 30] });
+}
+function mostraListaSentieri(lista) {
+  const box = $("mp-lista"); box.textContent = ""; box.hidden = false;
+  if (!lista.length) { box.textContent = "Nessun sentiero segnato qui intorno nelle mappe di OpenStreetMap."; return; }
+  for (const s of lista) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "qitem";
+    const t = document.createElement("b"); t.textContent = s.nome;
+    const i = document.createElement("span"); i.textContent = [s.tratto, s.diff, s.lung ? s.lung.toLocaleString("it-IT") + " km" : "", s.d < 1e9 ? "centro a " + km(s.d) : ""].filter(Boolean).join(" · ");
+    b.append(t, i); b.addEventListener("click", () => disegnaSentiero(s.id).catch(() => { $("mp-info").textContent = "Non riesco a scaricare il tracciato."; })); box.appendChild(b);
+  }
+}
+async function cercaSentieri() {
+  const p = await posizione(); if (!p) { $("mp-info").textContent = "Posizione non disponibile."; return []; }
+  $("mp-info").textContent = "Cerco i sentieri qui intorno…";
+  try { const l = await sentieriVicini(p.coords.latitude, p.coords.longitude); mostraListaSentieri(l); aggiornaInfo(p); return l; }
+  catch (e) { $("mp-info").textContent = navigator.onLine ? "Il servizio dei sentieri non risponde, riprova tra poco." : "Per cercare i sentieri serve internet."; return null; }
+}
+
+function aggiornaInfo(p) {
+  const c = p.coords;
+  $("mp-info").textContent = `${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)} · precisione ${Math.round(c.accuracy)} m` + (c.altitude != null ? ` · quota ${Math.round(c.altitude)} m` : "") +
+    (registro ? ` · percorso ${km(registro.dist)}${registro.salita ? ", salita " + Math.round(registro.salita) + " m" : ""}` : "");
+}
+function nuovaPosizione(p) {
+  ultimaPos = p; if (!mappa) return;
+  const ll = [p.coords.latitude, p.coords.longitude];
+  if (!segnaPos) { segnaPos = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#2a7fff", fillOpacity: 1 }).addTo(mappa); cerchioPos = L.circle(ll, { radius: p.coords.accuracy, color: "#2a7fff", weight: 1, fillOpacity: .12 }).addTo(mappa); }
+  else { segnaPos.setLatLng(ll); cerchioPos.setLatLng(ll).setRadius(p.coords.accuracy); }
+  if (seguo) mappa.setView(ll, Math.max(mappa.getZoom(), 15));
+  if (registro && p.coords.accuracy < 35) {
+    const u = registro.punti[registro.punti.length - 1];
+    const d = u ? distanzaM(u.lat, u.lon, ll[0], ll[1]) : 99;
+    if (d >= 5) {
+      if (u) { registro.dist += d; if (p.coords.altitude != null && u.ele != null && p.coords.altitude > u.ele) registro.salita += p.coords.altitude - u.ele; }
+      registro.punti.push({ lat: ll[0], lon: ll[1], ele: p.coords.altitude, t: new Date(p.timestamp).toISOString() });
+      registro.linea.addLatLng(ll);
+    }
+  }
+  aggiornaInfo(p);
+}
+function avviaGps() {
+  if (idGps != null || !navigator.geolocation) return;
+  idGps = navigator.geolocation.watchPosition(nuovaPosizione, e => { $("mp-info").textContent = e.code === 1 ? "Uriel non ha il permesso di usare la posizione: attivalo nelle impostazioni di Safari." : "Cerco il segnale GPS…"; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+function fermaGps() { if (idGps != null && !registro) { navigator.geolocation.clearWatch(idGps); idGps = null; } }
+
+async function apriMappa() {
+  mappaBox.hidden = false; document.body.classList.add("in-mappa");
+  try { await caricaLeaflet(); } catch (e) { $("mp-info").textContent = "Per aprire la mappa la prima volta serve internet."; return false; }
+  if (!mappa) {
+    const salvato = (() => { try { return JSON.parse(localStorage.getItem("uriel.mappa") || "{}"); } catch (e) { return {}; } })();
+    mappa = L.map("mp-mappa", { zoomControl: false, attributionControl: true }).setView(salvato.c || [44.49, 11.34], salvato.z || 13);
+    L.control.zoom({ position: "bottomright" }).addTo(mappa);
+    L.control.scale({ imperial: false, position: "bottomleft" }).addTo(mappa);
+    const sel = $("mp-strato"); sel.textContent = "";
+    for (const [k, v] of Object.entries(STRATI)) { const o = document.createElement("option"); o.value = k; o.textContent = v.nome; sel.appendChild(o); }
+    const usa = k => { if (stratoBase) stratoBase.remove(); const s = STRATI[k] || STRATI.topo; stratoBase = L.tileLayer(s.url, { maxZoom: s.max, attribution: s.attr, crossOrigin: true }).addTo(mappa); stratoBase.bringToBack(); try { localStorage.setItem("uriel.strato", k); } catch (e) {} };
+    let k0 = "topo"; try { k0 = localStorage.getItem("uriel.strato") || "topo"; } catch (e) {}
+    sel.value = k0; usa(k0); sel.addEventListener("change", () => usa(sel.value));
+    stratoSentieri = L.tileLayer(SENTIERI_URL, { maxZoom: 18, opacity: .85, crossOrigin: true, attribution: 'Sentieri © <a href="https://hiking.waymarkedtrails.org">Waymarked Trails</a>' });
+    const ck = $("mp-sentieri"); ck.checked = true; stratoSentieri.addTo(mappa);
+    ck.addEventListener("change", () => ck.checked ? stratoSentieri.addTo(mappa) : stratoSentieri.remove());
+    mappa.on("dragstart", () => { seguo = false; });
+    mappa.on("moveend", () => { try { const c = mappa.getCenter(); localStorage.setItem("uriel.mappa", JSON.stringify({ c: [c.lat, c.lng], z: mappa.getZoom() })); } catch (e) {} });
+  }
+  setTimeout(() => mappa.invalidateSize(), 50);
+  avviaGps(); if (ultimaPos) nuovaPosizione(ultimaPos);
+  return true;
+}
+function chiudiMappa() { mappaBox.hidden = true; document.body.classList.remove("in-mappa"); fermaGps(); }
+function gpx(r) {
+  const esc = s => s.replace(/[<&>]/g, c => ({ "<": "&lt;", "&": "&amp;", ">": "&gt;" })[c]);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Uriel" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${esc(r.nome)}</name><trkseg>\n` +
+    r.punti.map(p => `<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">${p.ele != null ? `<ele>${p.ele.toFixed(1)}</ele>` : ""}<time>${p.t}</time></trkpt>`).join("\n") + `\n</trkseg></trk>\n</gpx>\n`;
+}
+async function registra(on) {
+  if (on && !registro) {
+    if (!(await apriMappa())) return "Per registrare il percorso devo prima aprire la mappa, e la prima volta serve internet.";
+    registro = { nome: "Percorso del " + new Date().toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), punti: [], dist: 0, salita: 0, inizio: Date.now(), linea: L.polyline([], { color: "#ff9800", weight: 5 }).addTo(mappa) };
+    $("mp-reg").textContent = "■ Ferma"; $("mp-reg").classList.add("rec");
+    return "Ho iniziato a registrare il percorso. Tieni Uriel aperto: quando hai finito dimmi, ferma la registrazione.";
+  }
+  if (!on && registro) {
+    const r = registro; registro = null; $("mp-reg").textContent = "● Registra"; $("mp-reg").classList.remove("rec");
+    const min = Math.round((Date.now() - r.inizio) / 60000);
+    if (r.punti.length < 2) { r.linea.remove(); return "Ho fermato la registrazione, ma non ho raccolto abbastanza punti."; }
+    const testoGpx = gpx(r);
+    const doc = { id: nuovoId(), tipo: "idea", titolo: r.nome, testo: `${r.nome}: ${km(r.dist)} in ${min} minuti${r.salita ? ", dislivello in salita " + Math.round(r.salita) + " metri" : ""}.`, gpx: testoGpx, data: Date.now() };
+    quaderno.unshift(doc); salvaQuaderno();
+    $("mp-info").textContent = doc.testo + " Il file GPX è nel Quaderno.";
+    return `Registrazione fermata: ${km(r.dist)} in ${min} minuti${r.salita ? ", con " + Math.round(r.salita) + " metri di salita" : ""}. L'ho salvata nel quaderno, con il file GPX.`;
+  }
+  return registro ? "Sto già registrando il percorso." : "Non stavo registrando nessun percorso.";
+}
+function naviga(dest, aPiedi) {
+  const u = "https://maps.apple.com/?daddr=" + encodeURIComponent(dest) + "&dirflg=" + (aPiedi ? "w" : "d");
+  window.open(u, "_blank");
+}
+
+const RX_DOVE = /\b(dove (sono|mi trovo|siamo|ci troviamo)|la mia posizione|che posto è questo|in che (paese|comune|zona|posto) (sono|siamo)|a che (altezza|altitudine|quota) (sono|siamo))\b/i;
+const RX_MAPPA = /\b(apri|mostra\w*|fammi vedere|vedere|voglio) (la )?(mappa|cartina|carta topografica)\b|^\s*(la )?mappa\s*[.!]?\s*$/i;
+const RX_SENTIERI = /\b(sentier\w*|trekking|escursion\w*|percors\w* (a piedi|di montagna|escursionistic\w*)|cai)\b/i;
+const RX_NAVIGA = /\b(?:portami|accompagnami|come (?:arrivo|ci arrivo|si arriva|vado)|naviga(?:zione)?|indicazioni(?: stradali)?|strada) (?:per |verso |fino |a |ad |al |alla |allo |all'|ai |alle |in )+(.+?)[?.!]*$/i;
+const RX_REGISTRA = /\b(registra|inizia a registrare|avvia la registrazione|traccia) (il |la |un |una )?(percorso|giro|camminata|escursione|traccia)\b/i;
+const RX_FERMA_REG = /\b(ferma|stop|termina|smetti|finisci)\b[^.]{0,25}\b(registra\w*|percorso|traccia)\b/i;
+const RX_QUI = /\b(qui|qua|vicino|nei dintorni|in zona|da queste parti|intorno a me)\b/i;
+
+/* comandi a voce per mappe e GPS; null se la domanda è un'altra */
+async function mappeVoce(testo) {
+  if (RX_FERMA_REG.test(testo)) return { dici: await registra(false) };
+  if (RX_REGISTRA.test(testo)) return { dici: await registra(true) };
+  const nav = testo.match(RX_NAVIGA);
+  if (nav && !RX_SENTIERI.test(testo)) { const dest = nav[1].replace(/\b(in macchina|a piedi|per favore)\b/gi, "").trim(); naviga(dest, /a piedi/i.test(testo)); return { dici: `Apro Mappe con il percorso per ${dest}.` }; }
+  if (RX_DOVE.test(testo)) { const r = await doveSono(); return r; }
+  if (RX_SENTIERI.test(testo) && !RX_METEO.test(testo) && (RX_QUI.test(testo) || /\b(mostra|quali|ci sono|cerca|trova|mappa)\b/i.test(testo))) {
+    if (!(await apriMappa())) return { dici: "Per i sentieri serve internet, almeno la prima volta." };
+    const l = await cercaSentieri();
+    if (l == null) return { dici: navigator.onLine ? "Il servizio dei sentieri non risponde in questo momento. Sulla mappa vedi comunque i sentieri segnati in rosso." : "Senza internet non posso cercare i sentieri, ma sulla mappa vedi quelli delle zone già scaricate." };
+    if (!l.length) return { dici: "Qui intorno non trovo sentieri segnati. Sulla mappa puoi spostarti per vedere le zone vicine." };
+    const cai = l.filter(s => s.cai).length;
+    const primi = l.slice(0, 3).map(s => s.nome + (s.diff ? ", " + s.diff : "")).join("; ");
+    return { dici: `Qui intorno ci sono ${l.length === 1 ? "un sentiero" : l.length + " sentieri"}${cai ? ", " + cai + " del CAI" : ""}. I più vicini: ${primi}. Li trovi sulla mappa: tocca un sentiero per vederne il tracciato.` };
+  }
+  if (RX_MAPPA.test(testo)) { await apriMappa(); return { dici: "Ecco la mappa. Il punto blu sei tu; i sentieri segnati sono in rosso." }; }
+  return null;
+}
+/* per le domande su "qui vicino" do al cervello la posizione attuale */
+async function contestoPosizione(testo) {
+  if (!RX_QUI.test(testo) && !/\b(dove|posizione|zona)\b/i.test(testo)) return "";
+  const p = await posizione(false); if (!p) return "";
+  const l = navigator.onLine ? await luogoDi(p.coords.latitude, p.coords.longitude) : null;
+  return `POSIZIONE ATTUALE DI CHRISTIAN (dal GPS del telefono): ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}${l ? " – " + l.completo : ""}.`;
+}
+$("mappa-btn").addEventListener("click", () => { zittisci(); apriMappa(); });
+$("mp-chiudi").addEventListener("click", chiudiMappa);
+$("mp-qui").addEventListener("click", async () => { seguo = true; const p = await posizione(); if (p && mappa) { nuovaPosizione(p); mappa.setView([p.coords.latitude, p.coords.longitude], Math.max(mappa.getZoom(), 15)); } });
+$("mp-cerca").addEventListener("click", cercaSentieri);
+$("mp-reg").addEventListener("click", async () => { $("mp-info").textContent = await registra(!registro); });
+
 $("quad").addEventListener("click", apriQuaderno); $("qclose").addEventListener("click", chiudiQuaderno);
 qpanel.addEventListener("click", e => { if (e.target === qpanel) chiudiQuaderno(); });
 
@@ -1043,7 +1261,7 @@ async function chiedi(testo) {
   go("think", "Uriel ci pensa…");
   /* idee, mail e libri: li gestisce il Quaderno */
   try {
-    const q = await scrittura(testo, online);
+    const q = await scrittura(testo, online) || await mappeVoce(testo);
     if (q) {
       reply.textContent = q.mostra || q.dici;
       if (cfg.speak) { go("speak", ""); for (const f of frasi(q.dici)) diciFrase(f); }
@@ -1087,6 +1305,7 @@ async function chiedi(testo) {
     mostraCarte(chieste);
   }
   const contestoCarte = RX_TAROCCHI.test(testo) || carteDiPrima;
+  if (navigator.geolocation) { const pc = await contestoPosizione(testo); if (pc) extra += (extra ? "\n\n" : "") + pc; }
   extra += (extra ? "\n\n" : "") + "IMMAGINI DEI TAROCCHI: l'app mostra da sola sullo schermo le immagini delle carte che nomini (mazzo Rider-Waite), anche senza internet. Non dire mai che non puoi mostrare o far vedere le carte: nominale con il loro nome italiano con la maiuscola, per esempio la Torre o il Tre di Coppe, e se serve di' che le trova sullo schermo.";
   hist.push({ role: "user", content: testo });
   const storia = hist.slice(-12);

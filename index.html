@@ -148,12 +148,26 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
   .pg-lista{display:block;padding:0;zoom:1!important}
   .pg{box-shadow:none;break-after:page;page-break-after:always;margin:0}
 }
+
+/* ---------- mappa ---------- */
+#mappe{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column}
+#mappe[hidden]{display:none}
+.mp-barra{display:flex;gap:8px;align-items:center;padding:max(8px,env(safe-area-inset-top)) 12px 8px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mp-barra select{background:#000;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:15px;color:var(--ink);min-width:0;flex:1}
+.mp-ck{margin:0;white-space:nowrap}
+#mp-mappa{flex:1;min-height:0;background:#ddd}
+.mp-sotto{background:var(--card);border-top:1px solid var(--line);padding:4px 12px max(10px,env(safe-area-inset-bottom));max-height:42dvh;overflow-y:auto}
+.mp-bottoni{margin-top:6px}
+#mp-info{font-size:13px;color:var(--dim);margin:8px 0 2px}
+#mp-reg.rec{background:#c62828;border-color:#c62828;color:#fff}
+.leaflet-container{font:12px/1.4 -apple-system,system-ui,sans-serif}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="name">Uriel</div>
   <span class="badge" id="net">offline</span>
+  <button class="ib" id="mappa-btn" aria-label="Mappa e GPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
   <button class="ib" id="quad" aria-label="Quaderno: idee, mail e libri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/></svg></button>
   <button class="ib" id="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -250,6 +264,24 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <p class="st-aiuto">Per il PDF: tocca Stampa, poi Condividi o "Salva come PDF". Le pagine bianche finali servono per arrivare a un multiplo di 4.</p>
   </div>
   <div id="st-pagine"></div>
+</section>
+
+<section id="mappe" hidden aria-label="Mappa e GPS">
+  <div class="mp-barra">
+    <button class="btn" id="mp-chiudi" type="button">‹ Chiudi</button>
+    <select id="mp-strato" aria-label="Tipo di mappa"></select>
+    <label class="chk mp-ck"><input type="checkbox" id="mp-sentieri"> Sentieri CAI</label>
+  </div>
+  <div id="mp-mappa"></div>
+  <div class="mp-sotto">
+    <div class="row mp-bottoni">
+      <button class="btn pri" id="mp-qui" type="button">◎ Dove sono</button>
+      <button class="btn" id="mp-cerca" type="button">Sentieri vicini</button>
+      <button class="btn" id="mp-reg" type="button">● Registra</button>
+    </div>
+    <p id="mp-info">Cerco il segnale GPS…</p>
+    <div id="mp-lista" hidden></div>
+  </div>
 </section>
 
 <script type="module" src="app.js"></script>

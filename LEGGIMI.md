@@ -65,3 +65,19 @@ Nella scheda di un libro (Quaderno › libro › Pubblicazione) o a voce:
   formato e prezzo, strade di pubblicazione in Italia, lista di controllo per la stampa.
 - "Trova le fonti per il libro" (serve Gemini): fonti adatte al tipo di libro, cercate con Google,
   che finiscono nella bibliografia. Vanno sempre verificate prima di pubblicare.
+
+## Mappe e GPS
+
+Il pulsante con la cartina in alto apre la mappa con la posizione del GPS:
+- mappa topografica con curve di livello (OpenTopoMap) o mappa stradale (OpenStreetMap);
+- sopra, i sentieri segnati, compresi quelli CAI (Waymarked Trails, dati OpenStreetMap);
+- "Sentieri vicini" elenca i sentieri qui intorno con numero, tratto e difficoltà CAI (T, E, EE, EEA):
+  toccandone uno compare il tracciato in rosso;
+- "Registra" registra il percorso (distanza, dislivello) e lo salva nel Quaderno con il file GPX.
+
+A voce: "dove sono?", "apri la mappa", "che sentieri ci sono qui vicino?", "portami a Bologna"
+(apre Mappe di Apple con il percorso; "a piedi" per il percorso pedonale), "registra il percorso",
+"ferma la registrazione".
+
+Le zone della mappa già viste restano salvate nel telefono e si vedono anche offline. Su iPhone il GPS
+si ferma quando lo schermo si blocca: durante una registrazione tieni Uriel aperto.

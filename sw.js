@@ -1,6 +1,6 @@
 /* Uriel — tiene in memoria l'app per usarla senza internet.
    Quando cambi un file, aumenta il numero di VERSIONE così i telefoni prendono la novità. */
-const VERSIONE = "uriel-13";
+const VERSIONE = "uriel-14";
 // (il motore resta in una memoria separata che non si cancella ai cambi di versione)
 const BASE = ["./", "index.html", "app.js", "manifest.webmanifest", "face.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "conoscenze/indice.json"];
 
@@ -53,6 +53,21 @@ self.addEventListener("fetch", e => {
       if (r.ok) c.put(req, r.clone());
       return r;
     })());
+  }
+  /* mappe (strade, topografica, sentieri): le zone viste restano salvate per l'uso offline.
+     Teniamo al massimo circa 6000 riquadri: oltre, cancelliamo i più vecchi. */
+  if (/(^|\.)tile\.openstreetmap\.org$|(^|\.)tile\.opentopomap\.org$|^tile\.waymarkedtrails\.org$/.test(url.hostname)) {
+    e.respondWith((async () => {
+      const c = await caches.open("mappe-uriel");
+      const hit = await c.match(req, { ignoreVary: true });
+      if (hit) return hit;
+      try {
+        const r = await fetch(req);
+        if (r.ok) { await c.put(req, r.clone()); if (Math.random() < 0.02) { const k = await c.keys(); if (k.length > 6000) for (const x of k.slice(0, k.length - 5000)) await c.delete(x); } }
+        return r;
+      } catch (err) { return new Response("", { status: 504 }); }
+    })());
+    return;
   }
   /* immagini dei tarocchi da Wikimedia Commons: salvate per sempre, così si vedono offline.
      La memoria "carte-uriel" non si cancella ai cambi di versione. */
