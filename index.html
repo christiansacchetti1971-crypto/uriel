@@ -161,12 +161,18 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 #mp-info{font-size:13px;color:var(--dim);margin:8px 0 2px}
 #mp-reg.rec{background:#c62828;border-color:#c62828;color:#fff}
 .leaflet-container{font:12px/1.4 -apple-system,system-ui,sans-serif}
+
+#mlista details{border-bottom:1px solid var(--line);padding:6px 0}
+#mlista summary{cursor:pointer;font-weight:600;padding:10px 0;font-size:16px}
+.mtit{font-size:20px;margin:6px 0 0}
+.mtesto{font-size:17px;line-height:1.6;white-space:pre-wrap}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="name">Uriel</div>
   <span class="badge" id="net">offline</span>
+  <button class="ib" id="man-btn" aria-label="Manuali di sopravvivenza ed emergenza"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button class="ib" id="mappa-btn" aria-label="Mappa e GPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
   <button class="ib" id="quad" aria-label="Quaderno: idee, mail e libri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/></svg></button>
   <button class="ib" id="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -204,6 +210,7 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
   <div class="prog" id="prog"><i id="bar"></i></div>
   <div class="ptext" id="ptext"></div>
   <div class="err" id="err"></div>
+  <button class="btn" id="man-setup" type="button">Apri i manuali di sopravvivenza (offline)</button>
 </section>
 
 <div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="ph">
@@ -252,6 +259,16 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <div id="qlista"></div>
     <div id="qvista" hidden></div>
     <p class="note" id="qnote" aria-live="polite"></p>
+  </div>
+</div>
+
+<div class="panel" id="mpanel" role="dialog" aria-modal="true" aria-labelledby="mh">
+  <div class="sheet">
+    <div class="qhead"><h2 id="mh">Manuali</h2><button class="btn" id="mclose" type="button">Chiudi</button></div>
+    <p class="note" style="margin-top:0">Sopravvivenza, emergenze e primo soccorso. Funzionano anche senza internet.</p>
+    <input id="mcerca" class="qtit" type="search" placeholder="Cerca: acqua, fuoco, terremoto, ferita…" aria-label="Cerca nei manuali">
+    <div id="mlista"></div>
+    <div id="mvista" hidden></div>
   </div>
 </div>
 

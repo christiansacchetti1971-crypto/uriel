@@ -3,6 +3,8 @@
  "moduli": [
   "uriel.json",
   "primo-soccorso.json",
-  "sopravvivenza.json"
+  "sopravvivenza.json",
+  "sopravvivenza-natura.json",
+  "emergenze-civili.json"
  ]
 }

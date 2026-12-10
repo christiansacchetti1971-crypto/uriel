@@ -438,7 +438,7 @@ function istruzioni(extra, online) {
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
-  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Puoi anche impaginare i libri per la stampa e il PDF (impagina il libro), calcolare pagine e dorso (quante pagine fa il libro), dare consigli per pubblicare (suggerimenti per pubblicare il libro) e trovare fonti adatte (trova le fonti per il libro). Hai anche il GPS del telefono e una mappa con strade, curve di livello e sentieri CAI: per queste cose basta dire dove sono, apri la mappa, che sentieri ci sono qui vicino, portami a…, registra il percorso. Non dire mai che non puoi scrivere mail o libri, impaginarli, cercare fonti o usare il GPS.";
+  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Puoi anche impaginare i libri per la stampa e il PDF (impagina il libro), calcolare pagine e dorso (quante pagine fa il libro), dare consigli per pubblicare (suggerimenti per pubblicare il libro) e trovare fonti adatte (trova le fonti per il libro). Hai manuali offline di sopravvivenza, emergenze e primo soccorso: quando ti arrivano sezioni dall'archivio usale con precisione, senza inventare. Hai anche il GPS del telefono e una mappa con strade, curve di livello e sentieri CAI: per queste cose basta dire dove sono, apri la mappa, che sentieri ci sono qui vicino, portami a…, registra il percorso. Non dire mai che non puoi scrivere mail o libri, impaginarli, cercare fonti o usare il GPS.";
   { const qn = (typeof quaderno !== "undefined" ? quaderno : []); const libri = qn.filter(x => x.tipo === "libro").slice(0, 3), idee = qn.filter(x => x.tipo === "idea").slice(0, 10);
     if (libri.length) s += "\nLibri in corso: " + libri.map(l => `${l.titolo} (${l.capitoli.length} capitoli scritti su ${l.indice.length})`).join("; ") + ".";
     if (idee.length) s += "\nUltime idee annotate: " + idee.map(x => x.testo.slice(0, 160)).join(" | ") + "."; }
@@ -1217,6 +1217,7 @@ const RX_QUI = /\b(qui|qua|vicino|nei dintorni|in zona|da queste parti|intorno a
 
 /* comandi a voce per mappe e GPS; null se la domanda è un'altra */
 async function mappeVoce(testo) {
+  if (RX_MANUALE.test(testo)) { const resto = testo.replace(RX_MANUALE, "").replace(/^\s*(di|della|del|su|sul|sulla|per)?\s*(sopravvivenza|emergenz\w*|primo soccorso)?\s*(su|sul|sulla|per)?\s*/i, "").trim(); apriManuali(resto.length > 2 ? resto : ""); return { dici: "Ecco i manuali. Funzionano anche senza internet." + (resto.length > 2 ? " Ho cercato: " + resto + "." : "") }; }
   if (RX_FERMA_REG.test(testo)) return { dici: await registra(false) };
   if (RX_REGISTRA.test(testo)) return { dici: await registra(true) };
   const nav = testo.match(RX_NAVIGA);
@@ -1247,13 +1248,72 @@ $("mp-qui").addEventListener("click", async () => { seguo = true; const p = awai
 $("mp-cerca").addEventListener("click", cercaSentieri);
 $("mp-reg").addEventListener("click", async () => { $("mp-info").textContent = await registra(!registro); });
 
+/* =====================================================================
+   MANUALI OFFLINE: sopravvivenza, emergenze, primo soccorso.
+   Funzionano senza internet e anche senza cervello scaricato.
+   ===================================================================== */
+const mpanel = $("mpanel");
+function cercaManuale(q) {
+  const qs = [...new Set(parole(q))]; if (!qs.length) return [];
+  const sim = (x, w) => x === w || (w.length >= 5 && x.length >= 5 && x.slice(0, 5) === w.slice(0, 5));
+  return sezioni.map(s => { let sc = 0; for (const w of qs) sc += (s.t.some(x => sim(x, w)) ? 4 : 0) + Math.min(s.b.filter(x => sim(x, w)).length, 3); return { s, sc }; })
+    .filter(x => x.sc >= 3).sort((a, b) => b.sc - a.sc).slice(0, 12).map(x => x.s);
+}
+function vociManuale(lista, dove) {
+  for (const s of lista) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "qitem";
+    const t = document.createElement("b"); t.textContent = s.titolo; const i = document.createElement("span"); i.textContent = s.modulo;
+    b.append(t, i); b.addEventListener("click", () => apriSezione(s)); dove.appendChild(b);
+  }
+}
+function apriManuali(filtro) {
+  zittisci(); chiudiQuaderno(); mpanel.classList.add("open");
+  const box = $("mlista"); box.textContent = ""; $("mvista").hidden = true; box.hidden = false;
+  const cerca = $("mcerca"); if (filtro != null) cerca.value = filtro;
+  const q = cerca.value.trim();
+  if (q) { const r = cercaManuale(q); if (!r.length) { const p = document.createElement("p"); p.className = "note"; p.textContent = "Nessuna sezione trovata. Prova con altre parole: acqua, fuoco, terremoto, ferita…"; box.appendChild(p); } vociManuale(r, box); return; }
+  const moduli = [...new Set(sezioni.map(s => s.modulo))].filter(m => !/Guida di Uriel/.test(m));
+  for (const m of moduli) {
+    const d = document.createElement("details"); const sm = document.createElement("summary");
+    const el = sezioni.filter(s => s.modulo === m); sm.textContent = `${m} (${el.length})`; d.appendChild(sm); vociManuale(el, d); box.appendChild(d);
+  }
+  const n = document.createElement("p"); n.className = "note"; n.textContent = "In pericolo chiama prima il 112. Queste pagine funzionano anche senza internet."; box.appendChild(n);
+}
+function apriSezione(s) {
+  const v = $("mvista"); $("mlista").hidden = true; v.hidden = false; v.textContent = "";
+  const ind = bottone("‹ Indietro", () => apriManuali()); ind.classList.add("qback");
+  const h = document.createElement("h3"); h.className = "mtit"; h.textContent = s.titolo;
+  const m = document.createElement("p"); m.className = "note"; m.textContent = s.modulo;
+  const t = document.createElement("p"); t.className = "mtesto"; t.textContent = s.testo;
+  const r = document.createElement("div"); r.className = "row";
+  r.append(bottone("Leggimelo", () => { zittisci(); for (const f of frasi(s.titolo + ". " + s.testo)) diciFrase(f); }, "pri"), bottone("Ferma", zittisci));
+  v.append(ind, h, m, t, r);
+}
+function chiudiManuali() { mpanel.classList.remove("open"); }
+/* risposta senza cervello: legge la sezione più adatta */
+function mostraSezioneVoce(s, testo) {
+  said.textContent = "Tu: " + testo; reply.textContent = s.titolo + "\n\n" + s.testo; src.textContent = "Fonte: " + s.modulo + " · " + s.titolo;
+  if (cfg.speak) { primeVoce(); go("speak", ""); for (const f of frasi("Dal manuale: " + s.titolo + ". " + s.testo)) diciFrase(f); attendiVoce().then(() => go("idle", "")); }
+}
+const RX_MANUALE = /\b(apri|mostra\w*|fammi vedere|leggi\w*|consulta) (il |i )?(manual\w*|guida di sopravvivenza|prontuario)\b/i;
+$("man-btn").addEventListener("click", () => apriManuali(""));
+$("man-setup").addEventListener("click", () => apriManuali(""));
+$("mclose").addEventListener("click", chiudiManuali);
+mpanel.addEventListener("click", e => { if (e.target === mpanel) chiudiManuali(); });
+$("mcerca").addEventListener("input", () => apriManuali());
+
 $("quad").addEventListener("click", apriQuaderno); $("qclose").addEventListener("click", chiudiQuaderno);
 qpanel.addEventListener("click", e => { if (e.target === qpanel) chiudiQuaderno(); });
 
 async function chiedi(testo) {
   testo = (testo || "").trim();
   if (!testo || busy) return;
-  if (!pronto()) { apriSetup(); return; }
+  if (!pronto()) {
+    /* senza cervello (né Gemini né modello scaricato) Uriel legge direttamente i manuali offline */
+    const man = cercaLocale(testo);
+    if (man.length) { mostraSezioneVoce(man[0], testo); return; }
+    apriSetup(); return;
+  }
   const online = usaGemini();
   busy = true; send.disabled = true; zittisci();
   said.textContent = "Tu: " + testo; reply.textContent = ""; src.textContent = "";

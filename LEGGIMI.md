@@ -81,3 +81,20 @@ A voce: "dove sono?", "apri la mappa", "che sentieri ci sono qui vicino?", "port
 
 Le zone della mappa già viste restano salvate nel telefono e si vedono anche offline. Su iPhone il GPS
 si ferma quando lo schermo si blocca: durante una registrazione tieni Uriel aperto.
+
+## Manuali offline di sopravvivenza ed emergenza
+
+Il pulsante con lo scudo in alto apre i manuali, consultabili e cercabili anche senza internet:
+- Manuale di primo soccorso (linee guida ERC);
+- Manuale di sopravvivenza (le basi);
+- Manuale di sopravvivenza in natura: mente e piano S.T.O.P., ripari anche nella neve, fuoco, acqua
+  e potabilizzazione, cibo e piante velenose, orientamento, sentieri CAI, segnali di soccorso, nodi,
+  montagna e valanghe, freddo e caldo, guadi, mare, animali, zecche, igiene, steccare e trasportare;
+- Emergenze in casa e in città: numeri utili, zaino e scorte, piano familiare, terremoto, maremoto,
+  alluvione, frane, incendi, gas e monossido, blackout, nube tossica, nucleare, vulcani, evacuazione,
+  comunicazioni senza rete, auto e gallerie, folla, pandemia, animali.
+
+Fonti: manuali dell'esercito USA FM 21-76 e FM 3-05.70 (pubblico dominio), Protezione Civile e
+campagna Io non rischio, guide FEMA e CDC, CAI e Soccorso Alpino. Se Uriel non ha un cervello
+disponibile (niente internet e nessun modello scaricato), risponde leggendo la sezione del manuale.
+Per aggiungere sezioni: modifica i file in conoscenze/ con lo stesso formato.
