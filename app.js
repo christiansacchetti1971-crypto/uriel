@@ -156,9 +156,12 @@ const synth = window.speechSynthesis || null;
 function voci() { try { return synth ? synth.getVoices().filter(v => /^it/i.test(v.lang)) : []; } catch (e) { return []; } }
 function voceScelta() {
   const vs = voci();
-  return vs.find(v => v.name === cfg.voice) || vs.find(v => /luca|diego|cosimo|paolo|giorgio/i.test(v.name)) || vs.find(v => /enhanced|premium|migliorat/i.test(v.name)) || vs[0] || null;
+  /* Su iPhone una voce scelta ma non scaricata resta muta: senza una scelta esplicita
+     lasciamo decidere al telefono la sua voce italiana, che è sempre presente. */
+  if (!cfg.voice || voceMuta) return null;
+  return vs.find(v => v.name === cfg.voice) || null;
 }
-let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null;
+let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, voceMuta = false, daSbloccare = "";
 
 /* iOS: dopo che il microfono ha ascoltato, l'audio resta in modalità "chiamata"
    e la voce di Uriel esce bassissima o non esce. Qui diciamo al telefono
@@ -170,9 +173,10 @@ function modoAudio(tipo) {
 function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo a ogni tocco perché iOS la riblocca quando l'app va in sottofondo */
   if (!synth || parlando) return;
   try {
-    if (!primeVoce.ok) synth.cancel();
     if (synth.paused) synth.resume();
-    const u = new SpeechSynthesisUtterance(" "); u.volume = 0.01; u.lang = "it-IT"; synth.speak(u); primeVoce.ok = true;
+    /* niente cancel() qui: su iOS una frase pronunciata subito dopo cancel() viene scartata */
+    const u = new SpeechSynthesisUtterance(daSbloccare || "."); u.volume = daSbloccare ? 1 : 0.05; u.lang = "it-IT"; u.rate = cfg.rate || 1;
+    daSbloccare = ""; synth.speak(u); primeVoce.ok = true;
   } catch (e) {}
 }
 function diciFrase(t) {
@@ -180,20 +184,36 @@ function diciFrase(t) {
   if (ascolto && rec) { try { rec.abort(); } catch (e) {} }   /* mai parlare con il microfono aperto */
   modoAudio("playback");
   codaVoce.push(t.trim()); fermaVoce = false;
-  if (!parlando) prossimaFrase();
+  if (!parlando) { parlando = true; setTimeout(prossimaFrase, ultimoCancel && Date.now() - ultimoCancel < 400 ? 400 : 60); }
 }
 function prossimaFrase() {
   if (fermaVoce || !codaVoce.length) { parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
   parlando = true; luce(true);
-  const u = new SpeechSynthesisUtterance(codaVoce.shift());
-  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 1; u.pitch = .95; u.volume = 1;
+  const frase = codaVoce.shift();
+  const u = new SpeechSynthesisUtterance(frase);
+  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 1; u.volume = 1;
   try { if (synth.paused) synth.resume(); } catch (e) {}
-  let fatto = false; const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); prossimaFrase(); } };
-  const g = setTimeout(fine, Math.max(8000, u.text.length * 160));
-  u.onend = fine; u.onerror = fine; synth.speak(u);
+  let fatto = false, partita = false;
+  const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
+  const g = setTimeout(fine, Math.max(8000, frase.length * 160));
+  /* Controllo: se dopo 2,5 secondi la voce non è partita, riprovo con la voce di base;
+     se ancora niente, il telefono vuole un tocco: la frase la dico al prossimo tocco. */
+  const w = setTimeout(() => {
+    if (partita || fatto) return;
+    fatto = true; clearTimeout(g);
+    try { synth.cancel(); } catch (e) {}
+    if (!voceMuta && v) { voceMuta = true; codaVoce.unshift(frase); setTimeout(prossimaFrase, 400); return; }
+    daSbloccare = [frase, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false);
+    hint.textContent = "Il telefono ha bloccato la voce: tocca il volto e te lo dico.";
+    if (voceFinita) { const f = voceFinita; voceFinita = null; f(); }
+  }, 2500);
+  u.onstart = () => { partita = true; hint.textContent = hint.textContent.startsWith("Il telefono ha bloccato") ? "" : hint.textContent; };
+  u.onend = fine; u.onerror = e => { if (e && e.error === "not-allowed") { partita = false; return; } fine(); };
+  synth.speak(u);
 }
 function attendiVoce() { return new Promise(r => { if (!parlando && !codaVoce.length) r(); else voceFinita = r; }); }
-function zittisci() { fermaVoce = true; codaVoce = []; try { synth && synth.cancel(); } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
+let ultimoCancel = 0;
+function zittisci() { fermaVoce = true; codaVoce = []; try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
 let mt = null;
 function luce(on) { clearInterval(mt); face.style.filter = ""; if (on) mt = setInterval(() => { face.style.filter = `brightness(${1 + Math.random() * .14})`; }, 180); }
 
@@ -248,6 +268,7 @@ function avviaAscolto() {
 }
 
 function tocco() {
+  if (daSbloccare) { const t = daSbloccare; primeVoce(); go("speak", ""); luce(true); setTimeout(() => { luce(false); if (phase === "speak") go("idle", ""); }, Math.min(30000, t.length * 70)); return; }
   primeVoce();
   if (!pronto()) { if (!$("setup").classList.contains("open")) apriSetup(); return; }
   if (phase === "speak") { zittisci(); if (rec) { conv = true; avviaAscolto(); } return; }       /* interrompi e parla tu */
@@ -493,7 +514,7 @@ $("usaG").addEventListener("click", () => {
 const panel = $("panel");
 function riempiVoci() {
   const sel = $("voice"), vs = voci(); sel.textContent = "";
-  if (!vs.length) { const o = document.createElement("option"); o.textContent = "Voce italiana predefinita"; o.value = ""; sel.appendChild(o); return; }
+  { const o = document.createElement("option"); o.textContent = "Voce italiana del telefono (consigliata)"; o.value = ""; sel.appendChild(o); }
   const cur = voceScelta();
   for (const v of vs) { const o = document.createElement("option"); o.value = v.name; o.textContent = v.name + (v.localService ? "" : " (online)"); if (cur && cur.name === v.name) o.selected = true; sel.appendChild(o); }
 }
@@ -511,7 +532,7 @@ function chiudiP() { panel.classList.remove("open"); }
 $("gear").addEventListener("click", apriP); $("close").addEventListener("click", chiudiP);
 panel.addEventListener("click", e => { if (e.target === panel) chiudiP(); });
 addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
-$("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; const s = cfg.speak; cfg.speak = true; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
+$("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; const s = cfg.speak; cfg.speak = true; voceMuta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("save").addEventListener("click", () => {
   const nuovo = $("model").value;
   Object.assign(cfg, { gkey: $("gkey").value.trim(), spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, speak: $("speak").checked, hands: $("hands").checked, web: $("web").checked });
