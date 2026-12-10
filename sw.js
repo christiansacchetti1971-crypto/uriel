@@ -1,6 +1,6 @@
 /* Uriel — tiene in memoria l'app per usarla senza internet.
    Quando cambi un file, aumenta il numero di VERSIONE così i telefoni prendono la novità. */
-const VERSIONE = "uriel-22";
+const VERSIONE = "uriel-23";
 // (il motore resta in una memoria separata che non si cancella ai cambi di versione)
 const BASE = ["./", "index.html", "app.js", "manifest.webmanifest", "face.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "conoscenze/indice.json"];
 
@@ -28,6 +28,18 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
+  /* immagini del mazzo di Christian: salvate una volta per sempre (non cambiano con le versioni) */
+  if (url.origin === location.origin && /\/carte\/\d\d\.jpg$/.test(url.pathname)) {
+    e.respondWith((async () => {
+      const c = await caches.open("mazzo-uriel");
+      const hit = await c.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const r = await fetch(req);
+      if (r.ok) c.put(req, r.clone());
+      return r;
+    })());
+    return;
+  }
   /* file dell'app: prima la copia locale, poi aggiorna in sottofondo */
   if (url.origin === location.origin) {
     /* prima internet (così gli aggiornamenti arrivano subito), poi la copia locale se manca la rete */

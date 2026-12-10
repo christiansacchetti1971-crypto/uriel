@@ -52,7 +52,7 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 .carte[hidden]{display:none}
 .carte figure{margin:0;flex:none;width:clamp(70px,22vw,120px);text-align:center;cursor:pointer;transition:width .25s}
 .carte figure.grande{width:min(70vw,300px)}
-.carte img{width:100%;aspect-ratio:7/12;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--card);display:block}
+.carte img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--card);display:block}
 .carte img.rov{transform:rotate(180deg)}
 .carte figure.vuota img{visibility:hidden}
 .carte figcaption{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.25}
@@ -177,11 +177,11 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 .pg-lista.per-pdf .pg{font-family:"Times New Roman",Times,serif}
 .pg-lista.per-pdf .pg-corpo p{hyphens:manual;-webkit-hyphens:manual}
 
-.tessera{width:100%;aspect-ratio:7/12;border-radius:8px;border:1px solid #8a6d2b;background:radial-gradient(circle at 50% 35%,#1c2b5a,#0b1430 70%);color:#e2c27a;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8% 6%;box-sizing:border-box;text-align:center;font-family:"Iowan Old Style",Palatino,Georgia,serif;box-shadow:inset 0 0 0 3px #0b1430,inset 0 0 0 4px #8a6d2b}
+.tessera{width:100%;aspect-ratio:2/3;border-radius:8px;border:1px solid #8a6d2b;background:radial-gradient(circle at 50% 35%,#1c2b5a,#0b1430 70%);color:#e2c27a;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8% 6%;box-sizing:border-box;text-align:center;font-family:"Iowan Old Style",Palatino,Georgia,serif;box-shadow:inset 0 0 0 3px #0b1430,inset 0 0 0 4px #8a6d2b}
 .tessera.rov{transform:rotate(180deg)}
 .t-num{font-size:.8em;letter-spacing:.1em}.t-sigillo{font-size:1.6em;opacity:.9}.t-nome{font-size:.72em;line-height:1.15}
 .carte figure.grande .tessera{font-size:20px}
-.tfoto{width:150px;margin:6px auto 4px}.tfoto img{width:100%;border-radius:10px;display:block}.tfoto .tessera{font-size:18px}
+.tfoto{width:min(260px,70vw);margin:6px auto 4px}.tfoto img{width:100%;border-radius:10px;display:block}.tfoto .tessera{font-size:18px}
 #tpanel label{display:block;font-size:13px;color:var(--dim);margin:12px 0 4px}
 .tcarta b{font-weight:600}
 @media (max-width:440px){.top{gap:6px!important}.top .ib{width:38px;height:38px}.top .ib svg{width:20px;height:20px}.top .name{font-size:17px}.top .badge{padding:2px 6px;font-size:11px}}

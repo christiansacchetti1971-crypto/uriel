@@ -135,8 +135,9 @@ con regole ferme contro carte, simboli o elementi inventati. I nomi delle carte 
 Si possono correggere:
 - dalla scheda "Il mio mazzo" (pulsante con la carta e la stella): nome, significato e foto della carta vera;
 - a voce: "la Papessa nel mio mazzo significa …", "nel mio mazzo la Papessa si chiama …".
-Le carte appaiono come le foto di Christian o come tessere blu notte e oro; il mazzo Rider-Waite si può
-ancora scegliere nelle impostazioni.
+Le carte appaiono con le immagini vere del mazzo (cartella carte/, 00-77 nell'ordine di MAZZO in app.js:
+Arcani Maggiori, poi Bastoni, Coppe, Spade, Denari), prese dal file mandato in stampa e salvate nel telefono
+per l'uso offline. Una foto scattata dalla scheda ha la precedenza. Il Rider-Waite resta scegliibile nelle impostazioni.
 
 ## Voce di Gemini
 

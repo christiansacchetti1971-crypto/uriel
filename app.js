@@ -703,7 +703,17 @@ function estraiIndici(n) {
   return [...scelte].map(i => { crypto.getRandomValues(c); return { i, rov: !!cfg.rovesciate && c[0] % 4 === 0 }; });
 }
 /* foto delle carte vere, salvate nel telefono */
-async function fotoCarta(i) { try { const r = await (await caches.open("carte-mie")).match("/carte-mie/" + i); return r ? URL.createObjectURL(await r.blob()) : ""; } catch (e) { return ""; } }
+/* immagine della carta: prima l'eventuale foto scattata da Christian, poi l'immagine
+   ufficiale del mazzo (carte/NN.jpg, dal file mandato in stampa) */
+const urlMazzo = i => "carte/" + String(i).padStart(2, "0") + ".jpg";
+async function fotoCarta(i) { try { const r = await (await caches.open("carte-mie")).match("/carte-mie/" + i); if (r) return URL.createObjectURL(await r.blob()); } catch (e) {} return i >= 0 && i < 78 ? urlMazzo(i) : ""; }
+/* la prima volta che c'è internet salvo nel telefono tutte le 78 immagini del mazzo */
+function scaricaMazzo() {
+  try { if (localStorage.getItem("uriel.mazzo.img") === "ok" || !navigator.onLine || !navigator.serviceWorker?.controller) return; } catch (e) { return; }
+  (async () => { let ok = 0; for (let i = 0; i < 78; i++) { try { const r = await fetch(urlMazzo(i)); if (r.ok) ok++; } catch (e) {} await new Promise(r => setTimeout(r, 120)); }
+    if (ok === 78) try { localStorage.setItem("uriel.mazzo.img", "ok"); } catch (e) {} })();
+}
+setTimeout(scaricaMazzo, 12000);
 async function salvaFoto(i, file) {
   /* riduco la foto a 900 pixel di altezza per non riempire la memoria */
   const img = await new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = URL.createObjectURL(file); });
@@ -733,7 +743,7 @@ function mostraCarte(carte) {
       const t = tessera(i, nome); if (rov) t.classList.add("rov");
       cap.textContent = (c.posizione ? c.posizione + ": " : "") + nome + (rov ? " (rovesciata)" : "");
       fig.append(t, cap); fig.addEventListener("click", () => fig.classList.toggle("grande")); boxCarte.appendChild(fig);
-      if (i >= 0) fotoCarta(i).then(u => { if (u) { img.src = u; img.alt = nome; if (rov) img.classList.add("rov"); t.replaceWith(img); } });
+      if (i >= 0) fotoCarta(i).then(u => { if (!u) return; img.onload = () => t.replaceWith(img); img.alt = nome; if (rov) img.classList.add("rov"); img.src = u; });
       continue;
     }
     img.alt = c.nome; img.loading = "eager"; img.src = urlCarta(c.file); if (rov) img.classList.add("rov");
@@ -764,7 +774,7 @@ function scaricaCarte() {
     if (ok === tutte.length) try { localStorage.setItem("uriel.carte", "ok"); } catch (e) {}
   })();
 }
-setTimeout(scaricaCarte, 15000);
+setTimeout(() => { if (cfg.immaginiCarte === "rws") scaricaCarte(); }, 15000);
 
 /* =====================================================================
    QUADERNO: idee, mail e libri scritti da Uriel.
@@ -1681,7 +1691,7 @@ async function apriCartaMazzo(i) {
   const v = $("tvista"); $("tlista").hidden = true; v.hidden = false; v.textContent = "";
   const ind = bottone("‹ Tutte le carte", () => apriMazzo()); ind.classList.add("qback");
   const fotoBox = document.createElement("div"); fotoBox.className = "tfoto";
-  const mostraFoto = async () => { fotoBox.textContent = ""; const u = await fotoCarta(i); if (u) { const im = document.createElement("img"); im.src = u; im.alt = nomeCarta(i); fotoBox.appendChild(im); } else fotoBox.appendChild(tessera(i, nomeCarta(i))); };
+  const mostraFoto = async () => { fotoBox.textContent = ""; const t = tessera(i, nomeCarta(i)); fotoBox.appendChild(t); const u = await fotoCarta(i); if (u) { const im = document.createElement("img"); im.alt = nomeCarta(i); im.onload = () => t.replaceWith(im); im.src = u; } };
   await mostraFoto();
   const lab1 = document.createElement("label"); lab1.textContent = "Nome nel tuo mazzo";
   const nome = document.createElement("input"); nome.className = "qtit"; nome.value = nomeCarta(i); nome.placeholder = MAZZO[i];
@@ -1692,7 +1702,7 @@ async function apriCartaMazzo(i) {
   const file = document.createElement("input"); file.type = "file"; file.accept = "image/*"; file.setAttribute("capture", "environment"); file.hidden = true;
   file.addEventListener("change", async () => { if (file.files[0]) { $("tinfo").textContent = "Salvo la foto…"; try { await salvaFoto(i, file.files[0]); $("tinfo").textContent = "Foto salvata."; } catch (e) { $("tinfo").textContent = "Non riesco a salvare la foto."; } mostraFoto(); } });
   const r = document.createElement("div"); r.className = "row";
-  r.append(bottone("Fotografa la carta", () => file.click(), "pri"), bottone("Leggimela", () => { zittisci(); for (const f of frasi(nomeCarta(i) + ". " + (defCarta(i) || "Questa carta non ha ancora il significato del tuo mazzo."))) diciFrase(f); }));
+  r.append(bottone("Usa una mia foto", () => file.click()), bottone("Leggimela", () => { zittisci(); for (const f of frasi(nomeCarta(i) + ". " + (defCarta(i) || "Questa carta non ha ancora il significato del tuo mazzo."))) diciFrase(f); }));
   v.append(ind, fotoBox, lab1, nome, lab2, ta, r, file);
 }
 function chiudiMazzo() { tpanel.classList.remove("open"); }
@@ -1755,7 +1765,10 @@ async function chiedi(testo) {
   }
 
   let extra = "", fonti = [];
-  const loc = cercaLocale(testo);
+  /* le schede del mazzo entrano solo se si nomina una carta: in una lettura ci sono già quelle estratte,
+     e schede di altre carte confonderebbero Uriel */
+  const nominaCarte = carteNelTesto(testo).length > 0 && !lettura(testo);
+  const loc = cercaLocale(testo).filter(s0 => s0.carta == null || nominaCarte);
   if (loc.length) { extra += "CONOSCENZE DAL TUO ARCHIVIO (usale se pertinenti):\n" + loc.map(s => "[" + s.modulo + " · " + s.titolo + "]\n" + s.testo.slice(0, 1400)).join("\n\n"); fonti.push(...loc.map(s => s.modulo + " · " + s.titolo)); }
   /* con il cervello del telefono cerchiamo noi per lui a ogni domanda; Gemini cerca già da solo con Google */
   const serveRete = RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || (online && RX_ESTERO.test(testo)) || (!online && RX_DOMANDA.test(testo));
