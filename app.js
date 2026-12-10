@@ -438,7 +438,7 @@ function istruzioni(extra, online) {
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
-  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Puoi anche impaginare i libri per la stampa e il PDF (impagina il libro), calcolare pagine e dorso (quante pagine fa il libro), dare consigli per pubblicare (suggerimenti per pubblicare il libro) e trovare fonti adatte (trova le fonti per il libro). Hai manuali offline di sopravvivenza, emergenze e primo soccorso: quando ti arrivano sezioni dall'archivio usale con precisione, senza inventare. Hai anche il GPS del telefono e una mappa con strade, curve di livello e sentieri CAI: per queste cose basta dire dove sono, apri la mappa, che sentieri ci sono qui vicino, portami a…, registra il percorso. Non dire mai che non puoi scrivere mail o libri, impaginarli, cercare fonti o usare il GPS.";
+  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Puoi anche impaginare i libri per la stampa e il PDF (impagina il libro), calcolare pagine e dorso (quante pagine fa il libro), dare consigli per pubblicare (suggerimenti per pubblicare il libro) e trovare fonti adatte (trova le fonti per il libro). Puoi cercare video su YouTube, farli vedere nell'app e riassumerli (cerca su YouTube…, metti il primo, riassumi il video, oppure un link di YouTube). Hai manuali offline di sopravvivenza, emergenze e primo soccorso: quando ti arrivano sezioni dall'archivio usale con precisione, senza inventare. Hai anche il GPS del telefono e una mappa con strade, curve di livello e sentieri CAI: per queste cose basta dire dove sono, apri la mappa, che sentieri ci sono qui vicino, portami a…, registra il percorso. Non dire mai che non puoi scrivere mail o libri, impaginarli, cercare fonti o usare il GPS.";
   { const qn = (typeof quaderno !== "undefined" ? quaderno : []); const libri = qn.filter(x => x.tipo === "libro").slice(0, 3), idee = qn.filter(x => x.tipo === "idea").slice(0, 10);
     if (libri.length) s += "\nLibri in corso: " + libri.map(l => `${l.titolo} (${l.capitoli.length} capitoli scritti su ${l.indice.length})`).join("; ") + ".";
     if (idee.length) s += "\nUltime idee annotate: " + idee.map(x => x.testo.slice(0, 160)).join(" | ") + "."; }
@@ -727,8 +727,10 @@ async function scrittura(testo, online) {
   const proposta = attesaSi; attesaSi = null;
   if (proposta && RX_SI.test(testo) && testo.split(/\s+/).length <= 6) {
     if (proposta.azione === "leggi") return { dici: testoDaLeggere("ultimo"), mostra: null };
+    if (proposta.azione === "video" && ytRisultati[0]) { riproduci(ytRisultati[0]); return { dici: `Metto: ${ytRisultati[0].titolo}. Guardalo solo quando sei fermo.` }; }
     if (proposta.azione === "capitolo") { const l = quaderno.find(x => x.id === proposta.id); if (l) return scriviCapitolo(l, "prossimo capitolo", online); }
   }
+  if (proposta && proposta.azione === "video" && /\briassum/i.test(testo) && ytRisultati[0]) { ytCorrente = ytRisultati[0]; return spiegaVideo(ytRisultati[0], ""); }
   if (proposta && RX_NO.test(testo) && testo.split(/\s+/).length <= 4) return { dici: "Va bene. È tutto salvato nel quaderno." };
   const ideaAttesa = proposta && proposta.azione === "idea";
   if (ideaAttesa || RX_IDEA.test(testo)) {
@@ -1302,6 +1304,120 @@ $("mclose").addEventListener("click", chiudiManuali);
 mpanel.addEventListener("click", e => { if (e.target === mpanel) chiudiManuali(); });
 $("mcerca").addEventListener("input", () => apriManuali());
 
+/* =====================================================================
+   YOUTUBE: cercare video, guardarli dentro Uriel e farli riassumere a Gemini.
+   ===================================================================== */
+const ypanel = $("ypanel");
+let ytRisultati = [], ytCorrente = null, ytChiaveRotta = false;
+const RX_YT_URL = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})/i;
+const RX_YT_CERCA = /\b(?:cerca|cercami|trova|trovami|fammi vedere|voglio vedere|mostrami|metti|mettimi|guarda)\b[^.]{0,30}\b(?:su youtube|in youtube|un video|dei video|qualche video|video)\b|\byoutube\b/i;
+const RX_YT_SPIEGA = /\b(riassumi|riassunto|di cosa parla|cosa dice|che dice|spiegami|raccontami|cosa succede|domand\w*)\b[^.]{0,30}\b(video|filmato)\b/i;
+const RX_YT_METTI = /\b(?:metti|fai partire|guarda|apri|riproduci|mostra|fammi vedere)\b[^.]{0,15}\b(primo|secondo|terzo|quarto|quinto|sesto|ultimo|1|2|3|4|5|6)\b/i;
+const ORDINALI = { primo: 0, secondo: 1, terzo: 2, quarto: 3, quinto: 4, sesto: 5, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 };
+const htmlTesto = t => { const d = document.createElement("textarea"); d.innerHTML = t; return d.value; };
+
+/* controlla che un video esista davvero: la miniatura di un video inesistente è un riquadro grigio di 120 pixel */
+function videoEsiste(id) {
+  return new Promise(res => { const i = new Image(); const t = setTimeout(() => res(false), 6000); i.onload = () => { clearTimeout(t); res(i.naturalWidth > 120); }; i.onerror = () => { clearTimeout(t); res(false); }; i.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`; });
+}
+async function cercaYouTube(q) {
+  const chiavi = [cfg.ytkey, ytChiaveRotta ? "" : cfg.gkey].filter(Boolean);
+  for (const k of chiavi) {
+    try {
+      const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&relevanceLanguage=it&safeSearch=moderate&q=${encodeURIComponent(q)}&key=${encodeURIComponent(k)}`);
+      if (!r.ok) { if (k === cfg.gkey) ytChiaveRotta = true; continue; }
+      const j = await r.json();
+      return (j.items || []).map(x => ({ id: x.id.videoId, titolo: htmlTesto(x.snippet.title), canale: htmlTesto(x.snippet.channelTitle), data: (x.snippet.publishedAt || "").slice(0, 4) })).filter(x => x.id);
+    } catch (e) {}
+  }
+  /* senza chiave YouTube: chiedo a Gemini con la ricerca Google e verifico ogni video */
+  if (!usaGemini()) return null;
+  const g = await chiediGemini("Trova video su YouTube. Usa la ricerca Google. Rispondi SOLO con un elenco di massimo 8 video realmente esistenti, uno per riga, nel formato: https://www.youtube.com/watch?v=ID | titolo | canale. Non inventare indirizzi.", [{ role: "user", content: "Video su YouTube per: " + q }], () => {}, undefined, 1200, true);
+  const visti = new Set(), cand = [];
+  for (const riga of g.testo.split("\n")) {
+    const m = riga.match(RX_YT_URL); if (!m || visti.has(m[1])) continue; visti.add(m[1]);
+    const pezzi = riga.split("|").map(x => x.replace(/[*_\[\]()]/g, "").trim());
+    cand.push({ id: m[1], titolo: pezzi[1] || "Video", canale: pezzi[2] || "" });
+  }
+  const ok = await Promise.all(cand.map(c => videoEsiste(c.id)));
+  return cand.filter((c, i) => ok[i]);
+}
+function apriYouTube() { zittisci(); ypanel.classList.add("open"); }
+function chiudiYouTube() { ypanel.classList.remove("open"); $("yplayer").hidden = true; $("yplayer").textContent = ""; }
+function mostraRisultati(lista) {
+  const box = $("ylista"); box.textContent = "";
+  lista.forEach((v, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "yvideo";
+    const im = document.createElement("img"); im.alt = ""; im.loading = "lazy"; im.src = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
+    const d = document.createElement("div"); const t = document.createElement("b"); t.textContent = (i + 1) + ". " + v.titolo;
+    const c = document.createElement("span"); c.textContent = [v.canale, v.data].filter(Boolean).join(" · ");
+    d.append(t, c); b.append(im, d); b.addEventListener("click", () => riproduci(v)); box.appendChild(b);
+  });
+}
+function riproduci(v) {
+  ytCorrente = v; apriYouTube();
+  const p = $("yplayer"); p.hidden = false; p.textContent = "";
+  const f = document.createElement("iframe");
+  f.src = `https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&autoplay=1&rel=0`;
+  f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.title = v.titolo;
+  const r = document.createElement("div"); r.className = "row";
+  r.append(bottone("Riassumilo", () => spiegaVideo(v, "").then(x => { $("ynote").textContent = x.mostra || x.dici; if (cfg.speak) { zittisci(); for (const s of frasi(x.dici)) diciFrase(s); } }).catch(() => { $("ynote").textContent = "Non riesco a collegarmi."; }), "pri"),
+    bottone("Apri in YouTube", () => window.open("https://www.youtube.com/watch?v=" + v.id, "_blank")));
+  p.append(f, r); $("ynote").textContent = v.titolo;
+}
+/* Gemini guarda il video (solo video pubblici) e risponde */
+async function spiegaVideo(v, domanda) {
+  if (!usaGemini()) return { dici: "Per capire un video mi serve internet con la chiave di Gemini." };
+  $("ynote").textContent = "Uriel guarda il video…"; status.textContent = "Uriel guarda il video…";
+  const richiesta = (domanda && !/^\s*(riassumi|riassunto)/i.test(domanda) ? "Domanda di Christian sul video: " + domanda + "\n\n" : "") +
+    "Rispondi in italiano. Prima riga 'IN BREVE:' con due o tre frasi da ascoltare a voce. Poi un riassunto ordinato del video: di cosa parla, i punti principali con i minuti più importanti, cosa se ne può ricavare, e se ci sono informazioni dubbie o non verificate dillo.";
+  let ultimo = "altro";
+  for (const modello of GEMINI_MODELLI) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modello}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: richiesta }, { file_data: { file_uri: "https://www.youtube.com/watch?v=" + v.id } }] }], generationConfig: { maxOutputTokens: 2000, temperature: 0.4 } }) });
+    if (!r.ok) { ultimo = r.status === 429 ? "limite" : "altro"; continue; }
+    const j = await r.json(); const testo = (j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").trim();
+    if (!testo) continue;
+    const [breve, tutto] = inBreve(pulisciDoc(testo));
+    const doc = { id: nuovoId(), tipo: "idea", titolo: "Video: " + (v.titolo || v.id), testo: tutto + "\n\nhttps://www.youtube.com/watch?v=" + v.id, data: Date.now() };
+    quaderno.unshift(doc); salvaQuaderno(); ultimoScritto = doc; $("ynote").textContent = tutto;
+    return { dici: breve + " Il riassunto completo è nel quaderno, tra le idee.", mostra: tutto };
+  }
+  $("ynote").textContent = "";
+  return { dici: ultimo === "limite" ? "Ho finito per oggi i video gratuiti di Gemini. Riprova domani." : "Non riesco a guardare questo video: forse è privato, non in elenco o troppo lungo." };
+}
+async function cercaEMostra(q) {
+  apriYouTube(); $("ycerca").value = q; $("ynote").textContent = "Cerco su YouTube…"; $("ylista").textContent = "";
+  let l = null; try { l = await cercaYouTube(q); } catch (e) {}
+  if (!l || !l.length) {
+    $("ynote").textContent = "Non riesco a cercare qui dentro: apro la ricerca nell'app di YouTube.";
+    window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(q), "_blank"); return [];
+  }
+  ytRisultati = l; mostraRisultati(l); $("ynote").textContent = `${l.length} video per: ${q}`; return l;
+}
+async function youtubeVoce(testo) {
+  const url = testo.match(RX_YT_URL);
+  if (url) { const v = { id: url[1], titolo: "" }; riproduci(v); return spiegaVideo(v, testo.replace(RX_YT_URL, "").replace(/https?:\/\/\S+/g, "").trim()); }
+  if (ytCorrente && RX_YT_SPIEGA.test(testo)) return spiegaVideo(ytCorrente, testo);
+  const metti = testo.match(RX_YT_METTI);
+  if (metti && ytRisultati.length && /\b(video|primo|secondo|terzo|quarto|quinto|sesto|ultimo)\b/i.test(testo)) {
+    const i = metti[1] === "ultimo" ? ytRisultati.length - 1 : ORDINALI[metti[1]]; const v = ytRisultati[i];
+    if (v) { riproduci(v); return { dici: `Metto: ${v.titolo}. Guardalo solo quando sei fermo.` }; }
+  }
+  if (RX_YT_CERCA.test(testo) && !/\b(libro|capitolo|mail)\b/i.test(testo)) {
+    const q = testo.replace(/\b(cerca(mi)?|trova(mi)?|fammi vedere|voglio vedere|mostrami|metti(mi)?|guarda|su youtube|in youtube|youtube|un video|dei video|qualche video|video|per favore|di|su|sul|sulla|sui|che parla(no)?|il|lo|la|gli|le|un|una|uno|questo|quel|quello|mi|me)\b/gi, " ").replace(/\s+/g, " ").replace(/^[\s,.:]+|[\s?.!]+$/g, "").trim();
+    if (q.length < 2) { apriYouTube(); return { dici: "Cosa vuoi cercare su YouTube?" }; }
+    const l = await cercaEMostra(q);
+    if (!l.length) return { dici: "Ho aperto la ricerca nell'app di YouTube." };
+    attesaSi = { azione: "video" };
+    return { dici: `Ho trovato ${l.length} video. I primi: ${l.slice(0, 3).map((v, i) => (i + 1) + ", " + v.titolo).join("; ")}. Vuoi che metta il primo, o che te lo riassuma?` };
+  }
+  return null;
+}
+$("yclose").addEventListener("click", chiudiYouTube);
+ypanel.addEventListener("click", e => { if (e.target === ypanel) chiudiYouTube(); });
+$("yform").addEventListener("submit", e => { e.preventDefault(); const q = $("ycerca").value.trim(); if (q) cercaEMostra(q); });
+
 $("quad").addEventListener("click", apriQuaderno); $("qclose").addEventListener("click", chiudiQuaderno);
 qpanel.addEventListener("click", e => { if (e.target === qpanel) chiudiQuaderno(); });
 
@@ -1321,7 +1437,7 @@ async function chiedi(testo) {
   go("think", "Uriel ci pensa…");
   /* idee, mail e libri: li gestisce il Quaderno */
   try {
-    const q = await scrittura(testo, online) || await mappeVoce(testo);
+    const q = await scrittura(testo, online) || await youtubeVoce(testo) || await mappeVoce(testo);
     if (q) {
       reply.textContent = q.mostra || q.dici;
       if (cfg.speak) { go("speak", ""); for (const f of frasi(q.dici)) diciFrase(f); }
@@ -1510,7 +1626,7 @@ function riempiVoci() {
 }
 if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {
-  $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || "";
+  $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || ""; $("ytkey").value = cfg.ytkey || "";
   $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("pitch").value = cfg.pitch; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
@@ -1525,7 +1641,8 @@ addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
 $("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("save").addEventListener("click", () => {
   const nuovo = $("model").value;
-  Object.assign(cfg, { gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked });
+  ytChiaveRotta = false;
+  Object.assign(cfg, { ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked });
   salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);

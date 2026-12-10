@@ -166,6 +166,14 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 #mlista summary{cursor:pointer;font-weight:600;padding:10px 0;font-size:16px}
 .mtit{font-size:20px;margin:6px 0 0}
 .mtesto{font-size:17px;line-height:1.6;white-space:pre-wrap}
+
+.yform{display:flex;gap:8px;align-items:flex-start}.yform .qtit{margin:0}
+.yvideo{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:#000;border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px;cursor:pointer;color:var(--ink);font:inherit}
+.yvideo img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#222}
+.yvideo b{display:block;font-size:15px;line-height:1.3;font-weight:600}
+.yvideo span{font-size:13px;color:var(--dim)}
+#yplayer{margin-top:12px}
+#yplayer iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
 </style>
 </head>
 <body>
@@ -220,6 +228,9 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <label for="gkey">Chiave gratuita di Gemini (cervello online con ricerca)</label>
     <input id="gkey" type="text" placeholder="Incolla la chiave da aistudio.google.com/apikey" autocomplete="off" autocapitalize="off" spellcheck="false">
     <p class="note">Con internet Uriel pensa con Gemini e cerca sul web in italiano, inglese, cinese, russo e hindi, traducendo tutto. Senza internet usa il cervello scaricato nel telefono. Con la chiave gratuita Google può leggere le conversazioni: non dire a Uriel password o dati molto privati.</p>
+    <label for="ytkey">Chiave YouTube (facoltativa, per cercare i video)</label>
+    <input id="ytkey" type="text" placeholder="Chiave della YouTube Data API v3" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="note">Gratis su console.cloud.google.com: nel progetto della chiave di Gemini attiva "YouTube Data API v3" (a volte basta già la chiave di Gemini), oppure crea una chiave apposta e incollala qui. Senza questa chiave Uriel cerca i video tramite Gemini e Google. Per riassumere un video basta la chiave di Gemini.</p>
     <label for="searx">Motore SearXNG (facoltativo)</label>
     <input id="searx" type="text" placeholder="https://indirizzo-della-tua-istanza" autocomplete="off" autocapitalize="off" spellcheck="false">
     <p class="note">Motori liberi già attivi, senza chiavi: Google tramite Gemini, Wikipedia in 5 lingue, DuckDuckGo, notizie dal mondo GDELT e meteo Open-Meteo. SearXNG funziona solo con un'istanza che accetta le risposte in formato JSON.</p>
@@ -269,6 +280,16 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <input id="mcerca" class="qtit" type="search" placeholder="Cerca: acqua, fuoco, terremoto, ferita…" aria-label="Cerca nei manuali">
     <div id="mlista"></div>
     <div id="mvista" hidden></div>
+  </div>
+</div>
+
+<div class="panel" id="ypanel" role="dialog" aria-modal="true" aria-labelledby="yh">
+  <div class="sheet">
+    <div class="qhead"><h2 id="yh">YouTube</h2><button class="btn" id="yclose" type="button">Chiudi</button></div>
+    <form id="yform" class="yform"><input id="ycerca" class="qtit" type="search" placeholder="Cerca un video…" aria-label="Cerca su YouTube"><button class="btn pri" type="submit">Cerca</button></form>
+    <div id="yplayer" hidden></div>
+    <p class="note" id="ynote" aria-live="polite"></p>
+    <div id="ylista"></div>
   </div>
 </div>
 

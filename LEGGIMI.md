@@ -98,3 +98,16 @@ Fonti: manuali dell'esercito USA FM 21-76 e FM 3-05.70 (pubblico dominio), Prote
 campagna Io non rischio, guide FEMA e CDC, CAI e Soccorso Alpino. Se Uriel non ha un cervello
 disponibile (niente internet e nessun modello scaricato), risponde leggendo la sezione del manuale.
 Per aggiungere sezioni: modifica i file in conoscenze/ con lo stesso formato.
+
+## YouTube
+
+A voce: "cerca su YouTube come leggere una carta topografica", poi "sì" o "metti il secondo" per
+guardarlo dentro Uriel, "riassumi il video" o "di cosa parla?" per farlo guardare a Gemini, che dice
+un breve riassunto e salva quello completo nel Quaderno. Funziona anche incollando o dettando un link
+di YouTube. "Apri YouTube" apre il pannello con la casella di ricerca.
+
+- Ricerca: con la YouTube Data API v3 (chiave gratuita nelle impostazioni, o la stessa chiave di Gemini
+  se nel progetto Google è attiva l'API di YouTube). Senza, Uriel cerca tramite Gemini e Google e
+  controlla che ogni video esista davvero; se non trova nulla apre la ricerca nell'app di YouTube.
+- Riassunti: servono la chiave di Gemini e video pubblici. La funzione di Gemini per YouTube è in anteprima,
+  gratuita, con un limite di circa 8 ore di video al giorno.
