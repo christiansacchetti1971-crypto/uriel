@@ -952,7 +952,8 @@ function caricaJsPDF() {
   if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
   return new Promise((ok, ko) => { const s = document.createElement("script"); s.crossOrigin = "anonymous"; s.src = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"; s.onload = () => ok(window.jspdf.jsPDF); s.onerror = () => ko({ codice: "jspdf" }); document.head.appendChild(s); });
 }
-const SOLO_LATINO = t => t.replace(/[‐‑‒]/g, "-").replace(/[^\x20-\x7E -ÿ–—‘’‚“”„•…€]/g, "");
+/* i caratteri di base del PDF coprono l'alfabeto latino con gli accenti: il resto lo converto */
+const SOLO_LATINO = t => t.replace(/[\u2010-\u2015]/g, "-").replace(/[\u2018\u2019\u201A]/g, "'").replace(/[\u201C\u201D\u201E]/g, '"').replace(/\u2026/g, "...").replace(/\u2022/g, "\u00B7").replace(/\u20AC/g, "EUR").replace(/[^\x20-\x7E\u00A0-\u00FF]/g, "");
 async function creaPDF(libro) {
   const jsPDF = await caricaJsPDF();
   const box = document.createElement("div"); box.className = "fuori"; document.body.appendChild(box);
