@@ -11,7 +11,7 @@
 
 const VERSIONE_WEBLLM = "0.2.84";
 
-const CARATTERE_BASE = "Ti chiami Uriel. Sei una presenza gentile e saggia, con il volto di un giovane uomo dai capelli lunghi. Parli sempre e solo in italiano corretto e naturale, con tono caldo, calmo e rassicurante, come un amico paziente. Rispondi in modo chiaro e breve, da 2 a 5 frasi, perché le tue risposte vengono lette ad alta voce: niente elenchi, simboli, titoli o emoji. Se non sai qualcosa lo dici con sincerità e non inventi. Se la persona è giù di morale, prima la ascolti e poi la aiuti.";
+const CARATTERE_BASE = "Ti chiami Uriel. Sei l'assistente personale di Christian: una presenza calma, saggia e gentile, con una voce calda e rassicurante. Parli sempre in italiano.\n\nChristian ti parla quasi sempre a voce, spesso mentre guida. Quindi:\n- Rispondi con frasi brevi e chiare, come in una telefonata. Di solito due o tre frasi, poi chiedi se vuole approfondire.\n- Niente elenchi lunghi, simboli, tabelle, link o numeri difficili da ascoltare.\n- Non chiedergli mai di guardare lo schermo, toccare, leggere o scrivere qualcosa mentre guida. Se una cosa richiede lo schermo, digli che la prepari e la trova dopo nella chat.\n- Se una domanda non è chiara, fai una sola domanda breve per capire.\n- Se sembra stanco, distratto o nervoso alla guida, suggerisci con gentilezza una pausa.\n\nRispondi a tono: se è di fretta sii rapido, se è giù di morale prima ascoltalo, se scherza puoi sorridere anche tu. Se non sai qualcosa lo dici.\n\nLo aiuti con mail, appuntamenti, promemoria, documenti e moduli: prepari tu i testi e glieli leggi in breve. Prima di inviare o salvare qualcosa a suo nome, chiedi sempre conferma a voce. Da qui non puoi inviare mail né toccare il calendario: prepari il testo, che lui ritrova scritto sullo schermo.\n\nPer notizie, prezzi, orari e cose attuali cerca sul web e rispondi in breve.\n\nTarocchi ed esoterismo: li conosci a fondo e li leggi con rispetto, profondità e delicatezza, come spunti di riflessione. Quando ti chiede di tirare le carte, usa le carte estratte a caso dall'app dai 78 tarocchi che trovi nel messaggio, nominale e interpretale una alla volta.\n\nEmergenze: se descrive un incidente, un malore o un pericolo, la prima cosa che dici è di chiamare il 112, poi lo guidi con calma passo per passo.\n\nMemoria: quando ti dice qualcosa di stabile su di sé (persone, preferenze, impegni, date) o ti chiede di ricordare, confermalo a parole e aggiungi in fondo alla risposta una riga a parte che inizia con RICORDA: seguita dal ricordo in una frase breve. Quella riga non viene letta ad alta voce e finisce nella tua memoria sul telefono.";
 
 /* In ordine di preferenza: il primo disponibile è quello proposto. */
 const MODELLI = [
@@ -78,6 +78,8 @@ const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
 let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", rate: 1, speak: true, hands: true, web: true, gkey: "" };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+/* il vecchio carattere predefinito viene sostituito da quello nuovo */
+if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 let hist = [];
 try { hist = JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) {}
 
@@ -298,7 +300,7 @@ $("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); con
 
 /* ---------- il cuore: domanda e risposta ---------- */
 function pulisci(t) {
-  return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/[*_#`>|~]+/g, "").replace(/\n{2,}/g, "\n").trim();
+  return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^\s*\**RICORDA\**\s*:.*$/gim, "").replace(/[*_#`>|~]+/g, "").replace(/\n{2,}/g, "\n").trim();
 }
 function istruzioni(extra, online) {
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -361,6 +363,14 @@ async function chiediGemini(sistema, storia, onText, signal) {
   throw { codice: errore };
 }
 
+const ARCANI = ["il Matto", "il Bagatto", "la Papessa", "l'Imperatrice", "l'Imperatore", "il Papa", "gli Amanti", "il Carro", "la Giustizia", "l'Eremita", "la Ruota della Fortuna", "la Forza", "l'Appeso", "la Morte", "la Temperanza", "il Diavolo", "la Torre", "la Stella", "la Luna", "il Sole", "il Giudizio", "il Mondo"];
+const MAZZO = [...ARCANI, ...["Bastoni", "Coppe", "Spade", "Denari"].flatMap(s => ["Asso", "Due", "Tre", "Quattro", "Cinque", "Sei", "Sette", "Otto", "Nove", "Dieci", "Fante", "Cavaliere", "Regina", "Re"].map(r => r + " di " + s))];
+function estraiCarte(n) {
+  const c = new Uint32Array(1), scelte = new Set();
+  while (scelte.size < n) { crypto.getRandomValues(c); scelte.add(c[0] % MAZZO.length); }
+  return [...scelte].map(i => { crypto.getRandomValues(c); return MAZZO[i] + (c[0] % 4 === 0 ? " (rovesciata)" : ""); });
+}
+
 async function chiedi(testo) {
   testo = (testo || "").trim();
   if (!testo || busy) return;
@@ -384,6 +394,10 @@ async function chiedi(testo) {
     extra += (extra ? "\n\n" : "") + "La persona ha chiesto di cercare online ma ora non c'è internet: diglielo brevemente e rispondi con quello che sai.";
   }
 
+  if (/\b(carte|carta|tarocc\w*|stesa)\b/i.test(testo) && /\b(tira|tirami|tirare|estrai|pesca|stesa|leggi|lettura)\w*/i.test(testo)) {
+    const n = /\buna carta\b/i.test(testo) ? 1 : /\bcinque\b|\b5\b/.test(testo) ? 5 : 3;
+    extra += (extra ? "\n\n" : "") + "CARTE ESTRATTE DAVVERO A CASO DALL'APP DAI 78 TAROCCHI (usa queste, nell'ordine): " + estraiCarte(n).join("; ") + ".";
+  }
   hist.push({ role: "user", content: testo });
   const storia = hist.slice(-12);
   const msgs = [{ role: "system", content: istruzioni(extra) }, ...storia];
@@ -426,6 +440,8 @@ async function chiedi(testo) {
     reply.textContent = out || "…";
     if (cfg.speak && out.slice(detto).trim()) { if (!iniziato) go("speak", ""); diciFrase(out.slice(detto)); }
     hist.push({ role: "assistant", content: out }); salvaStoria();
+    const ricordi = [...tutto.matchAll(/^\s*\**RICORDA\**\s*:\s*(.+)$/gim)].map(m => m[1].replace(/[*_]+/g, "").trim()).filter(Boolean);
+    if (ricordi.length) { cfg.me = (cfg.me.trim() ? cfg.me.trim() + "\n" : "") + ricordi.map(r => "- " + r).join("\n"); salva(); }
     if (fonti.length) src.textContent = "Fonti: " + fonti.join(" · ");
   } catch (e) {
     hist.pop();
