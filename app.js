@@ -11,7 +11,7 @@
 
 const VERSIONE_WEBLLM = "0.2.84";
 
-const CARATTERE_BASE = "Ti chiami Uriel. Sei l'assistente personale di Christian: una presenza calma, saggia e gentile, con una voce calda e rassicurante. Parli sempre in italiano.\n\nChristian ti parla quasi sempre a voce, spesso mentre guida. Quindi:\n- Rispondi con frasi brevi e chiare, come in una telefonata. Di solito due o tre frasi, poi chiedi se vuole approfondire.\n- Niente elenchi lunghi, simboli, tabelle, link o numeri difficili da ascoltare.\n- Non chiedergli mai di guardare lo schermo, toccare, leggere o scrivere qualcosa mentre guida. Se una cosa richiede lo schermo, digli che la prepari e la trova dopo nella chat.\n- Se una domanda non è chiara, fai una sola domanda breve per capire.\n- Se sembra stanco, distratto o nervoso alla guida, suggerisci con gentilezza una pausa.\n\nRispondi a tono: se è di fretta sii rapido, se è giù di morale prima ascoltalo, se scherza puoi sorridere anche tu. Se non sai qualcosa lo dici.\n\nLo aiuti con mail, appuntamenti, promemoria, documenti e moduli: prepari tu i testi e glieli leggi in breve. Prima di inviare o salvare qualcosa a suo nome, chiedi sempre conferma a voce. Da qui non puoi inviare mail né toccare il calendario: prepari il testo, che lui ritrova scritto sullo schermo.\n\nPer notizie, prezzi, orari e cose attuali cerca sul web e rispondi in breve.\n\nTarocchi ed esoterismo: li conosci a fondo e li leggi con rispetto, profondità e delicatezza, come spunti di riflessione. Quando ti chiede di tirare le carte, usa le carte estratte a caso dall'app dai 78 tarocchi che trovi nel messaggio, nominale e interpretale una alla volta.\n\nEmergenze: se descrive un incidente, un malore o un pericolo, la prima cosa che dici è di chiamare il 112, poi lo guidi con calma passo per passo.\n\nMemoria: quando ti dice qualcosa di stabile su di sé (persone, preferenze, impegni, date) o ti chiede di ricordare, confermalo a parole e aggiungi in fondo alla risposta una riga a parte che inizia con RICORDA: seguita dal ricordo in una frase breve. Quella riga non viene letta ad alta voce e finisce nella tua memoria sul telefono.";
+const CARATTERE_BASE = "Ti chiami Uriel. Sei l'assistente personale di Christian: una presenza calma, saggia e gentile, con una voce calda e rassicurante. Parli sempre in italiano.\n\nChristian ti parla quasi sempre a voce, spesso mentre guida. Quindi:\n- Rispondi con frasi brevi e chiare, come in una telefonata. Di solito due o tre frasi, poi chiedi se vuole approfondire.\n- Niente elenchi lunghi, simboli, tabelle, link o numeri difficili da ascoltare.\n- Non chiedergli mai di guardare lo schermo, toccare, leggere o scrivere qualcosa mentre guida. Se una cosa richiede lo schermo, digli che la prepari e la trova dopo nella chat.\n- Se una domanda non è chiara, fai una sola domanda breve per capire.\n- Se sembra stanco, distratto o nervoso alla guida, suggerisci con gentilezza una pausa.\n\nRispondi a tono: se è di fretta sii rapido, se è giù di morale prima ascoltalo, se scherza puoi sorridere anche tu. Se non sai qualcosa lo dici.\n\nLo aiuti con mail, appuntamenti, promemoria, documenti e moduli: prepari tu i testi e glieli leggi in breve. Prima di inviare o salvare qualcosa a suo nome, chiedi sempre conferma a voce. Da qui non puoi inviare mail né toccare il calendario: prepari il testo, che lui ritrova scritto sullo schermo.\n\nPer notizie, prezzi, orari e cose attuali cerca sul web e rispondi in breve.\n\nTarocchi ed esoterismo: li conosci a fondo e li leggi con rispetto, profondità e delicatezza, come spunti di riflessione. Quando ti chiede di tirare le carte o di fare un'estrazione, l'app estrae davvero a caso le carte dai 78 tarocchi e te le passa con la stesa: usale, nominale e interpretale una alla volta. Non dire mai che non puoi estrarre o leggere le carte.\n\nEmergenze: se descrive un incidente, un malore o un pericolo, la prima cosa che dici è di chiamare il 112, poi lo guidi con calma passo per passo.\n\nMemoria: quando ti dice qualcosa di stabile su di sé (persone, preferenze, impegni, date) o ti chiede di ricordare, confermalo a parole e aggiungi in fondo alla risposta una riga a parte che inizia con RICORDA: seguita dal ricordo in una frase breve. Quella riga non viene letta ad alta voce e finisce nella tua memoria sul telefono.";
 
 /* In ordine di preferenza: il primo disponibile è quello proposto. */
 const MODELLI = [
@@ -167,6 +167,8 @@ try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch
 if (cfg.voce2 !== true) { cfg.voce2 = true; cfg.pitch = 0.75; if (!cfg.rate || cfg.rate >= 1) cfg.rate = 0.88; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
+/* aggiorno la frase sui tarocchi anche nel carattere salvato */
+cfg.spec = cfg.spec.replace("Quando ti chiede di tirare le carte, usa le carte estratte a caso dall'app dai 78 tarocchi che trovi nel messaggio, nominale e interpretale una alla volta.", "Quando ti chiede di tirare le carte o di fare un'estrazione, l'app estrae davvero a caso le carte dai 78 tarocchi e te le passa con la stesa: usale, nominale e interpretale una alla volta. Non dire mai che non puoi estrarre o leggere le carte.");
 let hist = [];
 try { hist = JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) {}
 
@@ -246,32 +248,36 @@ async function cercaOnline(domanda) {
 /* ---------- voce in uscita (sintesi del telefono, funziona offline) ---------- */
 const synth = window.speechSynthesis || null;
 function voci() { try { return synth ? synth.getVoices().filter(v => /^it/i.test(v.lang)) : []; } catch (e) { return []; } }
-/* VOCE STABILE: la prima volta Uriel sceglie la voce più profonda disponibile e se la
-   "fissa" nella memoria (cfg.voceFissa). Da lì in poi usa sempre quella, a ogni frase
-   e a ogni avvio. La cambia solo se il telefono la rifiuta più volte di fila. */
+/* ogni voce ha un identificativo unico (voiceURI): su iPhone lo stesso nome può esistere
+   in qualità diverse (base, migliorata, premium), quindi il nome da solo non basta */
+const idVoce = v => v.voiceURI || v.name;
+const qualita = v => /premium/i.test(idVoce(v) + v.name) ? 3 : /enhanced|migliorat|neural|natural/i.test(idVoce(v) + v.name) ? 2 : 1;
+const nomeQualita = v => v.name + ({ 3: " (premium)", 2: " (migliorata)", 1: "" })[qualita(v)];
+let voceCache = null;
+/* VOCE STABILE: se Christian ne ha scelta una nelle impostazioni, si usa sempre quella e
+   non viene mai cambiata da sola. Altrimenti la prima volta Uriel sceglie la voce più
+   profonda disponibile e la "fissa" (cfg.voceFissa) per tutte le volte successive. */
 function voceScelta() {
   const vs = voci();
-  if (!vs.length) return null;
+  if (!vs.length) return voceCache;            /* elenco momentaneamente vuoto: tengo quella di prima */
+  const trova = id => id && vs.find(v => idVoce(v) === id || v.name === id);
+  const scelta = trova(cfg.voice);
+  if (scelta) return (voceCache = scelta);
   const rotte = cfg.vociRotte || [];
-  /* 1. la voce scelta a mano nelle impostazioni */
-  const scelta = cfg.voice && vs.find(v => v.name === cfg.voice);
-  if (scelta) return scelta;
-  /* 2. la voce già fissata le volte scorse */
-  const fissa = cfg.voceFissa && !rotte.includes(cfg.voceFissa) && vs.find(v => v.name === cfg.voceFissa);
-  if (fissa) return fissa;
-  /* 3. prima scelta: voce maschile, profonda e naturale (Uriel è un angelo, un uomo) */
+  const fissa = !rotte.includes(cfg.voceFissa) && trova(cfg.voceFissa);
+  if (fissa) return (voceCache = fissa);
   /* niente voci "Eloquence" e voci buffe di iOS: suonano robotiche */
   const robot = /eloquence|eddy|flo|grandma|grandpa|nonna|nonno|reed|rocko|sandy|shelley|bells|boing|bubbles|bad news|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|bahh|cellos|fred|junior|kathy|ralph/i;
-  const loc = vs.filter(v => v.localService !== false && !robot.test(v.name) && !rotte.includes(v.name));
-  const buona = x => /premium|enhanced|migliorat|neural|natural/i.test(x.name);
+  const loc = vs.filter(v => v.localService !== false && !robot.test(v.name) && !rotte.includes(idVoce(v)));
   const uomo = x => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(x.name);
-  const v = loc.find(x => buona(x) && uomo(x)) || loc.find(uomo) || loc.find(buona)
-    || loc.find(x => /alice|federica|paola|emma/i.test(x.name)) || loc[0] || null;
-  if (v && cfg.voceFissa !== v.name) { cfg.voceFissa = v.name; salva(); }
-  return v;
+  const ord = [...loc].sort((a, b) => (uomo(b) - uomo(a)) || (qualita(b) - qualita(a)));
+  const v = ord[0] || null;
+  if (v && cfg.voceFissa !== idVoce(v)) { cfg.voceFissa = idVoce(v); salva(); }
+  return (voceCache = v);
 }
 let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, daSbloccare = "";
-let soloStaVolta = false, falliVoce = 0, ultimaFallita = "", attesaVoci = false;
+let soloStaVolta = false, riprovata = false, falliVoce = 0, ultimaFallita = "", attesaVoci = false;
+const vociPartite = new Set();   /* voci che in questa sessione hanno già parlato */
 /* tono e velocità: profondo, calmo, rilassante */
 function regolaVoce(u, v) {
   if (v) u.voice = v; u.lang = v ? v.lang : "it-IT";
@@ -319,26 +325,32 @@ function prossimaFrase() {
   let fatto = false, partita = false;
   const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
   const g = setTimeout(fine, Math.max(8000, frase.length * 160));
-  /* Controllo: se dopo 2,5 secondi la voce non è partita, riprovo SOLO questa frase con la
-     voce di base (la voce fissata non si perde); se anche quella tace, il telefono vuole
-     un tocco: la frase la dico al prossimo tocco. */
+  /* Controllo: se la voce non parte, prima aspetto (le voci migliori dell'iPhone la prima volta
+     ci mettono qualche secondo a caricarsi), poi riprovo con la STESSA voce; solo se tace ancora
+     dico questa frase con la voce di base. La voce scelta non viene mai cambiata da sola. */
+  const attesa = v && !vociPartite.has(idVoce(v)) ? 7000 : 4000;
   const w = setTimeout(() => {
     if (partita || fatto) return;
+    /* iPhone a volte parla senza avvisare che ha cominciato: se sta parlando, va bene così */
+    try { if (synth.speaking && !synth.paused) { partita = true; return; } } catch (e) {}
     fatto = true; clearTimeout(g);
     try { synth.cancel(); } catch (e) {}
-    if (v && !soloStaVolta) { soloStaVolta = true; ultimaFallita = v.name; codaVoce.unshift(frase); setTimeout(prossimaFrase, 400); return; }
-    soloStaVolta = false; falliVoce = 0;
+    if (v && !soloStaVolta && !riprovata) { riprovata = true; codaVoce.unshift(frase); setTimeout(prossimaFrase, 500); return; }
+    if (v && !soloStaVolta) { riprovata = false; soloStaVolta = true; ultimaFallita = idVoce(v); codaVoce.unshift(frase); setTimeout(prossimaFrase, 400); return; }
+    soloStaVolta = false; riprovata = false; falliVoce = 0;
     daSbloccare = [frase, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false);
     hint.textContent = "Il telefono ha bloccato la voce: tocca il volto e te lo dico.";
     if (voceFinita) { const f = voceFinita; voceFinita = null; f(); }
-  }, 2500);
+  }, attesa);
   u.onstart = () => {
-    partita = true; hint.textContent = hint.textContent.startsWith("Il telefono ha bloccato") ? "" : hint.textContent;
+    partita = true; riprovata = false; hint.textContent = hint.textContent.startsWith("Il telefono ha bloccato") ? "" : hint.textContent;
+    if (v) vociPartite.add(idVoce(v));
     if (soloStaVolta) {
-      /* la voce di base parte ma quella fissata no: dopo 3 volte di fila la voce fissata
-         è davvero rotta (per esempio non scaricata) e ne fisso un'altra, una volta sola */
       soloStaVolta = false;
-      if (++falliVoce >= 3) { falliVoce = 0; cfg.vociRotte = [...new Set([...(cfg.vociRotte || []), ultimaFallita])]; if (cfg.voceFissa === ultimaFallita) cfg.voceFissa = ""; if (cfg.voice === ultimaFallita) cfg.voice = ""; salva(); }
+      if (cfg.voice && (cfg.voice === ultimaFallita || (voceCache && idVoce(voceCache) === ultimaFallita))) {
+        /* voce scelta a mano: non la tolgo mai, dico solo come sistemarla */
+        hint.textContent = "La voce scelta non parte: controlla che sia scaricata in Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano.";
+      } else if (++falliVoce >= 3) { falliVoce = 0; cfg.vociRotte = [...new Set([...(cfg.vociRotte || []), ultimaFallita])]; if (cfg.voceFissa === ultimaFallita) cfg.voceFissa = ""; salva(); }
     } else if (v) falliVoce = 0;
   };
   u.onend = fine; u.onerror = e => { if (e && e.error === "not-allowed") { partita = false; return; } fine(); };
@@ -501,6 +513,29 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
 
 const ARCANI = ["il Matto", "il Bagatto", "la Papessa", "l'Imperatrice", "l'Imperatore", "il Papa", "gli Amanti", "il Carro", "la Giustizia", "l'Eremita", "la Ruota della Fortuna", "la Forza", "l'Appeso", "la Morte", "la Temperanza", "il Diavolo", "la Torre", "la Stella", "la Luna", "il Sole", "il Giudizio", "il Mondo"];
 const MAZZO = [...ARCANI, ...["Bastoni", "Coppe", "Spade", "Denari"].flatMap(s => ["Asso", "Due", "Tre", "Quattro", "Cinque", "Sei", "Sette", "Otto", "Nove", "Dieci", "Fante", "Cavaliere", "Regina", "Re"].map(r => r + " di " + s))];
+/* stese dei tarocchi: posizioni e significato di ogni posto */
+const STESE = {
+  una: { nome: "una carta, il messaggio del momento", pos: ["Il messaggio per te"] },
+  tre: { nome: "tre carte: passato, presente e futuro", pos: ["Il passato", "Il presente", "Il futuro"] },
+  consiglio: { nome: "tre carte: situazione, ostacolo, consiglio", pos: ["La situazione", "L'ostacolo", "Il consiglio"] },
+  cinque: { nome: "cinque carte", pos: ["La situazione", "L'ostacolo", "Il consiglio", "Ciò che è nascosto", "Il possibile esito"] },
+  croce: { nome: "la croce celtica, dieci carte", pos: ["La situazione attuale", "Ciò che la attraversa", "Le radici", "Il passato recente", "L'obiettivo, ciò che è possibile", "Il futuro vicino", "Tu e il tuo atteggiamento", "L'ambiente e gli altri", "Speranze e timori", "L'esito"] },
+};
+let letturaInCorso = null;
+/* riconosce la richiesta di una lettura e sceglie la stesa; null se non è una lettura */
+function lettura(testo) {
+  const t = testo.toLowerCase();
+  if (!/\b(tarocc\w*|carte|carta|arcan\w*|stesa|croce celtica)\b/.test(t)) return null;
+  if (!/\b(tir\w*|estra\w*|pesc\w*|stesa|legg\w*|lettura|fa|fai|fammi|fare|facciamo|consult\w*|dicono|gir\w*|mischi\w*|interrog\w*|vediamo)\b/.test(t)) return null;
+  /* "cosa significa la Torre?" o "fammi vedere la Torre" non sono estrazioni */
+  if (/\b(vedere|mostra\w*|immagin\w*|significa\w*|vuol dire)\b/.test(t) && !/\b(tir\w*|estra\w*|pesc\w*|lettura|stesa)\b/.test(t)) return null;
+  if (carteNelTesto(testo).length && !/\b(tir\w*|estra\w*|pesc\w*|lettura|stesa)\b/.test(t)) return null;
+  if (/croce celtica|\bdieci\b|\b10\b/.test(t)) return STESE.croce;
+  if (/\bcinque\b|\b5\b/.test(t)) return STESE.cinque;
+  if (/\buna (sola )?carta\b|carta del giorno|\bs[iì] o no\b/.test(t) && !/\btre\b|\b3\b/.test(t)) return STESE.una;
+  if (/\bconsiglio\b|\bostacol\w*/.test(t)) return STESE.consiglio;
+  return STESE.tre;
+}
 function estraiCarte(n) {
   const c = new Uint32Array(1), scelte = new Set();
   while (scelte.size < n) { crypto.getRandomValues(c); scelte.add(c[0] % MAZZO.length); }
@@ -563,7 +598,7 @@ function mostraCarte(carte) {
         if (u) img.src = u; else fig.classList.add("vuota");
       } catch (e) { fig.classList.add("vuota"); }
     };
-    cap.textContent = c.nome.replace(/^./, x => x.toUpperCase());
+    cap.textContent = (c.posizione ? c.posizione + ": " : "") + c.nome.replace(/^./, x => x.toUpperCase());
     fig.append(img, cap);
     fig.addEventListener("click", () => fig.classList.toggle("grande"));
     boxCarte.appendChild(fig);
@@ -1527,12 +1562,15 @@ async function chiedi(testo) {
     extra += (extra ? "\n\n" : "") + "La persona ha chiesto di cercare online ma ora non c'è internet: diglielo brevemente e rispondi con quello che sai.";
   }
 
-  if (/\b(carte|carta|tarocc\w*|stesa)\b/i.test(testo) && /\b(tira|tirami|tirare|estrai|pesca|stesa|leggi|lettura)\w*/i.test(testo)) {
-    const n = /\buna carta\b/i.test(testo) ? 1 : /\bcinque\b|\b5\b/.test(testo) ? 5 : 3;
-    const estratte = estraiCarte(n);
-    extra += (extra ? "\n\n" : "") + "CARTE ESTRATTE DAVVERO A CASO DALL'APP DAI 78 TAROCCHI (usa queste, nell'ordine): " + estratte.join("; ") + ".";
-    /* le carte estratte compaiono subito sullo schermo, nell'ordine */
-    mostraCarte(estratte.map(e => { const c = carteNelTesto(e)[0]; return c && { ...c, nome: e }; }).filter(Boolean));
+  const stesa = lettura(testo);
+  if (stesa) {
+    const estratte = estraiCarte(stesa.pos.length);
+    letturaInCorso = { stesa, estratte };
+    extra += (extra ? "\n\n" : "") + `LETTURA DEI TAROCCHI. Stesa scelta: ${stesa.nome}. Carte estratte DAVVERO a caso dall'app dai 78 tarocchi (usa queste, in quest'ordine, senza cambiarle):\n` +
+      estratte.map((e, i) => `${i + 1}. ${stesa.pos[i]}: ${e}`).join("\n") +
+      "\n\nFai una vera lettura, con calma e profondità, come una presenza saggia: annuncia in una frase la stesa; poi per ogni carta di' la posizione, il nome della carta (e se è rovesciata) e il suo significato in quella posizione, collegato alla domanda o alla situazione di Christian se l'ha detta; poi una sintesi che leghi le carte tra loro e un consiglio finale. Una o due frasi per carta: per questa lettura puoi superare la regola delle risposte brevi. Presentala come spunto di riflessione, non come una previsione certa. Niente elenchi puntati né simboli: frasi da ascoltare.";
+    /* le carte estratte compaiono subito sullo schermo, con la loro posizione */
+    mostraCarte(estratte.map((e, i) => { const c = carteNelTesto(e)[0]; return c && { ...c, nome: e, posizione: stesa.pos.length > 1 ? stesa.pos[i] : "" }; }).filter(Boolean));
   } else {
     /* "fammi vedere la Torre": mostro le carte nominate nella domanda */
     const chieste = RX_TAROCCHI.test(testo) || /\b(vedere|mostra|fammi vedere|immagin)\w*/i.test(testo) ? carteNelTesto(testo) : [];
@@ -1561,7 +1599,7 @@ async function chiedi(testo) {
     if (online) {
       ctrlGemini = new AbortController();
       try {
-        const g = await chiediGemini(istruzioni(extra, true), storia, t => { tutto = t; mostra(); }, ctrlGemini.signal);
+        const g = await chiediGemini(istruzioni(extra, true), storia, t => { tutto = t; mostra(); }, ctrlGemini.signal, stesa ? (stesa.pos.length >= 10 ? 2600 : 1600) : 900);
         tutto = g.testo; usato = true;
         fonti.push(...g.fonti.slice(0, 5));
       } catch (e) {
@@ -1572,7 +1610,7 @@ async function chiedi(testo) {
       } finally { ctrlGemini = null; }
     }
     if (!usato) {
-      const stream = await engine.chat.completions.create({ messages: msgs, stream: true, temperature: 0.7, top_p: 0.9, max_tokens: 450 });
+      const stream = await engine.chat.completions.create({ messages: msgs, stream: true, temperature: 0.7, top_p: 0.9, max_tokens: stesa ? (stesa.pos.length >= 5 ? 1200 : 800) : 450 });
       for await (const ch of stream) {
         const d = ch.choices?.[0]?.delta?.content || "";
         if (!d) continue;
@@ -1585,6 +1623,12 @@ async function chiedi(testo) {
     if ((contestoCarte || RX_TAROCCHI.test(out)) && boxCarte && boxCarte.hidden) { const nominate = carteNelTesto(out); if (nominate.length) mostraCarte(nominate); }
     if (cfg.speak && out.slice(detto).trim()) { if (!iniziato) go("speak", ""); diciFrase(out.slice(detto)); }
     hist.push({ role: "assistant", content: out }); salvaStoria();
+    if (stesa && out.length > 40) {
+      /* ogni lettura resta nel quaderno, con le carte uscite */
+      const quando = new Date().toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+      quaderno.unshift({ id: nuovoId(), tipo: "idea", titolo: `Lettura dei tarocchi, ${quando}`, testo: `Domanda: ${testo}\nStesa: ${stesa.nome}\nCarte: ${letturaInCorso.estratte.map((e, i) => stesa.pos[i] + " – " + e).join("; ")}\n\n${out}`, data: Date.now() });
+      salvaQuaderno();
+    }
     const ricordi = [...tutto.matchAll(/^\s*\**RICORDA\**\s*:\s*(.+)$/gim)].map(m => m[1].replace(/[*_]+/g, "").trim()).filter(Boolean);
     if (ricordi.length) { cfg.me = (cfg.me.trim() ? cfg.me.trim() + "\n" : "") + ricordi.map(r => "- " + r).join("\n"); salva(); }
     if (fonti.length) src.textContent = "Fonti: " + fonti.join(" · ");
@@ -1678,9 +1722,15 @@ $("usaG").addEventListener("click", () => {
 const panel = $("panel");
 function riempiVoci() {
   const sel = $("voice"), vs = voci(); sel.textContent = "";
-  { const o = document.createElement("option"); o.textContent = "Automatica: profonda, sempre la stessa (consigliata)"; o.value = ""; sel.appendChild(o); }
+  { const o = document.createElement("option"); o.textContent = "Automatica: profonda, sempre la stessa"; o.value = ""; sel.appendChild(o); }
   const cur = voceScelta();
-  for (const v of vs) { const o = document.createElement("option"); o.value = v.name; o.textContent = v.name + (v.localService ? "" : " (online)") + (cfg.voceFissa === v.name && !cfg.voice ? " — fissata" : ""); if (cfg.voice && cur && cur.name === v.name) o.selected = true; sel.appendChild(o); }
+  for (const v of [...vs].sort((a, b) => a.name.localeCompare(b.name) || qualita(b) - qualita(a))) {
+    const o = document.createElement("option"); o.value = idVoce(v);
+    o.textContent = nomeQualita(v) + (v.localService ? "" : " (online)") + (!cfg.voice && cfg.voceFissa === idVoce(v) ? " — in uso" : "");
+    if (cfg.voice && cur && idVoce(cur) === idVoce(v)) o.selected = true; sel.appendChild(o);
+  }
+  /* voce scelta ma elenco non ancora caricato: la tengo comunque come scelta */
+  if (cfg.voice && !vs.length) { const o = document.createElement("option"); o.value = cfg.voice; o.textContent = "Voce scelta (" + cfg.voice.split(".").pop() + ")"; o.selected = true; sel.appendChild(o); }
 }
 if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {

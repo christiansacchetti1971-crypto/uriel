@@ -112,3 +112,16 @@ di YouTube. "Apri YouTube" apre il pannello con la casella di ricerca.
   controlla che ogni video esista davvero; se non trova nulla apre la ricerca nell'app di YouTube.
 - Riassunti: servono la chiave di Gemini e video pubblici. La funzione di Gemini per YouTube è in anteprima,
   gratuita, con un limite di circa 8 ore di video al giorno.
+
+## Tarocchi: estrazione e lettura
+
+"Estraimi i tarocchi", "fammi una lettura sul lavoro", "tirami una carta", "fai la croce celtica":
+l'app estrae davvero a caso dai 78 tarocchi (con le carte rovesciate), mostra le carte con la loro
+posizione e Uriel fa la lettura carta per carta, con sintesi e consiglio. Stese: una carta, tre carte
+(passato, presente, futuro), tre carte di consiglio (situazione, ostacolo, consiglio), cinque carte,
+croce celtica. Ogni lettura resta nel Quaderno.
+
+## Voce
+
+La voce scelta nelle impostazioni si riconosce dal suo identificativo, quindi Luca base e Luca premium
+sono voci diverse. Uriel non la cambia mai da sola: se non parte, riprova e avvisa come scaricarla.
