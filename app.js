@@ -326,27 +326,7 @@ function usaVoceGemini() {
 const PIPER_LIB = "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm";
 const PIPER_VOCE = "it_IT-riccardo-x_low";
 let piper = null, piperPronto = false, piperErrore = "", riverbero = null;
-/* Piper anche quando la "voce del telefono" non ha nessuna voce maschile: succede nell'app installata
-   (lì l'iPhone dà solo Alice, non Luca). Mai voci femminili. */
-/* App installata (uriel-ios): la voce la fa l'iPhone direttamente, con Luca migliorata */
-let voceNativa = null;
-try { if (window.urielNativoVoceDisponibile && window.urielNativoVoce) window.urielNativoVoce().then(r => { voceNativa = (r && r.voce) || null; }).catch(() => {}); } catch (e) {}
-function usaVoceNativa() { return !!(window.urielNativoVoceDisponibile && window.urielNativoParla && voceNativa && cfg.motoreVoce === "telefono"); }
-function prossimaNativa() {
-  parlando = true; luce(true);
-  const frase = codaVoce.shift();
-  const velocita = Math.max(0.3, Math.min(0.6, 0.5 * (cfg.rate || 1) + 0.04));
-  window.urielNativoParla(frase, { velocita, voce: voceNativa.id })
-    .then(ok => { if (!ok || fermaVoce) return; prossimaFrase(); })
-    .catch(e => { voceNativa = null; codaVoce.unshift(frase); prossimaFrase(); });   /* niente voce maschile nativa: passo a Piper */
-}
-function usaVocePiper() {
-  if (!(window.AudioContext || window.webkitAudioContext)) return false;
-  if (usaVoceNativa()) return false;
-  if (cfg.motoreVoce === "piper") return true;
-  if (cfg.motoreVoce === "telefono") { const v = voceScelta(); return !(v && eMaschile(v)); }
-  return false;
-}
+function usaVocePiper() { return cfg.motoreVoce === "piper" && !!(window.AudioContext || window.webkitAudioContext); }
 async function caricaPiper() {
   if (!piper) piper = await import(PIPER_LIB);
   return piper;
@@ -496,7 +476,6 @@ function diciFrase(t) {
 }
 function prossimaFrase() {
   if (fermaVoce || (!codaVoce.length && !prossimoAudio && !pezzoPiper)) { parlando = false; fineVoce = Date.now(); luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
-  if (usaVoceNativa() && codaVoce.length) { prossimaNativa(); return; }
   if (usaVocePiper()) { prossimaPiper(); return; }
   if (usaVoceGemini()) { prossimaGemini(); return; }
   if (!codaVoce.length) { prossimoAudio = null; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
@@ -549,7 +528,7 @@ function prossimaFrase() {
 }
 function attendiVoce() { return new Promise(r => { if (!parlando && !codaVoce.length) r(); else voceFinita = r; }); }
 let ultimoCancel = 0;
-function zittisci() { try { if (window.urielNativoZitto) window.urielNativoZitto(); } catch (e) {} fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
+function zittisci() { fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
 let mt = null;
 function luce(on) { clearInterval(mt); face.style.filter = ""; if (on) mt = setInterval(() => { face.style.filter = `brightness(${1 + Math.random() * .14})`; }, 180); }
 
@@ -2359,8 +2338,6 @@ let ultimoErroreTts = "";
 function versioneVisibile() { let v = VERSIONE_APP; if (!v) try { v = localStorage.getItem("uriel.versione") || ""; } catch (e) {} return (v || "?").replace("uriel-", ""); }
 function statoVoce() {
   const tel = voceScelta();
-  if (usaVoceNativa()) return "voce dell'iPhone " + voceNativa.nome + (voceNativa.qualita && voceNativa.qualita !== "base" ? " " + voceNativa.qualita : "") + " (app)";
-  if (usaVocePiper() && !usaVoceGemini()) return "voce Piper Riccardo, maschile, nel telefono" + (cfg.motoreVoce === "telefono" ? " (il telefono qui non offre voci maschili)" : "") + (piperErrore ? ", errore: " + piperErrore : "");
   if (usaVoceGemini()) return "voce di Gemini " + (cfg.voceGemini || "Charon") + (cfg.ttsModello ? " (" + cfg.ttsModello + ")" : "");
   const perche = cfg.motoreVoce === "telefono" ? "scelta nelle impostazioni" : !cfg.gkey ? "manca la chiave di Gemini" : !navigator.onLine ? "senza internet" : cfg.ttsFinita === oggiISO() ? "voce di Gemini finita per oggi" : Date.now() <= ttsSospesaFino ? "voce di Gemini in pausa per un errore" : "";
   return "voce del telefono " + (tel ? nomeQualita(tel) : "predefinita") + (perche ? " (" + perche + ")" : "");
