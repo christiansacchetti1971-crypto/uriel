@@ -257,7 +257,13 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <label for="immcarte">Immagini dei tarocchi</label>
     <select id="immcarte"><option value="mio">Le mie carte: le tue foto o le tessere del tuo mazzo</option><option value="rws">Mazzo Rider-Waite classico</option></select>
     <label for="motorevoce">Voce di Uriel</label>
-    <select id="motorevoce"><option value="telefono">Voce del telefono (quella scelta qui sotto)</option><option value="gemini">Voce di Gemini (con internet)</option></select>
+    <select id="motorevoce"><option value="telefono">Voce del telefono (quella scelta qui sotto)</option><option value="piper">Voce neurale Piper: Riccardo, maschile, nel telefono</option><option value="gemini">Voce di Gemini (con internet)</option></select>
+    <label for="piperprof">Profondità della voce Piper (a sinistra più grave e lenta)</label>
+    <input type="range" id="piperprof" min="0.72" max="1" step="0.01">
+    <label for="piperpausa">Pausa tra le frasi (a destra lettura più lenta e solenne)</label>
+    <input type="range" id="piperpausa" min="0" max="1200" step="50">
+    <label class="chk"><input type="checkbox" id="piperrv"> Riverbero leggero</label>
+    <p class="note">Piper è un motore vocale open source che gira tutto nel telefono, gratis. La prima volta scarica motore e voce, circa 60 MB: meglio con il Wi-Fi. Poi funziona anche senza internet. Se non parte, Uriel usa solo una voce maschile del telefono, mai una femminile.</p>
     <label for="vocegemini">Voce di Gemini</label>
     <select id="vocegemini"></select>
     <p class="note">La voce del telefono è quella scelta qui sotto e non cambia da sola. La voce di Gemini funziona solo con internet.</p>

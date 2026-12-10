@@ -1,6 +1,6 @@
 /* Uriel — tiene in memoria l'app per usarla senza internet.
    Quando cambi un file, aumenta il numero di VERSIONE così i telefoni prendono la novità. */
-const VERSIONE = "uriel-26";
+const VERSIONE = "uriel-27";
 // (il motore resta in una memoria separata che non si cancella ai cambi di versione)
 const BASE = ["./", "index.html", "app.js", "manifest.webmanifest", "face.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "conoscenze/indice.json"];
 
@@ -56,7 +56,7 @@ self.addEventListener("fetch", e => {
   }
 
   /* motore WebLLM dal CDN: una volta scaricato resta in memoria */
-  if (url.hostname === "cdn.jsdelivr.net") {
+  if (url.hostname === "cdn.jsdelivr.net" || url.hostname === "cdnjs.cloudflare.com") {
     e.respondWith((async () => {
       const c = await caches.open("uriel-motore");
       const hit = await c.match(req);
