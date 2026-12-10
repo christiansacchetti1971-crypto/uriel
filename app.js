@@ -505,7 +505,7 @@ function prossimaFrase() {
     if (v && !soloStaVolta) { riprovata = false; soloStaVolta = true; ultimaFallita = idVoce(v); codaVoce.unshift(frase); setTimeout(prossimaFrase, 400); return; }
     soloStaVolta = false; riprovata = false; falliVoce = 0;
     daSbloccare = [frase, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false);
-    hint.textContent = "Il telefono ha bloccato la voce: tocca il volto e te lo dico.";
+    hint.textContent = "Il telefono ha bloccato la voce: tocca la nuvola e te lo dico.";
     if (voceFinita) { const f = voceFinita; voceFinita = null; f(); }
   }, attesa);
   u.onstart = () => {
@@ -553,7 +553,7 @@ function preparaAscolto() {
     const t = (finale + " " + parziale).replace(/\s+/g, " ").trim(); finale = ""; parziale = "";
     if (t) { nienteSentito = 0; chiedi(t); return; }
     if (conv && phase === "listen" && ++nienteSentito < 3) { avviaAscolto(); return; }
-    nienteSentito = 0; conv = false; if (phase === "listen") go("idle", "Tocca il volto quando vuoi parlare.");
+    nienteSentito = 0; conv = false; if (phase === "listen") go("idle", "Tocca la nuvola quando vuoi parlare.");
   };
 }
 /* Il permesso del microfono si chiede una volta sola per apertura dell'app:
@@ -605,7 +605,7 @@ async function preparaVad() {
       getStream: () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }),
       onFrameProcessed: pr => {
         /* mentre Uriel parla il microfono non conta: sull'iPhone sentirebbe la sua stessa voce.
-           Per interromperlo si tocca il volto. */
+           Per interromperlo si tocca la nuvola. */
         if (phase === "listen" && !parlando) energiaVolto(pr.isSpeech);
       },
       onSpeechStart: () => { inizioDuranteVoce = parlando || busy || phase === "speak" || phase === "think" || Date.now() - fineVoce < 900; if (!inizioDuranteVoce) go("listen", "Ti ascolto…"); },
@@ -683,7 +683,7 @@ async function avviaConversazione() {
     const v = await preparaVad();
     v.start(); vadAttivo = true; parlaSopra = 0;
     go("listen", "Ti ascolto…");
-    hint.textContent = "Parla quando vuoi · tocca il volto mentre parlo per interrompermi";
+    hint.textContent = "Parla quando vuoi · tocca la nuvola mentre parlo per interrompermi";
     return true;
   } catch (e) {
     console.error(e); vadAttivo = false;
@@ -693,7 +693,7 @@ async function avviaConversazione() {
 }
 function fermaConversazione() {
   vadAttivo = false; try { vad && vad.pause(); } catch (e) {}
-  zittisci(); modoAudio("playback"); go("idle", ""); hint.textContent = "Conversazione chiusa. Tocca il volto per ricominciare.";
+  zittisci(); modoAudio("playback"); go("idle", ""); hint.textContent = "Conversazione chiusa. Tocca la nuvola per ricominciare.";
 }
 
 function tocco() {
@@ -2131,8 +2131,8 @@ async function fineTurno() {
   if (cfg.speak) await attendiVoce();
   if (vadAttivo) { go("listen", ""); return; }
   if (phase === "think" || phase === "speak") {
-    if (conv && rec) { setTimeout(() => { if (phase !== "think" && !ascolto) { if (!avviaAscolto()) go("idle", "Tocca il volto per rispondere."); } }, 350); }
-    else go("idle", rec ? "Tocca il volto per rispondere." : "");
+    if (conv && rec) { setTimeout(() => { if (phase !== "think" && !ascolto) { if (!avviaAscolto()) go("idle", "Tocca la nuvola per rispondere."); } }, 350); }
+    else go("idle", rec ? "Tocca la nuvola per rispondere." : "");
   }
 }
 
@@ -2176,8 +2176,8 @@ async function caricaModello(id, primaVolta) {
     cfg.model = id; salva();
     $("setup").classList.remove("open"); $("dl").disabled = false;
     go("idle", "");
-    if (!reply.textContent) reply.textContent = "Ciao, sono Uriel. Tocca il mio volto e parlami: ti ascolto, ti rispondo e torno ad ascoltarti.";
-    hint.textContent = rec ? "Tocca il volto per parlare · toccalo mentre parlo per interrompermi" : "Scrivi qui sotto, oppure detta con il microfono della tastiera";
+    if (!reply.textContent) reply.textContent = "Ciao, sono Uriel. Tocca la nuvola e parlami: ti ascolto, ti rispondo e torno ad ascoltarti.";
+    hint.textContent = rec ? "Tocca la nuvola per parlare · toccalo mentre parlo per interrompermi" : "Scrivi qui sotto, oppure detta con il microfono della tastiera";
     try { navigator.storage?.persist?.(); } catch (e) {}
   } catch (e) {
     console.error(e); engine = null; $("dl").disabled = false; go("sleep", "");
@@ -2192,8 +2192,8 @@ async function caricaModello(id, primaVolta) {
 $("dl").addEventListener("click", () => { primeVoce(); caricaModello($("setupModel").value, true); });
 function prontoGemini() {
   $("setup").classList.remove("open"); go("idle", "");
-  if (!reply.textContent || /Preparo|cervello/i.test(reply.textContent)) reply.textContent = "Ciao, sono Uriel. Tocca il mio volto e parlami: ti ascolto, ti rispondo e torno ad ascoltarti.";
-  hint.textContent = rec ? "Tocca il volto per parlare · toccalo mentre parlo per interrompermi" : "Scrivi qui sotto, oppure detta con il microfono della tastiera";
+  if (!reply.textContent || /Preparo|cervello/i.test(reply.textContent)) reply.textContent = "Ciao, sono Uriel. Tocca la nuvola e parlami: ti ascolto, ti rispondo e torno ad ascoltarti.";
+  hint.textContent = rec ? "Tocca la nuvola per parlare · toccalo mentre parlo per interrompermi" : "Scrivi qui sotto, oppure detta con il microfono della tastiera";
 }
 $("usaG").addEventListener("click", () => {
   primeVoce();
@@ -2304,7 +2304,7 @@ function statoVoce() {
 (async function avvio() {
   try { VERSIONE_APP = ""; } catch (e) {}
   controllaVersione();
-  setTimeout(() => { if (!hint.textContent || /Tocca il volto/.test(hint.textContent)) { const h = hint.textContent; hint.textContent = "Uriel versione " + versioneVisibile() + " · " + statoVoce(); setTimeout(() => { if (/^Uriel versione/.test(hint.textContent)) hint.textContent = h; }, 9000); } }, 2500);
+  setTimeout(() => { if (!hint.textContent || /Tocca la nuvola/.test(hint.textContent)) { const h = hint.textContent; hint.textContent = "Uriel versione " + versioneVisibile() + " · " + statoVoce(); setTimeout(() => { if (/^Uriel versione/.test(hint.textContent)) hint.textContent = h; }, 9000); } }, 2500);
   if ("serviceWorker" in navigator) { try { await navigator.serviceWorker.register("sw.js"); } catch (e) {} }
   preparaAscolto();
   caricaConoscenze();

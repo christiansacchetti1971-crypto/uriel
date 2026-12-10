@@ -1,8 +1,8 @@
 /* Uriel — tiene in memoria l'app per usarla senza internet.
    Quando cambi un file, aumenta il numero di VERSIONE così i telefoni prendono la novità. */
-const VERSIONE = "uriel-30";
+const VERSIONE = "uriel-31";
 // (il motore resta in una memoria separata che non si cancella ai cambi di versione)
-const BASE = ["./", "index.html", "app.js", "manifest.webmanifest", "face.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "conoscenze/indice.json"];
+const BASE = ["./", "index.html", "app.js", "cloud.js", "manifest.webmanifest", "face.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "conoscenze/indice.json"];
 
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
