@@ -459,7 +459,7 @@ function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo
   try {
     if (synth.paused) synth.resume();
     /* niente cancel() qui: su iOS una frase pronunciata subito dopo cancel() viene scartata */
-    const u = new SpeechSynthesisUtterance(daSbloccare || "."); regolaVoce(u, voceScelta()); u.volume = daSbloccare ? 1 : 0.05;
+    const u = new SpeechSynthesisUtterance(daSbloccare || " "); regolaVoce(u, voceScelta()); u.volume = daSbloccare ? 1 : 0;
     daSbloccare = ""; synth.speak(u); primeVoce.ok = true;
   } catch (e) {}
 }
