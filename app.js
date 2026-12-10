@@ -534,13 +534,16 @@ function luce(on) { clearInterval(mt); face.style.filter = ""; if (on) mt = setI
 
 /* ---------- ascolto (riconoscimento vocale del telefono) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+/* registro del microfono: si legge nelle impostazioni, serve a capire dove si blocca */
+const logMicro = [], t0Micro = Date.now();
+function lm(x) { logMicro.push(((Date.now() - t0Micro) / 1000).toFixed(1) + "s " + x); if (logMicro.length > 25) logMicro.shift(); }
 let rec = null, ascolto = false, conv = false, finale = "", parziale = "", silenzio = null, nienteSentito = 0;
 const SILENZIO_MS = 1300;
 
 function preparaAscolto() {
   if (!SR) return;
   rec = new SR(); rec.lang = "it-IT"; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
-  rec.onstart = () => { ascolto = true; finale = ""; parziale = ""; go("listen", "Ti ascolto…");
+  rec.onstart = () => { lm("aperto"); ascolto = true; finale = ""; parziale = ""; go("listen", "Ti ascolto…");
     /* se non dici niente si chiude da solo, e in ogni caso non resta mai aperto più di 40 secondi */
     clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, 7000);
     clearTimeout(tettoAscolto); tettoAscolto = setTimeout(fermaAscolto, 40000); };
@@ -549,13 +552,13 @@ function preparaAscolto() {
     for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
     finale = fin; parziale = tmp;
     const t = (finale + " " + parziale).trim();
-    if (t) { said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, SILENZIO_MS); }
+    if (t) { if (!rec._sentito) { rec._sentito = 1; lm("sento parole"); } said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, SILENZIO_MS); }
   };
-  rec.onerror = e => {
+  rec.onerror = e => { lm("errore " + e.error);
     if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; micOk = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti. Attivali in Impostazioni › App › Safari › Microfono e in Impostazioni › Privacy › Riconoscimento vocale, oppure usa il microfono della tastiera."; }
     else if (e.error === "no-speech") { /* gestito in onend */ }
   };
-  rec.onend = () => finisciAscolto();
+  rec.onend = () => { lm("chiuso dal telefono"); finisciAscolto(); };
 }
 /* Safari su iPhone a volte non chiude il riconoscimento quando glielo chiedi e il microfono
    resta bloccato (anche la dettatura della tastiera non parte). Qui lo chiudiamo per forza:
@@ -564,13 +567,13 @@ let tettoAscolto = null, forzaAscolto = null;
 function fermaAscolto() {
   clearTimeout(silenzio); clearTimeout(forzaAscolto);
   if (!ascolto) return;
-  try { rec.stop(); } catch (e) {}
+  lm("chiedo di chiudere"); try { rec.stop(); } catch (e) {}
   forzaAscolto = setTimeout(() => {
     if (!ascolto) return;
-    try { rec.abort(); } catch (e) {}
+    lm("non chiude: forzo"); try { rec.abort(); } catch (e) {}
     forzaAscolto = setTimeout(() => {
       if (!ascolto) return;
-      try { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; } catch (e) {}   /* il vecchio non deve più rispondere */
+      lm("chiuso a mano"); try { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; } catch (e) {}   /* il vecchio non deve più rispondere */
       finisciAscolto();
       preparaAscolto();   /* il riconoscimento bloccato non si riusa: ne prepariamo uno nuovo */
     }, 700);
@@ -580,7 +583,7 @@ function finisciAscolto() {
   {
     ascolto = false; clearTimeout(silenzio); clearTimeout(tettoAscolto); clearTimeout(forzaAscolto); modoAudio("playback");
     const t = (finale + " " + parziale).replace(/\s+/g, " ").trim(); finale = ""; parziale = "";
-    if (t) { nienteSentito = 0; chiedi(t); return; }
+    lm(t ? "invio: " + t.slice(0, 30) : "niente sentito"); if (t) { nienteSentito = 0; chiedi(t); return; }
     if (conv && phase === "listen" && ++nienteSentito < 3) { avviaAscolto(); return; }
     nienteSentito = 0; conv = false; if (phase === "listen") go("idle", "Tocca la nuvola quando vuoi parlare.");
   };
@@ -604,7 +607,7 @@ async function permessoMicrofono() {
 function avviaAscolto() {
   if (!rec) return false;
   modoAudio("play-and-record");
-  try { rec.start(); return true; } catch (e) { return false; }
+  try { rec._sentito = 0; rec.start(); lm("avvio ascolto"); return true; } catch (e) { lm("avvio fallito " + (e && e.name)); return false; }
 }
 
 /* ---------- CONVERSAZIONE NATURALE A MANI LIBERE (Silero VAD) ----------
@@ -725,7 +728,7 @@ function fermaConversazione() {
   zittisci(); modoAudio("playback"); go("idle", ""); hint.textContent = "Conversazione chiusa. Tocca la nuvola per ricominciare.";
 }
 
-function tocco() {
+function tocco() { lm("tocco (fase " + phase + ", ascolto " + ascolto + ", conv " + conv + ", mani libere " + cfg.hands + ")");
   if (daSbloccare) { const t = daSbloccare; primeVoce(); go("speak", ""); luce(true); setTimeout(() => { luce(false); if (phase === "speak") go("idle", ""); }, Math.min(30000, t.length * 70)); return; }
   primeVoce();
   if (!pronto()) { if (!$("setup").classList.contains("open")) apriSetup(); return; }
@@ -772,7 +775,7 @@ q.addEventListener("input", e => {
 q.addEventListener("keydown", () => { /* se si scrive a mano, niente invio automatico */ if (!dettato) clearTimeout(timerInvio); });
 q.addEventListener("input", () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 120) + "px"; send.classList.toggle("con-testo", !!q.value.trim()); send.setAttribute("aria-label", q.value.trim() ? "Invia" : "Parla con Uriel"); });
 q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
-$("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); const t = q.value; if (!t.trim() && e.submitter === send) { tocco(); return; } q.value = ""; q.style.height = "auto"; send.classList.remove("con-testo"); lungPrima = 0; if (dettato) { conv = cfg.hands && !!rec; nienteSentito = 0; try { q.blur(); } catch (e) {} } dettato = false; clearTimeout(timerInvio); chiedi(t); });
+$("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); const t = q.value; if (!t.trim() && e.submitter === send) { tocco(); return; } q.value = ""; q.style.height = "auto"; send.classList.remove("con-testo"); lungPrima = 0; lm((dettato ? "invio dettatura" : "invio scritto") + (e.submitter ? " a mano" : " automatico")); if (dettato) { conv = cfg.hands && !!rec; nienteSentito = 0; try { q.blur(); } catch (e) {} } dettato = false; clearTimeout(timerInvio); chiedi(t); });
 
 /* ---------- il cuore: domanda e risposta ---------- */
 function pulisci(t) {
@@ -2162,6 +2165,7 @@ async function chiedi(testo) {
 async function fineTurno() {
   busy = false; send.disabled = false;
   if (cfg.speak) await attendiVoce();
+  lm("risposta finita (fase " + phase + ", conv " + conv + ")");
   if (vadAttivo) { go("listen", ""); return; }
   if (phase === "think" || phase === "speak") {
     if (conv && rec) { setTimeout(() => { if (phase !== "think" && !ascolto) { if (!avviaAscolto()) go("idle", "Tocca la nuvola per rispondere."); } }, 350); }
@@ -2267,7 +2271,7 @@ function apriP() {
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
   const vi = voci();
-  $("info").textContent = "Versione: " + versioneVisibile() + ". Voce in uso: " + statoVoce() + ". Voci italiane nel telefono: " + (vi.length ? vi.map(nomeQualita).join(", ") : "nessuna") + ". Tono " + cfg.pitch + ", velocità " + cfg.rate + ". Conversazione naturale: " + (cfg.modoVad ? "attiva" : "spenta") + ". Ultima risposta (" + (diag.ora || "nessuna") + "): cervello " + (diag.cervello || "?") + ", fine " + (diag.fine || "?") + ", " + diag.caratteri + " caratteri" + (diag.errore ? ", errore " + diag.errore : "") + "." + (ultimoErroreTts ? " Ultimo errore della voce di Gemini: " + ultimoErroreTts + "." : "") + " Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ".";
+  $("info").textContent = "Versione: " + versioneVisibile() + ". Voce in uso: " + statoVoce() + ". Voci italiane nel telefono: " + (vi.length ? vi.map(nomeQualita).join(", ") : "nessuna") + ". Tono " + cfg.pitch + ", velocità " + cfg.rate + ". Conversazione naturale: " + (cfg.modoVad ? "attiva" : "spenta") + ". Ultima risposta (" + (diag.ora || "nessuna") + "): cervello " + (diag.cervello || "?") + ", fine " + (diag.fine || "?") + ", " + diag.caratteri + " caratteri" + (diag.errore ? ", errore " + diag.errore : "") + "." + (ultimoErroreTts ? " Ultimo errore della voce di Gemini: " + ultimoErroreTts + "." : "") + " Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ". REGISTRO MICROFONO: " + (logMicro.length ? logMicro.join(" · ") : "vuoto") + ".";
   panel.classList.add("open");
 }
 function chiudiP() { panel.classList.remove("open"); }
