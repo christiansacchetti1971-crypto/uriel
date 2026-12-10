@@ -539,20 +539,44 @@ const SILENZIO_MS = 1300;
 function preparaAscolto() {
   if (!SR) return;
   rec = new SR(); rec.lang = "it-IT"; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
-  rec.onstart = () => { ascolto = true; finale = ""; parziale = ""; go("listen", "Ti ascolto…"); };
+  rec.onstart = () => { ascolto = true; finale = ""; parziale = ""; go("listen", "Ti ascolto…");
+    /* se non dici niente si chiude da solo, e in ogni caso non resta mai aperto più di 40 secondi */
+    clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, 7000);
+    clearTimeout(tettoAscolto); tettoAscolto = setTimeout(fermaAscolto, 40000); };
   rec.onresult = e => {
     let fin = "", tmp = "";
     for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
     finale = fin; parziale = tmp;
     const t = (finale + " " + parziale).trim();
-    if (t) { said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(() => { try { rec.stop(); } catch (e) {} }, SILENZIO_MS); }
+    if (t) { said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, SILENZIO_MS); }
   };
   rec.onerror = e => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; micOk = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti. Attivali in Impostazioni › App › Safari › Microfono e in Impostazioni › Privacy › Riconoscimento vocale, oppure usa il microfono della tastiera."; }
     else if (e.error === "no-speech") { /* gestito in onend */ }
   };
-  rec.onend = () => {
-    ascolto = false; clearTimeout(silenzio); modoAudio("playback");
+  rec.onend = () => { if (chiusoAMano) { chiusoAMano = false; return; } finisciAscolto(); };
+}
+/* Safari su iPhone a volte non chiude il riconoscimento quando glielo chiedi e il microfono
+   resta bloccato (anche la dettatura della tastiera non parte). Qui lo chiudiamo per forza:
+   stop, poi abort, poi chiusura a mano se il telefono non risponde. */
+let tettoAscolto = null, forzaAscolto = null, chiusoAMano = false;
+function fermaAscolto() {
+  clearTimeout(silenzio); clearTimeout(forzaAscolto);
+  if (!ascolto) return;
+  try { rec.stop(); } catch (e) {}
+  forzaAscolto = setTimeout(() => {
+    if (!ascolto) return;
+    try { rec.abort(); } catch (e) {}
+    forzaAscolto = setTimeout(() => {
+      if (!ascolto) return;
+      chiusoAMano = true; finisciAscolto();
+      preparaAscolto();   /* il riconoscimento bloccato non si riusa: ne prepariamo uno nuovo */
+    }, 700);
+  }, 1200);
+}
+function finisciAscolto() {
+  {
+    ascolto = false; clearTimeout(silenzio); clearTimeout(tettoAscolto); clearTimeout(forzaAscolto); modoAudio("playback");
     const t = (finale + " " + parziale).replace(/\s+/g, " ").trim(); finale = ""; parziale = "";
     if (t) { nienteSentito = 0; chiedi(t); return; }
     if (conv && phase === "listen" && ++nienteSentito < 3) { avviaAscolto(); return; }
@@ -712,7 +736,7 @@ function tocco() {
   }
   if (phase === "speak") { zittisci(); if (rec) { conv = true; avviaAscolto(); } return; }       /* interrompi e parla tu */
   if (phase === "think") { try { ctrlGemini && ctrlGemini.abort(); engine && engine.interruptGenerate(); } catch (e) {} zittisci(); go("idle", "Fermato."); return; }
-  if (ascolto) { conv = false; try { rec.stop(); } catch (e) {} return; }                       /* hai finito: invia */
+  if (ascolto) { conv = false; fermaAscolto(); return; }                       /* hai finito: invia */
   if (!rec) { q.focus(); hint.textContent = "Qui il riconoscimento vocale non c'è: tocca il microfono della tastiera e detta."; return; }
   conv = cfg.hands; nienteSentito = 0;
   if (micOk) { avviaAscolto(); return; }
