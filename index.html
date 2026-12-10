@@ -108,6 +108,46 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 .qtit{width:100%;background:#000;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:17px;color:var(--ink);margin-bottom:8px;font-weight:600}
 .sheet textarea.qtesto{min-height:180px;font-size:16px;line-height:1.55}
 .sheet textarea.qtesto.alto{min-height:45dvh}
+
+/* ---------- impaginazione ---------- */
+#stampa{position:fixed;inset:0;z-index:7;background:#3a3b3f;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#stampa[hidden]{display:none}
+.st-barra{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) 16px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.st-barra select{background:#000;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:15px;color:var(--ink);max-width:100%}
+#st-info{margin:0;width:100%;font-size:14px;color:var(--ink)}
+.st-aiuto{margin:0;width:100%;font-size:12px;color:var(--dim)}
+.fuori{position:absolute;left:-10000px;top:0;visibility:hidden}
+.pg-lista{display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 0 40px}
+.pg{width:var(--w);height:var(--h);background:#fff;color:#111;box-sizing:border-box;padding:var(--su) var(--est) var(--giu) var(--int);display:flex;flex-direction:column;box-shadow:0 2px 12px rgba(0,0,0,.4);font:var(--corpo)/1.45 "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;overflow:hidden;flex:none}
+.pg.sx{padding-left:var(--est);padding-right:var(--int)}
+.pg-testa{height:7mm;font-size:.78em;font-style:italic;color:#555;text-align:center;flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pg-corpo{flex:1;min-height:0;overflow:hidden}
+.pg-piede{height:8mm;display:flex;align-items:flex-end;justify-content:center;font-size:.85em;color:#333;flex:none}
+.pg.sx .pg-piede{justify-content:flex-start}.pg.dx .pg-piede{justify-content:flex-end}
+.pg-corpo p{margin:0;text-align:justify;hyphens:auto;-webkit-hyphens:auto;text-indent:1.4em;orphans:2;widows:2}
+.pg-corpo p.primo,.pg-corpo p.cont,.pg-corpo p.biblio{text-indent:0}
+.pg-corpo p.biblio{padding-left:1.4em;text-indent:-1.4em;margin-bottom:.35em;text-align:left;font-size:.92em}
+.pg-corpo p.spezzato{text-align-last:justify}
+.pg.apertura .pg-corpo{padding-top:22%}
+.cap-num{font-size:.85em;letter-spacing:.18em;text-transform:uppercase;color:#666;text-align:center}
+.cap-tit{font-size:1.6em;font-weight:normal;text-align:center;margin:.3em 0 1.4em;line-height:1.2}
+.fronte .pg-corpo{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1em}
+.fr-autore{font-size:1.1em;letter-spacing:.08em}.fr-titolo{font-size:2em;font-weight:normal;margin:0;line-height:1.15}.fr-sotto{font-style:italic;color:#444}
+.colophon{white-space:pre-line;font-size:.8em;color:#333;text-indent:0!important;text-align:left!important;padding-top:60%}
+.indice-tit{font-size:1.4em;font-weight:normal;text-align:center;margin:1.5em 0 1em}
+.voce-indice{display:flex;justify-content:space-between;gap:1em;margin-bottom:.4em}
+.voce-indice .num{flex:none}
+.pubblica{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}
+.pubblica h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:600}
+.pubblica label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+@media print{
+  body.in-stampa{display:block;height:auto;overflow:visible;background:#fff;padding:0}
+  body.in-stampa > *:not(#stampa){display:none!important}
+  body.in-stampa #stampa{position:static;overflow:visible;background:#fff}
+  .st-barra{display:none!important}
+  .pg-lista{display:block;padding:0;zoom:1!important}
+  .pg{box-shadow:none;break-after:page;page-break-after:always;margin:0}
+}
 </style>
 </head>
 <body>
@@ -200,6 +240,17 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <p class="note" id="qnote" aria-live="polite"></p>
   </div>
 </div>
+
+<section id="stampa" hidden aria-label="Anteprima di stampa">
+  <div class="st-barra">
+    <button class="btn" id="st-chiudi" type="button">‹ Chiudi</button>
+    <select id="st-formato" aria-label="Formato di stampa"></select>
+    <button class="btn pri" id="st-stampa" type="button">Stampa / PDF</button>
+    <p id="st-info"></p>
+    <p class="st-aiuto">Per il PDF: tocca Stampa, poi Condividi o "Salva come PDF". Le pagine bianche finali servono per arrivare a un multiplo di 4.</p>
+  </div>
+  <div id="st-pagine"></div>
+</section>
 
 <script type="module" src="app.js"></script>
 </body>

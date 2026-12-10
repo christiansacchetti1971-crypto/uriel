@@ -438,7 +438,7 @@ function istruzioni(extra, online) {
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
-  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Non dire mai che non puoi scrivere mail o libri.";
+  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Puoi anche impaginare i libri per la stampa e il PDF (impagina il libro), calcolare pagine e dorso (quante pagine fa il libro), dare consigli per pubblicare (suggerimenti per pubblicare il libro) e trovare fonti adatte (trova le fonti per il libro). Non dire mai che non puoi scrivere mail o libri, impaginarli o cercare fonti.";
   { const qn = (typeof quaderno !== "undefined" ? quaderno : []); const libri = qn.filter(x => x.tipo === "libro").slice(0, 3), idee = qn.filter(x => x.tipo === "idea").slice(0, 10);
     if (libri.length) s += "\nLibri in corso: " + libri.map(l => `${l.titolo} (${l.capitoli.length} capitoli scritti su ${l.indice.length})`).join("; ") + ".";
     if (idee.length) s += "\nUltime idee annotate: " + idee.map(x => x.testo.slice(0, 160)).join(" | ") + "."; }
@@ -740,6 +740,7 @@ async function scrittura(testo, online) {
     return { dici: `Annotata. Hai ${n === 1 ? "una idea" : n + " idee"} nel quaderno.`, mostra: "Idea annotata:\n" + doc.testo };
   }
   if (RX_LEGGI.test(testo)) return { dici: testoDaLeggere(testo) };
+  const ed = await editoria(testo, online); if (ed) return ed;
   if (RX_MAIL.test(testo)) return scriviMail(testo, online);
   if (RX_LIBRO_NUOVO.test(testo) && !/\bcapitolo\b/i.test(testo)) return iniziaLibro(testo, online);
   if (RX_CAPITOLO.test(testo)) { const l = libroAttivo(testo); return l ? scriviCapitolo(l, testo, online) : iniziaLibro(testo, online); }
@@ -808,6 +809,7 @@ function apriDoc(d, capitolo) {
       b.append(bt, s); if (fatto) b.addEventListener("click", () => apriDoc(d, i)); qvista.appendChild(b);
     });
     d.capitoli.slice(d.indice.length).forEach((c, k) => { const i = d.indice.length + k; const b = document.createElement("button"); b.type = "button"; b.className = "qitem"; b.textContent = (i + 1) + ". " + c.titolo; b.addEventListener("click", () => apriDoc(d, i)); qvista.appendChild(b); });
+    sezionePubblica(d, qvista);
     r.append(bottone("Condividi il libro", () => condividi(d.titolo, testoCompleto(d)), "pri"), bottone("Scarica il libro", () => scaricaFile(d.titolo, testoCompleto(d))));
   } else if (capitolo != null) {
     const c = d.capitoli[capitolo];
@@ -832,6 +834,201 @@ function apriDoc(d, capitolo) {
   });
   r.append(del); qvista.appendChild(r);
 }
+/* =====================================================================
+   EDITORIA: impaginazione per la stampa, calcolo pagine e dorso,
+   suggerimenti per pubblicare, fonti adatte al tipo di libro.
+   ===================================================================== */
+const FORMATI = {
+  "15x21": { nome: "15 × 21 cm (narrativa e saggi)", w: 150, h: 210 },
+  "a5": { nome: "A5, 14,8 × 21 cm", w: 148, h: 210 },
+  "17x24": { nome: "17 × 24 cm (libri di testo e manuali)", w: 170, h: 240 },
+  "13x20": { nome: "13 × 20 cm", w: 130, h: 200 },
+  "12x19": { nome: "Tascabile 12 × 19 cm", w: 120, h: 190 },
+  "a4": { nome: "A4, 21 × 29,7 cm (dispense)", w: 210, h: 297 }
+};
+/* spessore di un foglio per pagina, in mm (valori indicativi per stampa digitale) */
+const CARTA = { bianca: 0.0572, avorio: 0.0635 };
+function formatoDi(libro) { return FORMATI[libro.formato] || FORMATI[/testo|manuale|scolast/i.test(libro.genere || "") ? "17x24" : "15x21"]; }
+const paroleDi = libro => libro.capitoli.reduce((s, c) => s + c.testo.split(/\s+/).filter(Boolean).length, 0);
+
+/* Impagina davvero il libro, pagina per pagina, nel formato scelto.
+   Restituisce l'elemento con le pagine e i numeri utili. */
+function impagina(libro, dove) {
+  const f = formatoDi(libro);
+  const m = { int: f.w >= 170 ? 22 : 19, est: f.w >= 170 ? 17 : 14, su: 17, giu: 19 };
+  const corpoPt = f.w <= 120 ? 10 : f.w >= 210 ? 11.5 : 11;
+  const lista = document.createElement("div"); lista.className = "pg-lista";
+  lista.style.cssText = `--w:${f.w}mm;--h:${f.h}mm;--int:${m.int}mm;--est:${m.est}mm;--su:${m.su}mm;--giu:${m.giu}mm;--corpo:${corpoPt}pt`;
+  dove.textContent = ""; dove.appendChild(lista);
+  let pag = null; const inizi = [];
+  const nuova = (tipo = "", testa = "") => {
+    pag = document.createElement("section"); pag.className = "pg " + tipo;
+    const n = lista.children.length + 1; pag.classList.add(n % 2 ? "dx" : "sx");
+    const t = document.createElement("div"); t.className = "pg-testa"; t.textContent = testa;
+    const c = document.createElement("div"); c.className = "pg-corpo";
+    const p = document.createElement("div"); p.className = "pg-piede"; p.textContent = /front|vuota/.test(tipo) ? "" : n;
+    pag.append(t, c, p); lista.appendChild(pag); return c;
+  };
+  const deborda = c => c.scrollHeight > c.clientHeight + 1;
+  const aggiungi = (corpo, el, testa) => {
+    corpo.appendChild(el);
+    if (!deborda(corpo)) return corpo;
+    /* non entra: se è un paragrafo lo spezzo tra le due pagine */
+    const parole = el.textContent.split(" ");
+    let lo = 0, hi = parole.length;
+    if (el.tagName === "P" && parole.length > 6) {
+      while (lo < hi) { const k = Math.ceil((lo + hi) / 2); el.textContent = parole.slice(0, k).join(" "); if (deborda(corpo)) hi = k - 1; else lo = k; }
+    }
+    if (lo < 3 || el.tagName !== "P") { el.textContent = parole.join(" "); el.remove(); const nc = nuova("", testa()); nc.appendChild(el); return nc; }
+    el.textContent = parole.slice(0, lo).join(" "); el.classList.add("spezzato");
+    const resto = document.createElement("p"); resto.className = "cont"; resto.textContent = parole.slice(lo).join(" ");
+    return aggiungi(nuova("", testa()), resto, testa);
+  };
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = txt; return e; };
+  const paragrafi = t => t.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  /* frontespizio, colophon e indice */
+  let c = nuova("front fronte");
+  c.append(el("div", "fr-autore", libro.autore || "Christian Sacchetti"), el("h1", "fr-titolo", libro.titolo), el("div", "fr-sotto", libro.sottotitolo || ""));
+  c = nuova("front");
+  c.append(el("p", "colophon", `© ${new Date().getFullYear()} ${libro.autore || "Christian Sacchetti"}\nTutti i diritti riservati.\nNessuna parte di questo libro può essere riprodotta senza il permesso dell'autore.\n\nPrima edizione\nISBN: ________________`));
+  c = nuova("front");
+  c.appendChild(el("h2", "indice-tit", "Indice"));
+  const vociIndice = libro.capitoli.map((cap, i) => { const r = el("div", "voce-indice", ""); r.append(el("span", "", `${i + 1}. ${cap.titolo}`), el("span", "num", "")); return r; });
+  if (libro.fonti) { const r = el("div", "voce-indice", ""); r.append(el("span", "", "Bibliografia e fonti"), el("span", "num", "")); vociIndice.push(r); }
+  for (const v of vociIndice) c = aggiungi(c, v, () => "");
+  /* capitoli: ognuno comincia su una pagina di destra (dispari) */
+  const blocchi = [...libro.capitoli.map((cap, i) => ({ etichetta: "Capitolo " + (i + 1), titolo: cap.titolo, testo: cap.testo })),
+    ...(libro.fonti ? [{ etichetta: "", titolo: "Bibliografia e fonti", testo: libro.fonti, biblio: true }] : [])];
+  blocchi.forEach(b => {
+    if (lista.children.length % 2 === 1) nuova("vuota");
+    let corpo = nuova("apertura"); inizi.push(lista.children.length);
+    corpo.append(el("div", "cap-num", b.etichetta), el("h2", "cap-tit", b.titolo));
+    const testa = () => (lista.children.length + 1) % 2 ? b.titolo : libro.titolo;
+    paragrafi(b.testo).forEach((t, k) => { const p = el("p", b.biblio ? "biblio" : k === 0 ? "primo" : "", t.replace(/^–\s*/, "– ")); corpo = aggiungi(corpo, p, testa); });
+  });
+  vociIndice.forEach((v, i) => { v.querySelector(".num").textContent = inizi[i] || ""; });
+  const contenuto = lista.children.length;
+  while (lista.children.length % 4) nuova("vuota");   /* in tipografia le pagine vanno a gruppi di 4 */
+  const n = lista.children.length;
+  return { lista, f, n, contenuto, parole: paroleDi(libro), dorso: { bianca: n * CARTA.bianca, avorio: n * CARTA.avorio } };
+}
+const mm = x => x.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+/* conta le pagine impaginando fuori dallo schermo */
+function contaPagine(libro) {
+  const box = document.createElement("div"); box.className = "fuori"; document.body.appendChild(box);
+  try { return impagina(libro, box); } finally { box.remove(); }
+}
+function descriviPagine(libro, r) {
+  return `${libro.titolo}: ${r.parole.toLocaleString("it-IT")} parole, ${r.n} pagine nel formato ${r.f.nome}` + (r.n > r.contenuto ? `, di cui ${r.n - r.contenuto} bianche finali per arrivare a un multiplo di 4` : "") + `. Dorso circa ${mm(r.dorso.bianca)} mm con carta bianca, ${mm(r.dorso.avorio)} mm con carta avorio.`;
+}
+
+/* anteprima di stampa a tutto schermo */
+const stampaBox = $("stampa");
+function apriStampa(libro) {
+  chiudiQuaderno();
+  const sel = $("st-formato"); sel.textContent = "";
+  for (const [k, v] of Object.entries(FORMATI)) { const o = document.createElement("option"); o.value = k; o.textContent = v.nome; sel.appendChild(o); }
+  sel.value = Object.keys(FORMATI).find(k => FORMATI[k] === formatoDi(libro));
+  sel.onchange = () => { libro.formato = sel.value; salvaQuaderno(); disegna(); };
+  const disegna = () => {
+    const r = impagina(libro, $("st-pagine"));
+    const pxW = r.f.w * 96 / 25.4; r.lista.style.zoom = Math.min(1, (innerWidth - 32) / pxW);
+    $("st-info").textContent = `${r.n} pagine · dorso ≈ ${mm(r.dorso.bianca)} mm (carta bianca) · ${r.parole.toLocaleString("it-IT")} parole`;
+    let st = $("st-page"); if (!st) { st = document.createElement("style"); st.id = "st-page"; document.head.appendChild(st); }
+    st.textContent = `@page{size:${r.f.w}mm ${r.f.h}mm;margin:0}`;
+  };
+  stampaBox.hidden = false; document.body.classList.add("in-stampa"); disegna();
+}
+function chiudiStampa() { stampaBox.hidden = true; document.body.classList.remove("in-stampa"); }
+$("st-chiudi").addEventListener("click", chiudiStampa);
+$("st-stampa").addEventListener("click", () => { const z = document.querySelector(".pg-lista"); const old = z && z.style.zoom; if (z) z.style.zoom = 1; window.print(); if (z) z.style.zoom = old; });
+
+/* suggerimenti editoriali e fonti: servono internet e Gemini (con la ricerca Google) */
+function schedaLibro(libro) {
+  const r = contaPagine(libro);
+  return `LIBRO: "${libro.titolo}"${libro.sottotitolo ? " – " + libro.sottotitolo : ""}\nTipo: ${libro.genere}\nIdea: ${libro.idea}\nIndice previsto: ${libro.indice.join("; ")}\nCapitoli scritti: ${libro.capitoli.length} di ${libro.indice.length}\nLunghezza attuale: ${descriviPagine(libro, r)}\nInizio del primo capitolo:\n${(libro.capitoli[0]?.testo || "(non ancora scritto)").slice(0, 2500)}`;
+}
+async function chiediConRicerca(compito, richiesta, maxTok) {
+  if (!usaGemini()) throw { codice: "serveRete" };
+  ctrlGemini = new AbortController();
+  try { return await chiediGemini("Sei Uriel, editor e consulente editoriale di Christian. Scrivi in italiano, in modo concreto e ordinato, senza markdown complicato.\n\n" + compito, [{ role: "user", content: richiesta }], () => {}, ctrlGemini.signal, maxTok, true); }
+  finally { ctrlGemini = null; }
+}
+const inBreve = t => { const m = t.match(/^\s*IN BREVE:\s*(.+)$/im); return [m ? m[1].trim() : frasi(t).slice(0, 2).join(" "), t.replace(/^\s*IN BREVE:.*$/im, "").trim()]; };
+async function suggerimenti(libro, testo) {
+  status.textContent = "Uriel valuta il libro…";
+  const g = await chiediConRicerca(
+    "Dai a Christian consigli editoriali concreti per questo libro, adatti al suo tipo (libro di testo, manuale, saggio, romanzo…), cercando informazioni aggiornate sul mercato editoriale italiano. La prima riga deve essere 'IN BREVE:' con due frasi da leggere ad alta voce. Poi, con titoletti semplici:\n1. Valutazione: struttura, tono, lunghezza rispetto ai libri dello stesso tipo (quante pagine o parole sono normali).\n2. Cosa migliorare o aggiungere prima della pubblicazione, capitolo per capitolo se serve.\n3. Titolo: tre alternative con sottotitolo.\n4. Quarta di copertina pronta, circa 120 parole.\n5. Pubblico ideale, formato consigliato, numero di pagine e prezzo di copertina indicativo.\n6. Come pubblicare in Italia: self-publishing (per esempio Amazon KDP, Youcanprint, StreetLib, ilmiolibro) con pro e contro, ed editori o collane adatti a questo genere; ISBN, deposito legale, diritti d'autore.\n7. Lista di controllo per la stampa (impaginazione, copertina, bozze, revisione).",
+    (testo ? "Richiesta di Christian: " + testo + "\n\n" : "") + schedaLibro(libro), 3500);
+  const [breve, tutto] = inBreve(pulisciDoc(g.testo));
+  libro.consigli = tutto + (g.fonti.length ? "\n\nFonti consultate:\n" + g.fonti.slice(0, 8).map(x => "– " + x).join("\n") : "");
+  libro.data = Date.now(); salvaQuaderno(); ultimoScritto = libro; attesaSi = null;
+  return { dici: breve + " I consigli completi, con la quarta di copertina, sono nel quaderno, nella scheda del libro.", mostra: libro.consigli };
+}
+async function trovaFonti(libro, testo) {
+  status.textContent = "Uriel cerca le fonti…";
+  const num = (testo.match(/capitolo (\d+)/i) || [])[1];
+  const focus = num && libro.capitoli[num - 1] ? `Concentrati sul capitolo ${num}: ${libro.capitoli[num - 1].titolo}.\n${libro.capitoli[num - 1].testo.slice(0, 1500)}` : "";
+  const g = await chiediConRicerca(
+    "Trova fonti affidabili e adatte al TIPO di libro: per un libro di testo o un manuale testi universitari, manuali di riferimento, enti ufficiali e articoli scientifici; per un saggio studi e autori riconosciuti; per un romanzo fonti storiche e di ambientazione utili alla documentazione; per tarocchi ed esoterismo studi storici seri (per esempio storici del gioco dei tarocchi) distinti dai testi divulgativi. Cerca davvero con Google e usa solo opere che esistono: non inventare titoli, autori o anni. Preferisci fonti in italiano quando esistono, poi in inglese. La prima riga deve essere 'IN BREVE:' con una o due frasi da leggere ad alta voce. Poi un elenco di 8-15 fonti, una per riga, nel formato bibliografico: Autore, Titolo, Editore, Anno – a cosa serve per il libro. Alla fine segnala quali fonti andrebbero verificate di persona.",
+    (testo ? "Richiesta di Christian: " + testo + "\n\n" : "") + schedaLibro(libro) + (focus ? "\n\n" + focus : ""), 3000);
+  const [breve, elenco] = inBreve(pulisciDoc(g.testo));
+  const link = g.fonti.length ? "\n\nPagine consultate durante la ricerca:\n" + g.fonti.slice(0, 10).map(x => "– " + x).join("\n") : "";
+  libro.fonti = (libro.fonti ? libro.fonti + "\n\n" : "") + elenco + link;
+  libro.data = Date.now(); salvaQuaderno(); ultimoScritto = libro; attesaSi = null;
+  return { dici: breve + " Ho aggiunto le fonti al libro: finiranno anche nella bibliografia quando lo impagini. Ricordati di verificarle prima di pubblicare.", mostra: elenco };
+}
+
+const RX_IMPAGINA = /\b(impagina\w*|prepara\w*[^.]{0,25}stampa|pronto per la stampa|stampa\w* (il|del) libro|pdf del libro|fai il pdf)\b/i;
+const RX_PAGINE = /\bquante pagine\b|\bcalcol\w*[^.]{0,15}pagine\b|\bnumero (di|delle) pagine\b|\bquanto (è|e) (lungo|spesso)\b|\bdorso\b/i;
+const RX_FONTI = /\b(fonti|bibliografia|riferimenti bibliografici|testi di riferimento|documentazione)\b/i;
+const RX_CONSIGLI = /\b(suggerimenti|suggeriscimi|consigli|consigliami|valuta|valutazione|parere|pubblica\w*|casa editrice|editor[ei]|quarta di copertina|self[- ]?publishing)\b/i;
+
+async function editoria(testo, online) {
+  const libri = quaderno.filter(x => x.tipo === "libro");
+  const tocca = RX_IMPAGINA.test(testo) || RX_PAGINE.test(testo) || (RX_FONTI.test(testo) && /\b(trova|cerca|dammi|servono|suggerisci|aggiungi|fonti per|quali)\b/i.test(testo)) ||
+    (RX_CONSIGLI.test(testo) && /\b(libro|romanzo|manuale|saggio|pubblica\w*|editor\w*)\b/i.test(testo) && !RX_MAIL.test(testo) && !/\b(inizia\w*|comincia\w*|nuovo)\b/i.test(testo));
+  if (!tocca) return null;
+  if (!libri.length) return { dici: "Non hai ancora un libro nel quaderno. Se vuoi, dimmi: iniziamo un libro su…, e partiamo." };
+  const libro = libroAttivo(testo);
+  if (RX_IMPAGINA.test(testo)) {
+    if (!libro.capitoli.length) return { dici: `Il libro ${libro.titolo} non ha ancora capitoli da impaginare. Vuoi che scriva il primo?`, dopo: () => { attesaSi = { azione: "capitolo", id: libro.id }; } };
+    const r = contaPagine(libro);
+    return { dici: `Ho impaginato ${libro.titolo}: ${r.n} pagine nel formato ${r.f.nome}, dorso di circa ${mm(r.dorso.bianca)} millimetri. Quando sei fermo trovi l'anteprima pronta: tocca Stampa per stamparlo o salvarlo in PDF.`, mostra: descriviPagine(libro, r), apri: () => apriStampa(libro) };
+  }
+  if (RX_PAGINE.test(testo)) { const r = contaPagine(libro); return { dici: descriviPagine(libro, r) + (libro.capitoli.length < libro.indice.length ? (libro.indice.length - libro.capitoli.length === 1 ? " Manca ancora un capitolo all'indice." : ` Mancano ancora ${libro.indice.length - libro.capitoli.length} capitoli all'indice.`) : "") }; }
+  if (!online) return { dici: "Per cercare fonti e consigli aggiornati mi serve internet con Gemini. Riprova quando sei collegato." };
+  return RX_FONTI.test(testo) ? trovaFonti(libro, testo) : suggerimenti(libro, testo);
+}
+
+/* scheda "Pubblicazione" nella vista del libro */
+function sezionePubblica(d, dove) {
+  const box = document.createElement("div"); box.className = "pubblica";
+  const h = document.createElement("h3"); h.textContent = "Pubblicazione"; box.appendChild(h);
+  const riga = (lab, input) => { const l = document.createElement("label"); l.textContent = lab; box.append(l, input); };
+  const au = document.createElement("input"); au.className = "qtit"; au.value = d.autore || "Christian Sacchetti"; au.addEventListener("input", () => { d.autore = au.value; salvaQuaderno(); });
+  const so = document.createElement("input"); so.className = "qtit"; so.placeholder = "Sottotitolo (facoltativo)"; so.value = d.sottotitolo || ""; so.addEventListener("input", () => { d.sottotitolo = so.value; salvaQuaderno(); });
+  const fo = document.createElement("select"); for (const [k, v] of Object.entries(FORMATI)) { const o = document.createElement("option"); o.value = k; o.textContent = v.nome; fo.appendChild(o); }
+  fo.value = Object.keys(FORMATI).find(k => FORMATI[k] === formatoDi(d));
+  const info = document.createElement("p"); info.className = "note";
+  const aggiorna = () => { info.textContent = d.capitoli.length ? descriviPagine(d, contaPagine(d)) : "Scrivi almeno un capitolo per calcolare le pagine."; };
+  fo.addEventListener("change", () => { d.formato = fo.value; salvaQuaderno(); aggiorna(); });
+  riga("Autore", au); riga("Sottotitolo", so); riga("Formato di stampa", fo); box.appendChild(info);
+  const r = document.createElement("div"); r.className = "row";
+  const lavora = (etichetta, f) => bottone(etichetta, async e => {
+    const b = e.currentTarget, t0 = b.textContent; b.disabled = true; b.textContent = "Ci lavoro…";
+    try { await f(); apriDoc(d); } catch (err) { $("qnote").textContent = err && err.codice === "serveRete" ? "Serve internet con la chiave di Gemini." : "Non ci sono riuscito, riprova."; b.disabled = false; b.textContent = t0; }
+  });
+  r.append(bottone("Impagina e stampa", () => d.capitoli.length ? apriStampa(d) : ($("qnote").textContent = "Prima serve almeno un capitolo."), "pri"),
+    lavora("Suggerimenti per pubblicare", () => suggerimenti(d, "")), lavora("Trova fonti", () => trovaFonti(d, "")));
+  box.appendChild(r);
+  for (const [chiave, titolo] of [["consigli", "Consigli editoriali"], ["fonti", "Fonti e bibliografia"]]) {
+    if (!d[chiave]) continue;
+    const l = document.createElement("label"); l.textContent = titolo; box.append(l, editor(d[chiave], v => { d[chiave] = v; }, false));
+  }
+  dove.appendChild(box); setTimeout(aggiorna, 0);
+}
+
 $("quad").addEventListener("click", apriQuaderno); $("qclose").addEventListener("click", chiudiQuaderno);
 qpanel.addEventListener("click", e => { if (e.target === qpanel) chiudiQuaderno(); });
 
@@ -850,6 +1047,8 @@ async function chiedi(testo) {
     if (q) {
       reply.textContent = q.mostra || q.dici;
       if (cfg.speak) { go("speak", ""); for (const f of frasi(q.dici)) diciFrase(f); }
+      if (q.dopo) q.dopo();
+      if (q.apri) q.apri();
       hist.push({ role: "user", content: testo }, { role: "assistant", content: q.dici }); salvaStoria();
       await fineTurno(); return;
     }

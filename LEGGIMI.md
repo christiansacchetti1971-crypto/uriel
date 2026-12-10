@@ -53,3 +53,15 @@ Il pulsante a forma di libro in alto apre il Quaderno. Si comanda a voce:
 
 Le idee annotate vengono usate quando Uriel scrive mail e libri. Tutto resta nel
 telefono (memoria del browser): usa "Scarica tutto" ogni tanto per farne una copia.
+
+## Editoria: impaginare, stampare, pubblicare
+
+Nella scheda di un libro (Quaderno › libro › Pubblicazione) o a voce:
+- "Impagina il libro" apre l'anteprima di stampa, pagina per pagina: frontespizio, colophon, indice con
+  i numeri di pagina, capitoli che iniziano a destra, margini a specchio, numeri di pagina e testatine,
+  bibliografia. "Stampa / PDF" stampa o salva il PDF nel formato scelto (15×21, A5, 17×24, 13×20, 12×19, A4).
+- "Quante pagine fa il libro?" dice parole, pagine (a multipli di 4) e spessore del dorso.
+- "Suggerimenti per pubblicare il libro" (serve Gemini): valutazione, titoli, quarta di copertina,
+  formato e prezzo, strade di pubblicazione in Italia, lista di controllo per la stampa.
+- "Trova le fonti per il libro" (serve Gemini): fonti adatte al tipo di libro, cercate con Google,
+  che finiscono nella bibliografia. Vanno sempre verificate prima di pubblicare.
