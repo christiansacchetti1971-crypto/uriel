@@ -161,7 +161,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.85, pitch: 0.78, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.85, pitch: 0.78, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: true, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
 /* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
@@ -448,6 +448,7 @@ function regolaVoce(u, v) {
    quando stiamo ascoltando e quando stiamo parlando (Safari 17 e successivi).
    In modalità "riproduzione" la voce si sente anche con l'interruttore su silenzioso. */
 function modoAudio(tipo) {
+  if (vadAttivo && tipo === "playback") tipo = "play-and-record";   /* il microfono resta aperto per poter interrompere */
   try { if (navigator.audioSession && navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) {}
 }
 function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo a ogni tocco perché iOS la riblocca quando l'app va in sottofondo */
@@ -575,10 +576,132 @@ function avviaAscolto() {
   try { rec.start(); return true; } catch (e) { return false; }
 }
 
+/* ---------- CONVERSAZIONE NATURALE A MANI LIBERE (Silero VAD) ----------
+   Il microfono si apre una volta sola, al primo tocco. Silero VAD (open source, gira nel
+   telefono) capisce da solo quando Christian inizia e finisce di parlare. La frase viene
+   trascritta da Gemini quando c'è internet (gratis, ottimo italiano) oppure da Whisper
+   dentro il telefono quando non c'è (va scaricato prima, una volta). Mentre Uriel parla,
+   se Christian parla sopra in modo deciso, Uriel si ferma e ascolta. La cancellazione
+   dell'eco del telefono, più una soglia alta mentre Uriel parla, evita che si ascolti da solo. */
+const VAD_ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+const VAD_LIB = "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.31/dist/";
+const WHISPER_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+const WHISPER_MODELLO = "onnx-community/whisper-base";
+let vad = null, vadAttivo = false, vadCarico = null, parlaSopra = 0, inizioDuranteVoce = false, whisper = null, whisperCarico = null;
+function caricaScript(src) {
+  return new Promise((ok, ko) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error("non carico " + src)); document.head.appendChild(sc); });
+}
+async function preparaVad() {
+  if (vad) return vad;
+  if (vadCarico) return vadCarico;
+  vadCarico = (async () => {
+    await caricaScript(VAD_ORT + "ort.wasm.min.js");
+    await caricaScript(VAD_LIB + "bundle.min.js");
+    const v = await window.vad.MicVAD.new({
+      model: "v5", baseAssetPath: VAD_LIB, onnxWASMBasePath: VAD_ORT,
+      positiveSpeechThreshold: 0.5, negativeSpeechThreshold: 0.35, redemptionMs: 900, minSpeechMs: 350, preSpeechPadMs: 400,
+      getStream: () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }),
+      onFrameProcessed: pr => {
+        if (phase === "speak") { parlaSopra = pr.isSpeech > 0.9 ? parlaSopra + 1 : 0; if (parlaSopra >= 9) { parlaSopra = 0; zittisci(); go("listen", "Ti ascolto…"); inizioDuranteVoce = false; } }
+        else if (phase === "listen") energiaVolto(pr.isSpeech);
+      },
+      onSpeechStart: () => { inizioDuranteVoce = phase === "speak" || phase === "think"; if (!inizioDuranteVoce) go("listen", "Ti ascolto…"); },
+      onSpeechEnd: audio => {
+        if (!vadAttivo) return;
+        if (inizioDuranteVoce && (phase === "speak" || phase === "think")) return;   /* era la voce di Uriel o un rumore mentre parlava */
+        if (busy) return;
+        gestisciFrase(audio);
+      },
+    });
+    vad = v; return v;
+  })();
+  try { return await vadCarico; } finally { vadCarico = null; }
+}
+function energiaVolto(x) { try { face.style.filter = x > 0.5 ? `brightness(${1 + x * 0.12})` : ""; } catch (e) {} }
+function wavBase64(f32, rate = 16000) {
+  const n = f32.length, b = new ArrayBuffer(44 + n * 2), dv = new DataView(b);
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, f32[i])); dv.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true); }
+  const u8 = new Uint8Array(b); let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function trascriviGemini(audio) {
+  const body = { contents: [{ role: "user", parts: [{ inline_data: { mime_type: "audio/wav", data: wavBase64(audio) } }, { text: "Trascrivi esattamente in italiano quello che dice questa persona, con la punteggiatura. Rispondi solo con la trascrizione. Se non si capisce o è solo rumore, rispondi con una stringa vuota." }] }], generationConfig: { temperature: 0 } };
+  for (const m of ["gemini-3.5-flash-lite", ...GEMINI_MODELLI]) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey }, body: JSON.stringify(body) });
+    if (r.status === 401 || r.status === 403) throw new Error("chiave");
+    if (!r.ok) continue;
+    const j = await r.json();
+    return ((j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("")).trim().replace(/^["«]|["»]$/g, "");
+  }
+  throw new Error("trascrizione");
+}
+async function preparaWhisper(avanzamento) {
+  if (whisper) return whisper;
+  if (whisperCarico) return whisperCarico;
+  whisperCarico = (async () => {
+    const T = await import(WHISPER_LIB);
+    const opz = { dtype: "q8", progress_callback: avanzamento };
+    try { whisper = await T.pipeline("automatic-speech-recognition", WHISPER_MODELLO, { ...opz, device: navigator.gpu ? "webgpu" : "wasm" }); }
+    catch (e) { whisper = await T.pipeline("automatic-speech-recognition", WHISPER_MODELLO, { ...opz, device: "wasm" }); }
+    try { localStorage.setItem("uriel.whisper", "1"); } catch (e) {}
+    return whisper;
+  })();
+  try { return await whisperCarico; } finally { whisperCarico = null; }
+}
+async function trascriviWhisper(audio) {
+  const w = await preparaWhisper();
+  const r = await w(audio, { language: "italian", task: "transcribe" });
+  return (r && r.text || "").trim();
+}
+async function gestisciFrase(audio) {
+  if (audio.length < 16000 * 0.35) return;
+  go("think", "Ti ho sentito…");
+  let testo = "";
+  try {
+    if (cfg.gkey && navigator.onLine) testo = await trascriviGemini(audio);
+    else if (whisper || localStorage.getItem("uriel.whisper")) testo = await trascriviWhisper(audio);
+    else { hint.textContent = "Senza internet per capirti a voce serve Whisper: scaricalo una volta dalle impostazioni."; go("listen", ""); return; }
+  } catch (e) {
+    if (String(e.message) === "chiave") hint.textContent = "La chiave di Gemini non funziona: controllala nelle impostazioni.";
+    else if (whisper || localStorage.getItem("uriel.whisper")) { try { testo = await trascriviWhisper(audio); } catch (e2) {} }
+  }
+  testo = (testo || "").replace(/\s+/g, " ").trim();
+  if (!testo || /^[.…\s]*$/.test(testo)) { go("listen", ""); return; }
+  said.textContent = "Tu: " + testo;
+  chiedi(testo);
+}
+async function avviaConversazione() {
+  go("listen", "Preparo il microfono…");
+  try {
+    modoAudio("play-and-record");
+    const v = await preparaVad();
+    v.start(); vadAttivo = true; parlaSopra = 0;
+    go("listen", "Ti ascolto…");
+    hint.textContent = "Parla quando vuoi · puoi interrompermi parlando · tocca il volto per chiudere";
+    return true;
+  } catch (e) {
+    console.error(e); vadAttivo = false;
+    hint.textContent = "La conversazione naturale non è partita (" + String(e && e.message || e).slice(0, 80) + "): uso l'ascolto classico.";
+    return false;
+  }
+}
+function fermaConversazione() {
+  vadAttivo = false; try { vad && vad.pause(); } catch (e) {}
+  zittisci(); modoAudio("playback"); go("idle", ""); hint.textContent = "Conversazione chiusa. Tocca il volto per ricominciare.";
+}
+
 function tocco() {
   if (daSbloccare) { const t = daSbloccare; primeVoce(); go("speak", ""); luce(true); setTimeout(() => { luce(false); if (phase === "speak") go("idle", ""); }, Math.min(30000, t.length * 70)); return; }
   primeVoce();
   if (!pronto()) { if (!$("setup").classList.contains("open")) apriSetup(); return; }
+  if (cfg.modoVad && navigator.mediaDevices?.getUserMedia) {
+    if (vadAttivo) { fermaConversazione(); return; }
+    avviaConversazione().then(ok => { if (!ok) { cfg.modoVad = false; tocco(); cfg.modoVad = true; } });
+    return;
+  }
   if (phase === "speak") { zittisci(); if (rec) { conv = true; avviaAscolto(); } return; }       /* interrompi e parla tu */
   if (phase === "think") { try { ctrlGemini && ctrlGemini.abort(); engine && engine.interruptGenerate(); } catch (e) {} zittisci(); go("idle", "Fermato."); return; }
   if (ascolto) { conv = false; try { rec.stop(); } catch (e) {} return; }                       /* hai finito: invia */
@@ -590,6 +713,7 @@ function tocco() {
 }
 $("cloud").addEventListener("click", tocco);
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden && vadAttivo) fermaConversazione();
   if (document.hidden) { if (ascolto && rec) { conv = false; try { rec.abort(); } catch (e) {} } zittisci(); primeVoce.ok = false; }
   else modoAudio("playback");
 });
@@ -1991,6 +2115,7 @@ async function chiedi(testo) {
 async function fineTurno() {
   busy = false; send.disabled = false;
   if (cfg.speak) await attendiVoce();
+  if (vadAttivo) { go("listen", ""); return; }
   if (phase === "think" || phase === "speak") {
     if (conv && rec) { setTimeout(() => { if (phase !== "think" && !ascolto) { if (!avviaAscolto()) go("idle", "Tocca il volto per rispondere."); } }, 350); }
     else go("idle", rec ? "Tocca il volto per rispondere." : "");
@@ -2089,6 +2214,7 @@ function riempiVoci() {
 if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {
   $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || ""; $("ytkey").value = cfg.ytkey || "";
+  $("modovad").checked = !!cfg.modoVad; $("whisperst").textContent = whisper || localStorage.getItem("uriel.whisper") ? "Whisper è già nel telefono." : "Whisper non è ancora scaricato.";
   $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("pitch").value = cfg.pitch; riempiVociGemini(); $("immcarte").value = cfg.immaginiCarte === "rws" ? "rws" : "mio"; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
@@ -2101,10 +2227,19 @@ $("gear").addEventListener("click", apriP); $("close").addEventListener("click",
 panel.addEventListener("click", e => { if (e.target === panel) chiudiP(); });
 addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
 $("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
+$("whisperdl").addEventListener("click", async () => {
+  if (!navigator.onLine) { $("whisperst").textContent = "Serve internet per scaricarlo."; return; }
+  $("whisperdl").disabled = true; $("whisperst").textContent = "Scarico Whisper…";
+  try {
+    await preparaWhisper(p => { if (p && p.status === "progress" && p.total) $("whisperst").textContent = "Scarico Whisper: " + Math.round(p.loaded * 100 / p.total) + "% (" + (p.file || "") + ")"; });
+    $("whisperst").textContent = "Whisper è pronto nel telefono: ora ti capisco a voce anche senza internet.";
+  } catch (e) { $("whisperst").textContent = "Whisper non si è caricato su questo telefono: " + String(e && e.message || e).slice(0, 120); }
+  $("whisperdl").disabled = false;
+});
 $("save").addEventListener("click", () => {
   const nuovo = $("model").value;
   ytChiaveRotta = false;
-  Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, piperProf: +$("piperprof").value, piperPausa: +$("piperpausa").value, piperRiverbero: $("piperrv").checked, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked });
+  Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, piperProf: +$("piperprof").value, piperPausa: +$("piperpausa").value, piperRiverbero: $("piperrv").checked, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, modoVad: $("modovad").checked, web: $("web").checked });
   salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);

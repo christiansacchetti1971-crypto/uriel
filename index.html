@@ -275,6 +275,10 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <input type="range" id="pitch" min="0.7" max="1.2" step="0.01">
     <label class="chk"><input type="checkbox" id="speak"> Uriel risponde anche a voce</label>
     <label class="chk"><input type="checkbox" id="testo"> Mostra anche il testo sotto il volto</label>
+    <label class="chk"><input type="checkbox" id="modovad"> Conversazione naturale a mani libere: il microfono resta aperto, Uriel capisce da solo quando hai finito e puoi interromperlo parlando (Silero VAD)</label>
+    <p class="note">Con internet ti capisce Gemini; senza internet serve Whisper nel telefono (circa 80 MB, una volta sola).</p>
+    <div class="row"><button class="btn" id="whisperdl" type="button">Scarica Whisper per l'uso senza internet</button></div>
+    <p class="note" id="whisperst"></p>
     <label class="chk"><input type="checkbox" id="hands"> Conversazione continua: dopo la risposta torna ad ascoltarti</label>
     <label class="chk"><input type="checkbox" id="web"> Quando c'è internet, cerca anche online (anche su Wikipedia in 5 lingue quando dici "cerca…")</label>
     <div class="row">
