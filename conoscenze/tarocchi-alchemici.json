@@ -1,0 +1,23 @@
+{
+ "titolo": "Il mio mazzo: Tarocchi Alchemici",
+ "nota": "Il mazzo di Christian. Dai suoi documenti Master Tarocchi Alchemici e Progetto Tarocchi Alchemici. Le altre carte si aggiungono dalla scheda Il mio mazzo o dicendo a Uriel: la carta X nel mio mazzo significa…",
+ "sezioni": [
+  {
+   "titolo": "Il mazzo dei Tarocchi Alchemici",
+   "parole": "mazzo tarocchi alchemici regole stile linguaggio",
+   "testo": "I Tarocchi Alchemici sono il mazzo di Christian. Ogni carta ha: numero dell'arcano, lettera ebraica, fase lunare, tre glifi inferiori, il calcolo del nome, un rapporto musicale con la sua frequenza (sulla base di 432 Hz) e una chiave meditativa. Il linguaggio visivo è blu notte e oro antico, con geometrie celesti, cornice alchemica e il sigillo della spirale attraversata dal fulmine, che ritorna in tutte le carte: memoria in movimento e rivelazione che dà direzione. Il mazzo è un viaggio iniziatico: il Matto inaugura il percorso, il Mago trasforma il potenziale ricevuto in gesto consapevole."
+  },
+  {
+   "titolo": "0 · Il Matto",
+   "parole": "matto zero aleph prima materia viaggio soglia",
+   "testo": "Il Matto, arcano 0, la Prima Materia. Formula del viaggio: dalla memoria nasce il seme; dal seme si apre la porta; dalla porta comincia il viaggio. Numero 0: il vuoto fertile, l'origine del possibile. Lettera ebraica Aleph, il respiro originario e il principio non ancora articolato. Calcolo: IL MATTO = 90, Aleph = 1, arcano 0: 90 + 1 + 0 = 91, poi 10, poi 1. Frequenza 648 Hz (432 per 3/2), nota Mi, la Quinta della Soglia. Fase lunare: luna nuova, ciò che è già presente ma non ancora visibile. Glifi: a sinistra il Vortice della Memoria (memoria profonda, acqua originaria, conoscenza che si rivela per gradi); al centro il Seme della Coscienza (potenziale vivente, unione di spirito e materia, nascita della possibilità); a destra la Porta della Stella (soglia, chiamata verso l'ignoto, direzione senza certezza). Altri elementi: il viandante di spalle (identità non ancora fissata, chiunque può iniziare il viaggio); spirale e fulmine; seme luminoso e uccello di luce (possibilità superiore e intuizione che precedono la ragione); mare, cristalli e mandala siderale (inconscio, materia grezza, campo delle possibilità). Dal progetto: energia del caos primordiale e del potenziale infinito, frequenza di liberazione e salto quantico, il Nulla da cui tutto si genera; simboli la spirale, Urano, l'elemento Aria. Chiave meditativa: «Accolgo il primo passo, anche senza conoscere tutta la strada.»",
+   "carta": 0
+  },
+  {
+   "titolo": "1 · Il Mago",
+   "parole": "mago uno beth trasmutatore volontà manifestare",
+   "testo": "Il Mago, arcano 1, il Trasmutatore. Formula del viaggio: Ricevere, Ordinare, Manifestare. Numero 1: il primo atto cosciente, la capacità di dirigere le forze. Lettera ebraica Beth: casa, recipiente, dimora data all'energia. Calcolo: IL MAGO = 57, Beth = 2, arcano 1: 57 + 2 + 1 = 60, poi 6. Frequenza 540 Hz (432 per 5/4), nota Do diesis, la Terza della Manifestazione. Fase lunare: luna crescente iniziale, l'intenzione comincia a diventare visibile. Glifi: a sinistra il Sigillo del Ricevere (spirale-coppa rivolta verso l'interno, disponibilità a raccogliere luce e ispirazione); al centro il Sigillo dell'Ordinare (bussola delle quattro direzioni con seme luminoso, coordinamento delle forze interiori ed esteriori); a destra il Sigillo del Manifestare (porta cristallina aperta, passaggio dell'intenzione nella forma e nell'azione). Altri elementi: stella ottagonale e fascio verticale (la Camera della Causa, energia ordinata ricevuta dall'alto); glifo mercuriale alato (Mercurio del Passaggio, intuizione resa operativa); ruota dei quattro campi (equilibrio tra visione, materia, ricezione e azione); spirale e fulmine sul petto (la coscienza dà direzione alla potenza); quattro strumenti sull'altare: prisma dorato per il Fuoco, coppa lunare per l'Acqua, lama accordante per l'Aria, cubo minerale per la Terra; solido luminoso sospeso (il Vaso di Trasmutazione). Dal progetto: energia di creazione e trasmutazione alchemica, frequenza della volontà diretta e focalizzata, come in alto così in basso; simboli Mercurio, il caduceo di Ermete, Solve et Coagula. Chiave meditativa: «Ricevo la luce, ordino le forze, manifesto la forma.»",
+   "carta": 1
+  }
+ ]
+}

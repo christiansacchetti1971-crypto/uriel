@@ -125,3 +125,19 @@ croce celtica. Ogni lettura resta nel Quaderno.
 
 La voce scelta nelle impostazioni si riconosce dal suo identificativo, quindi Luca base e Luca premium
 sono voci diverse. Uriel non la cambia mai da sola: se non parte, riprova e avvisa come scaricarla.
+
+## Il mio mazzo: Tarocchi Alchemici
+
+Le letture usano il mazzo di Christian: nomi e significati delle sue carte sono il riferimento principale,
+con regole ferme contro carte, simboli o elementi inventati. Il Matto e il Mago sono già completi (dal
+Master Tarocchi Alchemici). Le altre carte si completano:
+- dalla scheda "Il mio mazzo" (pulsante con la carta e la stella): nome, significato e foto della carta vera;
+- a voce: "la Papessa nel mio mazzo significa …", "nel mio mazzo la Papessa si chiama …".
+Le carte appaiono come le foto di Christian o come tessere blu notte e oro; il mazzo Rider-Waite si può
+ancora scegliere nelle impostazioni.
+
+## Voce di Gemini
+
+Con internet Uriel parla con una voce fissa di Gemini (predefinita Charon, maschile e profonda), sempre
+la stessa. Senza internet, o se la voce di Gemini finisce per il giorno, usa la voce del telefono, solo
+tra le voci maschili. Si sceglie in Impostazioni › Voce di Uriel.

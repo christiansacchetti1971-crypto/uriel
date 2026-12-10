@@ -208,7 +208,7 @@ async function caricaConoscenze() {
       try {
         const m = await (await fetch("conoscenze/" + f)).json();
         for (const s of m.sezioni || []) {
-          sezioni.push({ modulo: m.titolo, titolo: s.titolo, testo: s.testo, t: parole(s.titolo + " " + (s.parole || "")), b: parole(s.testo) });
+          sezioni.push({ modulo: m.titolo, titolo: s.titolo, testo: s.testo, carta: s.carta, t: parole(s.titolo + " " + (s.parole || "")), b: parole(s.testo) });
         }
       } catch (e) { console.warn("Modulo non letto", f, e); }
     }
@@ -254,6 +254,13 @@ const idVoce = v => v.voiceURI || v.name;
 const qualita = v => /premium/i.test(idVoce(v) + v.name) ? 3 : /enhanced|migliorat|neural|natural/i.test(idVoce(v) + v.name) ? 2 : 1;
 const nomeQualita = v => v.name + ({ 3: " (premium)", 2: " (migliorata)", 1: "" })[qualita(v)];
 let voceCache = null;
+const eMaschile = v => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(v.name + " " + idVoce(v));
+/* voce di riserva per una frase che non parte: mai la voce predefinita (spesso femminile),
+   ma un'altra voce maschile; se non c'è, di nuovo la stessa */
+function voceRiserva(v) {
+  const altre = voci().filter(x => eMaschile(x) && (!v || idVoce(x) !== idVoce(v))).sort((a, b) => (vociPartite.has(idVoce(b)) - vociPartite.has(idVoce(a))) || (qualita(b) - qualita(a)));
+  return altre[0] || v;
+}
 /* VOCE STABILE: se Christian ne ha scelta una nelle impostazioni, si usa sempre quella e
    non viene mai cambiata da sola. Altrimenti la prima volta Uriel sceglie la voce più
    profonda disponibile e la "fissa" (cfg.voceFissa) per tutte le volte successive. */
@@ -270,10 +277,87 @@ function voceScelta() {
   const robot = /eloquence|eddy|flo|grandma|grandpa|nonna|nonno|reed|rocko|sandy|shelley|bells|boing|bubbles|bad news|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|bahh|cellos|fred|junior|kathy|ralph/i;
   const loc = vs.filter(v => v.localService !== false && !robot.test(v.name) && !rotte.includes(idVoce(v)));
   const uomo = x => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(x.name);
-  const ord = [...loc].sort((a, b) => (uomo(b) - uomo(a)) || (qualita(b) - qualita(a)));
+  const ord = [...loc].sort((a, b) => (uomo(b) - uomo(a)) || (qualita(b) - qualita(a)));  /* prima sempre le voci maschili */
   const v = ord[0] || null;
   if (v && cfg.voceFissa !== idVoce(v)) { cfg.voceFissa = idVoce(v); salva(); }
   return (voceCache = v);
+}
+/* ---------- VOCE DI GEMINI: sempre la stessa voce, scelta da noi e non dal telefono ----------
+   Con internet e la chiave di Gemini, Uriel parla con una voce fissa di Gemini (predefinita
+   Charon, maschile e profonda). Senza internet, o se la voce di Gemini non risponde, usa la
+   voce del telefono, ma solo tra le voci maschili. */
+const VOCI_GEMINI = { Charon: "Charon: profonda e pacata (consigliata)", Iapetus: "Iapetus: chiara e calma", Umbriel: "Umbriel: tranquilla", Orus: "Orus: decisa", Algenib: "Algenib: roca e scura", Enceladus: "Enceladus: soffiata, sussurrata", Rasalgethi: "Rasalgethi: narrante", Sadaltager: "Sadaltager: saggia" };
+const MODELLI_TTS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+const STILE_VOCE = "Voce maschile profonda, calda e calma; ritmo lento e rilassato; tono luminoso, gentile e rassicurante, come un angelo che parla piano a una persona cara.";
+let actx = null, sorgente = null, ctrlTts = null, prossimoAudio = null, ttsSospesaFino = 0, ttsFalliti = 0;
+const oggiISO = () => new Date().toISOString().slice(0, 10);
+function contestoAudio() {
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  if (!actx) actx = new C();
+  if (actx.state === "suspended") actx.resume().catch(() => {});
+  return actx;
+}
+function usaVoceGemini() {
+  return cfg.motoreVoce !== "telefono" && usaGemini() && cfg.ttsFinita !== oggiISO() && Date.now() > ttsSospesaFino && !!(window.AudioContext || window.webkitAudioContext);
+}
+async function sintetizza(testo, signal) {
+  const voce = cfg.voceGemini || "Charon";
+  const h = { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey };
+  const modelli = cfg.ttsModello ? [cfg.ttsModello, ...MODELLI_TTS.filter(m => m !== cfg.ttsModello)] : MODELLI_TTS;
+  for (const m of modelli) {
+    /* formato nuovo (interactions) */
+    let r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", { method: "POST", signal, headers: h, body: JSON.stringify({
+      model: m, input: [{ type: "user_input", content: [{ type: "text", text: testo, annotations: [{ type: "speech_metadata", style: STILE_VOCE }] }] }],
+      response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: voce }] } }) });
+    if (r.status === 429) throw { codice: "limite" };
+    if (r.status === 401 || r.status === 403) throw { codice: "chiave" };
+    if (r.ok) {
+      const j = await r.json();
+      const a = (j.steps || []).filter(x => x.type === "model_output").flatMap(x => x.content || []).filter(c => c.type === "audio").pop() || j.output_audio;
+      if (a && a.data) { if (cfg.ttsModello !== m) { cfg.ttsModello = m; salva(); } return { b64: a.data, mime: a.mime_type || a.mimeType || "audio/wav" }; }
+    }
+    /* formato classico (generateContent) */
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal, headers: h, body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: "Leggi con voce maschile profonda, calma e rilassante, come un angelo: " + testo }] }],
+      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voce } } } } }) });
+    if (r.status === 429) throw { codice: "limite" };
+    if (r.ok) {
+      const j = await r.json(); const p = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data); const d = p && (p.inlineData || p.inline_data);
+      if (d && d.data) { if (cfg.ttsModello !== m) { cfg.ttsModello = m; salva(); } return { b64: d.data, mime: d.mimeType || d.mime_type || "audio/L16;rate=24000" }; }
+    }
+  }
+  throw { codice: "tts" };
+}
+function bufferAudio(b64, mime) {
+  const bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  if (u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) /* WAV */
+    return new Promise((ok, ko) => actx.decodeAudioData(u8.buffer, ok, ko));
+  const rate = +((mime || "").match(/rate=(\d+)/) || [])[1] || 24000, n = u8.length >> 1, dv = new DataView(u8.buffer);
+  const buf = actx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+  return Promise.resolve(buf);
+}
+function bloccoTts() { const t = codaVoce.splice(0).join(" "); if (!ctrlTts) ctrlTts = new AbortController(); return { testo: t, p: sintetizza(t, ctrlTts.signal) }; }
+async function prossimaGemini() {
+  parlando = true; luce(true);
+  const ctx = contestoAudio();
+  const blocco = prossimoAudio || bloccoTts(); prossimoAudio = null;
+  let buf;
+  try { const a = await blocco.p; buf = await bufferAudio(a.b64, a.mime); ttsFalliti = 0; }
+  catch (e) {
+    if (fermaVoce || (e && e.name === "AbortError")) { parlando = false; luce(false); return; }
+    if (e && e.codice === "limite") { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce del telefono."; }
+    else if (++ttsFalliti >= 2) { ttsSospesaFino = Date.now() + 10 * 60000; ttsFalliti = 0; }
+    codaVoce.unshift(blocco.testo); prossimaFrase(); return;   /* questo pezzo lo dice la voce (maschile) del telefono */
+  }
+  if (fermaVoce) { parlando = false; luce(false); return; }
+  sorgente = ctx.createBufferSource(); sorgente.buffer = buf; sorgente.connect(ctx.destination);
+  sorgente.onended = () => { sorgente = null; prossimaFrase(); };
+  sorgente.start();
+  /* mentre parla, preparo già il pezzo successivo */
+  const prepara = () => { if (!prossimoAudio && codaVoce.length && !fermaVoce && sorgente) prossimoAudio = bloccoTts(); };
+  setTimeout(prepara, 400); setTimeout(prepara, Math.max(800, buf.duration * 500));
 }
 let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, daSbloccare = "";
 let soloStaVolta = false, riprovata = false, falliVoce = 0, ultimaFallita = "", attesaVoci = false;
@@ -292,6 +376,7 @@ function modoAudio(tipo) {
   try { if (navigator.audioSession && navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) {}
 }
 function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo a ogni tocco perché iOS la riblocca quando l'app va in sottofondo */
+  try { const c = contestoAudio(); if (c) { const b = c.createBuffer(1, 1, 22050), s0 = c.createBufferSource(); s0.buffer = b; s0.connect(c.destination); s0.start(); } } catch (e) {}
   if (!synth || parlando) return;
   try {
     if (synth.paused) synth.resume();
@@ -301,14 +386,16 @@ function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo
   } catch (e) {}
 }
 function diciFrase(t) {
-  if (!cfg.speak || !synth || !t.trim()) return;
+  if (!cfg.speak || (!synth && !usaVoceGemini()) || !t.trim()) return;
   if (ascolto && rec) { try { rec.abort(); } catch (e) {} }   /* mai parlare con il microfono aperto */
   modoAudio("playback");
   codaVoce.push(t.trim()); fermaVoce = false;
   if (!parlando) { parlando = true; setTimeout(prossimaFrase, ultimoCancel && Date.now() - ultimoCancel < 400 ? 400 : 60); }
 }
 function prossimaFrase() {
-  if (fermaVoce || !codaVoce.length) { parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
+  if (fermaVoce || (!codaVoce.length && !prossimoAudio)) { parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
+  if (usaVoceGemini()) { prossimaGemini(); return; }
+  if (!codaVoce.length) { prossimoAudio = null; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
   /* le voci del telefono arrivano un attimo dopo l'avvio: se non ci sono ancora,
      aspetto (al massimo 2 secondi) invece di partire con una voce qualsiasi */
   if (!voci().length && !attesaVoci) {
@@ -320,7 +407,7 @@ function prossimaFrase() {
   parlando = true; luce(true);
   const frase = codaVoce.shift();
   const u = new SpeechSynthesisUtterance(frase);
-  const v = soloStaVolta ? null : voceScelta(); regolaVoce(u, v); u.volume = 1;
+  const v = soloStaVolta ? voceRiserva(voceScelta()) : voceScelta(); regolaVoce(u, v); u.volume = 1;
   try { if (synth.paused) synth.resume(); } catch (e) {}
   let fatto = false, partita = false;
   const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
@@ -358,7 +445,7 @@ function prossimaFrase() {
 }
 function attendiVoce() { return new Promise(r => { if (!parlando && !codaVoce.length) r(); else voceFinita = r; }); }
 let ultimoCancel = 0;
-function zittisci() { fermaVoce = true; codaVoce = []; try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
+function zittisci() { fermaVoce = true; codaVoce = []; prossimoAudio = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
 let mt = null;
 function luce(on) { clearInterval(mt); face.style.filter = ""; if (on) mt = setInterval(() => { face.style.filter = `brightness(${1 + Math.random() * .14})`; }, 180); }
 
@@ -511,7 +598,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
   throw { codice: errore };
 }
 
-const ARCANI = ["il Matto", "il Bagatto", "la Papessa", "l'Imperatrice", "l'Imperatore", "il Papa", "gli Amanti", "il Carro", "la Giustizia", "l'Eremita", "la Ruota della Fortuna", "la Forza", "l'Appeso", "la Morte", "la Temperanza", "il Diavolo", "la Torre", "la Stella", "la Luna", "il Sole", "il Giudizio", "il Mondo"];
+const ARCANI = ["il Matto", "il Mago", "la Papessa", "l'Imperatrice", "l'Imperatore", "il Papa", "gli Amanti", "il Carro", "la Giustizia", "l'Eremita", "la Ruota della Fortuna", "la Forza", "l'Appeso", "la Morte", "la Temperanza", "il Diavolo", "la Torre", "la Stella", "la Luna", "il Sole", "il Giudizio", "il Mondo"];
 const MAZZO = [...ARCANI, ...["Bastoni", "Coppe", "Spade", "Denari"].flatMap(s => ["Asso", "Due", "Tre", "Quattro", "Cinque", "Sei", "Sette", "Otto", "Nove", "Dieci", "Fante", "Cavaliere", "Regina", "Re"].map(r => r + " di " + s))];
 /* stese dei tarocchi: posizioni e significato di ogni posto */
 const STESE = {
@@ -580,6 +667,50 @@ function carteNelTesto(t) {
 }
 const RX_TAROCCHI = /\b(tarocc\w*|carte|carta|arcan\w*|stesa|lettura)\b/i;
 const boxCarte = $("carte");
+/* =====================================================================
+   IL MIO MAZZO: i Tarocchi Alchemici di Christian.
+   Ogni carta (0-77, nell'ordine di MAZZO) può avere un nome proprio, un significato
+   e una foto della carta vera. Sono il riferimento principale per le letture.
+   ===================================================================== */
+const ROMANI = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"];
+const TKEY = "uriel.mazzo";
+let mioMazzo = {};
+try { mioMazzo = JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch (e) {}
+const salvaMazzo = () => { try { localStorage.setItem(TKEY, JSON.stringify(mioMazzo)); } catch (e) {} };
+const normCarta = t => t.toLowerCase().replace(/\(rovesciata\)/g, "").replace(/^\s*\d+\s*[·.\-–]\s*/, "").replace(/^(il|lo|la|l'|gli|i|le)\s*/, "").replace(/[^a-zà-ü ]/g, "").trim();
+function nomeCarta(i) { return (mioMazzo[i] && mioMazzo[i].nome) || MAZZO[i].replace(/^./, x => x.toUpperCase()); }
+function defCarta(i) {
+  if (mioMazzo[i] && mioMazzo[i].testo) return mioMazzo[i].testo;
+  const s0 = sezioni.find(x => x.carta === i); return s0 ? s0.testo : "";
+}
+function indiceCarta(nome) {
+  const n = normCarta(nome);
+  for (let i = 0; i < MAZZO.length; i++) if (normCarta(MAZZO[i]) === n || (mioMazzo[i] && mioMazzo[i].nome && normCarta(mioMazzo[i].nome) === n)) return i;
+  if (/^(bagatto|mago)$/.test(n)) return 1;
+  return -1;
+}
+function estraiIndici(n) {
+  const c = new Uint32Array(1), scelte = new Set();
+  while (scelte.size < n) { crypto.getRandomValues(c); scelte.add(c[0] % MAZZO.length); }
+  return [...scelte].map(i => { crypto.getRandomValues(c); return { i, rov: c[0] % 4 === 0 }; });
+}
+/* foto delle carte vere, salvate nel telefono */
+async function fotoCarta(i) { try { const r = await (await caches.open("carte-mie")).match("/carte-mie/" + i); return r ? URL.createObjectURL(await r.blob()) : ""; } catch (e) { return ""; } }
+async function salvaFoto(i, file) {
+  /* riduco la foto a 900 pixel di altezza per non riempire la memoria */
+  const img = await new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = URL.createObjectURL(file); });
+  const k = Math.min(1, 900 / img.naturalHeight), cv = document.createElement("canvas");
+  cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.85));
+  await (await caches.open("carte-mie")).put("/carte-mie/" + i, new Response(blob, { headers: { "Content-Type": "image/jpeg" } }));
+}
+function tessera(i, nome) {
+  const t = document.createElement("div"); t.className = "tessera";
+  const nu = document.createElement("span"); nu.className = "t-num"; nu.textContent = i < 22 ? ROMANI[i] : "";
+  const sp = document.createElement("span"); sp.className = "t-sigillo"; sp.textContent = "✦";
+  const no = document.createElement("span"); no.className = "t-nome"; no.textContent = nome;
+  t.append(nu, sp, no); return t;
+}
 function mostraCarte(carte) {
   if (!boxCarte) return;
   boxCarte.textContent = "";
@@ -587,6 +718,16 @@ function mostraCarte(carte) {
   for (const c of carte) {
     const fig = document.createElement("figure"), img = document.createElement("img"), cap = document.createElement("figcaption");
     const rov = /rovesciat/i.test(c.nome);
+    if (cfg.immaginiCarte !== "rws") {
+      /* le carte di Christian: la sua foto se c'è, altrimenti una tessera blu notte e oro col nome */
+      const i = c.i != null ? c.i : indiceCarta(c.nome);
+      const nome = i >= 0 ? nomeCarta(i) : c.nome.replace(/\s*\(rovesciata\)/i, "");
+      const t = tessera(i, nome); if (rov) t.classList.add("rov");
+      cap.textContent = (c.posizione ? c.posizione + ": " : "") + nome + (rov ? " (rovesciata)" : "");
+      fig.append(t, cap); fig.addEventListener("click", () => fig.classList.toggle("grande")); boxCarte.appendChild(fig);
+      if (i >= 0) fotoCarta(i).then(u => { if (u) { img.src = u; img.alt = nome; if (rov) img.classList.add("rov"); t.replaceWith(img); } });
+      continue;
+    }
     img.alt = c.nome; img.loading = "eager"; img.src = urlCarta(c.file); if (rov) img.classList.add("rov");
     /* se il nome del file non c'è, cerco la carta su Wikimedia Commons */
     img.onerror = async () => {
@@ -1511,6 +1652,64 @@ $("yclose").addEventListener("click", chiudiYouTube);
 ypanel.addEventListener("click", e => { if (e.target === ypanel) chiudiYouTube(); });
 $("yform").addEventListener("submit", e => { e.preventDefault(); const q = $("ycerca").value.trim(); if (q) cercaEMostra(q); });
 
+/* ---------- scheda "Il mio mazzo" ---------- */
+const tpanel = $("tpanel");
+function apriMazzo(filtro) {
+  zittisci(); chiudiManuali(); chiudiQuaderno(); tpanel.classList.add("open");
+  const box = $("tlista"); box.textContent = ""; box.hidden = false; $("tvista").hidden = true;
+  const cerca = $("tcerca"); if (filtro != null) cerca.value = filtro;
+  const q = normCarta(cerca.value || "");
+  const fatte = MAZZO.filter((_, i) => defCarta(i)).length;
+  $("tinfo").textContent = `${fatte} carte su 78 hanno già il significato del tuo mazzo. Le altre Uriel le legge con il significato tradizionale.`;
+  MAZZO.forEach((_, i) => {
+    const nome = nomeCarta(i); if (q && !normCarta(nome).includes(q) && !normCarta(MAZZO[i]).includes(q)) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "qitem tcarta";
+    const t = document.createElement("b"); t.textContent = (i < 22 ? ROMANI[i] + " · " : "") + nome;
+    const x = document.createElement("span"); x.textContent = defCarta(i) ? "significato del tuo mazzo ✓" : "significato tradizionale";
+    b.append(t, x); b.addEventListener("click", () => apriCartaMazzo(i)); box.appendChild(b);
+  });
+}
+async function apriCartaMazzo(i) {
+  const v = $("tvista"); $("tlista").hidden = true; v.hidden = false; v.textContent = "";
+  const ind = bottone("‹ Tutte le carte", () => apriMazzo()); ind.classList.add("qback");
+  const fotoBox = document.createElement("div"); fotoBox.className = "tfoto";
+  const mostraFoto = async () => { fotoBox.textContent = ""; const u = await fotoCarta(i); if (u) { const im = document.createElement("img"); im.src = u; im.alt = nomeCarta(i); fotoBox.appendChild(im); } else fotoBox.appendChild(tessera(i, nomeCarta(i))); };
+  await mostraFoto();
+  const lab1 = document.createElement("label"); lab1.textContent = "Nome nel tuo mazzo";
+  const nome = document.createElement("input"); nome.className = "qtit"; nome.value = nomeCarta(i); nome.placeholder = MAZZO[i];
+  nome.addEventListener("input", () => { mioMazzo[i] = { ...(mioMazzo[i] || {}), nome: nome.value.trim() }; salvaMazzo(); });
+  const lab2 = document.createElement("label"); lab2.textContent = "Significato nel tuo mazzo (Uriel lo usa nelle letture)";
+  const ta = editor(defCarta(i), val => { mioMazzo[i] = { ...(mioMazzo[i] || {}), testo: val.trim() }; salvaMazzo(); }, true);
+  ta.placeholder = "Simboli, glifi, lettera ebraica, frequenza, chiave meditativa, significato dritto e rovesciato…";
+  const file = document.createElement("input"); file.type = "file"; file.accept = "image/*"; file.setAttribute("capture", "environment"); file.hidden = true;
+  file.addEventListener("change", async () => { if (file.files[0]) { $("tinfo").textContent = "Salvo la foto…"; try { await salvaFoto(i, file.files[0]); $("tinfo").textContent = "Foto salvata."; } catch (e) { $("tinfo").textContent = "Non riesco a salvare la foto."; } mostraFoto(); } });
+  const r = document.createElement("div"); r.className = "row";
+  r.append(bottone("Fotografa la carta", () => file.click(), "pri"), bottone("Leggimela", () => { zittisci(); for (const f of frasi(nomeCarta(i) + ". " + (defCarta(i) || "Questa carta non ha ancora il significato del tuo mazzo."))) diciFrase(f); }));
+  v.append(ind, fotoBox, lab1, nome, lab2, ta, r, file);
+}
+function chiudiMazzo() { tpanel.classList.remove("open"); }
+$("tclose").addEventListener("click", chiudiMazzo);
+tpanel.addEventListener("click", e => { if (e.target === tpanel) chiudiMazzo(); });
+$("tcerca").addEventListener("input", () => apriMazzo());
+$("mazzo-btn").addEventListener("click", () => apriMazzo(""));
+
+/* comandi a voce: insegnare a Uriel le carte del proprio mazzo */
+const RX_APRI_MAZZO = /\b(apri|mostra\w*|fammi vedere)\b[^.]{0,10}\b(il )?mio mazzo\b/i;
+const RX_CARTA_SIGNIFICA = /^(?:.*?\b)?(?:la carta|l'arcano|la|il|lo|l')\s*(.+?)\s+nel mio mazzo\s+(?:significa|rappresenta|indica|vuol dire|è)\s*[:,]?\s*(.+)$/i;
+const RX_CARTA_SI_CHIAMA = /\bnel mio mazzo\s+(?:la carta\s+|l'arcano\s+)?(.+?)\s+si chiama\s+(.+?)[.!]?$/i;
+async function mazzoVoce(testo) {
+  if (RX_APRI_MAZZO.test(testo)) { apriMazzo(""); return { dici: "Ecco il tuo mazzo. Tocca una carta per scriverne il significato o fotografarla." }; }
+  let m = testo.match(RX_CARTA_SI_CHIAMA);
+  if (m) { const i = indiceCarta(m[1]); if (i < 0) return { dici: `Non trovo la carta ${m[1]}. Dimmi il suo nome tradizionale, per esempio la Papessa o il Tre di Coppe.` };
+    const nuovo = m[2].trim().replace(/^./, x => x.toUpperCase()); mioMazzo[i] = { ...(mioMazzo[i] || {}), nome: nuovo }; salvaMazzo(); return { dici: `Fatto: nel tuo mazzo ${MAZZO[i]} si chiama ${nuovo}.` }; }
+  m = testo.match(RX_CARTA_SIGNIFICA);
+  if (m) { const i = indiceCarta(m[1]); if (i < 0) return { dici: `Non trovo la carta ${m[1]}. Dimmi il suo nome tradizionale.` };
+    const prima = mioMazzo[i] && mioMazzo[i].testo ? mioMazzo[i].testo + " " : "";
+    mioMazzo[i] = { ...(mioMazzo[i] || {}), testo: (prima + m[2].trim()).trim() }; salvaMazzo();
+    return { dici: `Ho salvato il significato di ${nomeCarta(i)} nel tuo mazzo. Lo userò nelle letture.` }; }
+  return null;
+}
+
 $("quad").addEventListener("click", apriQuaderno); $("qclose").addEventListener("click", chiudiQuaderno);
 qpanel.addEventListener("click", e => { if (e.target === qpanel) chiudiQuaderno(); });
 
@@ -1530,7 +1729,7 @@ async function chiedi(testo) {
   go("think", "Uriel ci pensa…");
   /* idee, mail e libri: li gestisce il Quaderno */
   try {
-    const q = await scrittura(testo, online) || await youtubeVoce(testo) || await mappeVoce(testo);
+    const q = await mazzoVoce(testo) || await scrittura(testo, online) || await youtubeVoce(testo) || await mappeVoce(testo);
     if (q) {
       reply.textContent = q.mostra || q.dici;
       if (cfg.speak) { go("speak", ""); for (const f of frasi(q.dici)) diciFrase(f); }
@@ -1564,17 +1763,24 @@ async function chiedi(testo) {
 
   const stesa = lettura(testo);
   if (stesa) {
-    const estratte = estraiCarte(stesa.pos.length);
-    letturaInCorso = { stesa, estratte };
-    extra += (extra ? "\n\n" : "") + `LETTURA DEI TAROCCHI. Stesa scelta: ${stesa.nome}. Carte estratte DAVVERO a caso dall'app dai 78 tarocchi (usa queste, in quest'ordine, senza cambiarle):\n` +
-      estratte.map((e, i) => `${i + 1}. ${stesa.pos[i]}: ${e}`).join("\n") +
+    const estratte = estraiIndici(stesa.pos.length).map(c => ({ ...c, nome: nomeCarta(c.i) + (c.rov ? " (rovesciata)" : ""), def: defCarta(c.i) }));
+    letturaInCorso = { stesa, estratte: estratte.map(c => c.nome) };
+    extra += (extra ? "\n\n" : "") + `LETTURA DEI TAROCCHI CON IL MAZZO DI CHRISTIAN (Tarocchi Alchemici). Stesa scelta: ${stesa.nome}. Carte estratte DAVVERO a caso dall'app (usa queste, in quest'ordine, con questi nomi esatti):\n` +
+      estratte.map((c, k) => `${k + 1}. ${stesa.pos[k]}: ${c.nome}`).join("\n") +
+      "\n\nSIGNIFICATI DEL MAZZO DI CHRISTIAN, il tuo riferimento principale:\n" +
+      estratte.map(c => c.def ? `- ${nomeCarta(c.i)}: ${c.def}` : `- ${nomeCarta(c.i)}: il mazzo di Christian non ha ancora una descrizione per questa carta; usa il significato tradizionale e riconosciuto di questa carta dei tarocchi.`).join("\n") +
+      "\n\nREGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto. Non inventare carte, nomi, elementi alchemici (come zolfo, sale o mercurio), glifi, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
       "\n\nFai una vera lettura, con calma e profondità, come una presenza saggia: annuncia in una frase la stesa; poi per ogni carta di' la posizione, il nome della carta (e se è rovesciata) e il suo significato in quella posizione, collegato alla domanda o alla situazione di Christian se l'ha detta; poi una sintesi che leghi le carte tra loro e un consiglio finale. Una o due frasi per carta: per questa lettura puoi superare la regola delle risposte brevi. Presentala come spunto di riflessione, non come una previsione certa. Niente elenchi puntati né simboli: frasi da ascoltare.";
     /* le carte estratte compaiono subito sullo schermo, con la loro posizione */
-    mostraCarte(estratte.map((e, i) => { const c = carteNelTesto(e)[0]; return c && { ...c, nome: e, posizione: stesa.pos.length > 1 ? stesa.pos[i] : "" }; }).filter(Boolean));
+    mostraCarte(estratte.map((c, k) => { const r = carteNelTesto(MAZZO[c.i])[0] || {}; return { ...r, i: c.i, nome: c.nome, posizione: stesa.pos.length > 1 ? stesa.pos[k] : "" }; }));
   } else {
     /* "fammi vedere la Torre": mostro le carte nominate nella domanda */
     const chieste = RX_TAROCCHI.test(testo) || /\b(vedere|mostra|fammi vedere|immagin)\w*/i.test(testo) ? carteNelTesto(testo) : [];
     mostraCarte(chieste);
+    /* se parla di una carta, il riferimento è il significato del suo mazzo */
+    const nominate = [...new Set(carteNelTesto(testo).map(c => indiceCarta(c.nome)).filter(i => i >= 0))];
+    const conDef = nominate.filter(i => defCarta(i));
+    if (conDef.length) extra += (extra ? "\n\n" : "") + "SIGNIFICATO NEL MAZZO DI CHRISTIAN (Tarocchi Alchemici), da seguire senza inventare altri simboli o elementi:\n" + conDef.map(i => `- ${nomeCarta(i)}: ${defCarta(i)}`).join("\n");
   }
   const contestoCarte = RX_TAROCCHI.test(testo) || carteDiPrima;
   if (navigator.geolocation) { const pc = await contestoPosizione(testo); if (pc) extra += (extra ? "\n\n" : "") + pc; }
@@ -1720,6 +1926,12 @@ $("usaG").addEventListener("click", () => {
 
 /* ---------- impostazioni ---------- */
 const panel = $("panel");
+function riempiVociGemini() {
+  const m = $("motorevoce"); m.value = cfg.motoreVoce === "telefono" ? "telefono" : "gemini";
+  const g = $("vocegemini"); g.textContent = "";
+  for (const [k, d] of Object.entries(VOCI_GEMINI)) { const o = document.createElement("option"); o.value = k; o.textContent = d; g.appendChild(o); }
+  g.value = cfg.voceGemini || "Charon";
+}
 function riempiVoci() {
   const sel = $("voice"), vs = voci(); sel.textContent = "";
   { const o = document.createElement("option"); o.textContent = "Automatica: profonda, sempre la stessa"; o.value = ""; sel.appendChild(o); }
@@ -1735,7 +1947,7 @@ function riempiVoci() {
 if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {
   $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || ""; $("ytkey").value = cfg.ytkey || "";
-  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("pitch").value = cfg.pitch; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
+  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("pitch").value = cfg.pitch; riempiVociGemini(); $("immcarte").value = cfg.immaginiCarte === "rws" ? "rws" : "mio"; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
@@ -1746,11 +1958,11 @@ function chiudiP() { panel.classList.remove("open"); }
 $("gear").addEventListener("click", apriP); $("close").addEventListener("click", chiudiP);
 panel.addEventListener("click", e => { if (e.target === panel) chiudiP(); });
 addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
-$("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
+$("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.voceGemini = $("vocegemini").value; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("save").addEventListener("click", () => {
   const nuovo = $("model").value;
   ytChiaveRotta = false;
-  Object.assign(cfg, { ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked });
+  Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked });
   salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);
