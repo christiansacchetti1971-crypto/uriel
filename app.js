@@ -162,7 +162,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.85, pitch: 1, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: true, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.85, pitch: 1, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: false, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
 /* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
@@ -174,6 +174,8 @@ if (cfg.voce4 !== true) { cfg.voce4 = true; if (!cfg.pitch || cfg.pitch === 1) c
    Luca migliorata se c'è, tono 0,78, velocità 0,85, volume pieno */
 /* tono 0,78 sull'iPhone rende la voce metallica: torno al tono naturale, la profondità la dà Luca migliorata e il ritmo lento */
 if (cfg.voce6 !== true) { cfg.voce6 = true; if (cfg.voce5 === true && cfg.pitch <= 0.8) cfg.pitch = 1; if (cfg.motoreVoce === "piper") cfg.motoreVoce = "telefono"; }
+/* microfono come prima: si spegne da solo quando hai finito di parlare (la conversazione naturale sempre aperta resta facoltativa) */
+if (cfg.micClassico !== true) { cfg.micClassico = true; cfg.modoVad = false; }
 if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.motoreVoce = "telefono"; cfg.voice = ""; cfg.voceFissa = ""; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
