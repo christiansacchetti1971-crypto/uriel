@@ -139,14 +139,18 @@ Le carte appaiono con le immagini vere del mazzo (cartella carte/, 00-77 nell'or
 Arcani Maggiori, poi Bastoni, Coppe, Spade, Denari), prese dal file mandato in stampa e salvate nel telefono
 per l'uso offline. Una foto scattata dalla scheda ha la precedenza. Il Rider-Waite resta scegliibile nelle impostazioni.
 
-## Voce di Gemini
+## Voce
 
-Con internet Uriel parla con una voce fissa di Gemini (predefinita Charon, maschile e profonda), sempre
-la stessa. Senza internet, o se la voce di Gemini finisce per il giorno, usa la voce del telefono, solo
-tra le voci maschili. Si sceglie in Impostazioni › Voce di Uriel.
+Voce predefinita: la voce del telefono scelta nelle impostazioni (Luca), con tono 1: su iPhone un tono
+diverso da 1 rende la voce metallica. Non cambia mai da sola e la riserva è solo maschile.
+In Impostazioni › Voce di Uriel si può scegliere la voce di Gemini (solo con internet).
 
 ## Versione e aggiornamenti
 
 La versione è VERSIONE in sw.js, unica fonte: all'avvio Uriel la mostra in basso insieme alla voce in uso.
 Quando l'app torna in primo piano controlla il sito e, se c'è una versione nuova, si aggiorna da sola.
 In Impostazioni c'è anche "Aggiorna Uriel adesso".
+
+Nelle letture i nomi delle carte sono controllati: un seme inesistente o una carta numerata non estratta
+viene sostituita con la carta estratta dello stesso grado. Nel prompt non si nominano semi alchemici
+(Sale, Zolfo, Mercurio), perché nominarli, anche per vietarli, spinge il modello a usarli.

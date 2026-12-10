@@ -161,16 +161,20 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.88, pitch: 0.75, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 1, pitch: 1, motoreVoce: "telefono", speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
-if (cfg.voce2 !== true) { cfg.voce2 = true; cfg.pitch = 0.75; if (!cfg.rate || cfg.rate >= 1) cfg.rate = 0.88; }
+/* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
+   la rende metallica). La voce di Gemini resta una scelta nelle impostazioni. */
+if (cfg.voce3 !== true) { cfg.voce3 = true; cfg.pitch = 1; if (cfg.rate === 0.88) cfg.rate = 1; cfg.motoreVoce = "telefono"; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 /* aggiorno la frase sui tarocchi anche nel carattere salvato */
 cfg.spec = cfg.spec.replace("Quando ti chiede di tirare le carte, usa le carte estratte a caso dall'app dai 78 tarocchi che trovi nel messaggio, nominale e interpretale una alla volta.", "Quando ti chiede di tirare le carte o di fare un'estrazione, l'app estrae davvero a caso le carte dai 78 tarocchi e te le passa con la stesa: usale, nominale e interpretale una alla volta. Non dire mai che non puoi estrarre o leggere le carte.");
 let hist = [];
 try { hist = JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) {}
+/* tolgo dalla memoria le vecchie risposte che parlavano di carte con semi inesistenti */
+hist = hist.filter(m => !/\b(?:Asso|Due|Tre|Quattro|Cinque|Sei|Sette|Otto|Nove|Dieci|Principessa|Principe|Regina|Cavaliere|Fante|Re) di (?:Sale|Zolfo|Mercurio|Fuoco|Acqua|Aria|Terra)\b/i.test(m.content || ""));
 
 function salva() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
 function salvaStoria() { try { localStorage.setItem(HKEY, JSON.stringify(hist.slice(-40))); } catch (e) {} }
@@ -298,7 +302,7 @@ function contestoAudio() {
   return actx;
 }
 function usaVoceGemini() {
-  return cfg.motoreVoce !== "telefono" && usaGemini() && cfg.ttsFinita !== oggiISO() && Date.now() > ttsSospesaFino && !!(window.AudioContext || window.webkitAudioContext);
+  return cfg.motoreVoce === "gemini" && usaGemini() && cfg.ttsFinita !== oggiISO() && Date.now() > ttsSospesaFino && !!(window.AudioContext || window.webkitAudioContext);
 }
 async function sintetizza(testo, signal) {
   const voce = cfg.voceGemini || "Charon";
@@ -368,7 +372,7 @@ const vociPartite = new Set();   /* voci che in questa sessione hanno già parla
 /* tono e velocità: profondo, calmo, rilassante */
 function regolaVoce(u, v) {
   if (v) u.voice = v; u.lang = v ? v.lang : "it-IT";
-  u.rate = cfg.rate || 0.88; u.pitch = cfg.pitch || 0.75;
+  u.rate = cfg.rate || 1; u.pitch = cfg.pitch || 1;
 }
 
 /* iOS: dopo che il microfono ha ascoltato, l'audio resta in modalità "chiamata"
@@ -540,6 +544,7 @@ function istruzioni(extra, online) {
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
+  s += "\n\nIL MAZZO DI CHRISTIAN: 78 carte, 22 Arcani Maggiori e quattro semi, Spade, Bastoni, Coppe e Denari, ciascuno con Asso, dal Due al Dieci, Principessa, Principe, Regina e Cavaliere. Non esistono altri semi né altre carte: se Christian nomina una carta che non è nel mazzo, diglielo con gentilezza e chiedi quale intendeva.";
   s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Puoi anche impaginare i libri per la stampa e il PDF (impagina il libro), calcolare pagine e dorso (quante pagine fa il libro), dare consigli per pubblicare (suggerimenti per pubblicare il libro) e trovare fonti adatte (trova le fonti per il libro). Puoi cercare video su YouTube, farli vedere nell'app e riassumerli (cerca su YouTube…, metti il primo, riassumi il video, oppure un link di YouTube). Hai manuali offline di sopravvivenza, emergenze e primo soccorso: quando ti arrivano sezioni dall'archivio usale con precisione, senza inventare. Hai anche il GPS del telefono e una mappa con strade, curve di livello e sentieri CAI: per queste cose basta dire dove sono, apri la mappa, che sentieri ci sono qui vicino, portami a…, registra il percorso. Non dire mai che non puoi scrivere mail o libri, impaginarli, cercare fonti o usare il GPS.";
   { const qn = (typeof quaderno !== "undefined" ? quaderno : []); const libri = qn.filter(x => x.tipo === "libro").slice(0, 3), idee = qn.filter(x => x.tipo === "idea").slice(0, 10);
     if (libri.length) s += "\nLibri in corso: " + libri.map(l => `${l.titolo} (${l.capitoli.length} capitoli scritti su ${l.indice.length})`).join("; ") + ".";
@@ -684,6 +689,26 @@ let mioMazzo = {};
 try { mioMazzo = JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch (e) {}
 const salvaMazzo = () => { try { localStorage.setItem(TKEY, JSON.stringify(mioMazzo)); } catch (e) {} };
 const normCarta = t => t.toLowerCase().replace(/\(rovesciata\)/g, "").replace(/^\s*\d+\s*[·.\-–]\s*/, "").replace(/^(il|lo|la|l'|gli|i|le)\s*/, "").replace(/[^a-zà-ü ]/g, "").trim();
+/* se nel testo compare una carta con un seme che non esiste (per esempio "Tre di Zolfo"),
+   la correggo con la carta estratta dello stesso grado, oppure la sostituisco con "questa carta" */
+const RX_SEME_SBAGLIATO = /\b(Asso|Due|Tre|Quattro|Cinque|Sei|Sette|Otto|Nove|Dieci|Principessa|Principe|Regina|Cavaliere|Fante|Re)\s+(?:di|dei|delle|del)\s+(?!Spade\b|Bastoni\b|Coppe\b|Denari\b)([A-ZÀ-Ü][a-zà-ü]+|[a-zà-ü]+)\b/g;
+const SEMI_VERI = /^(spade|bastoni|coppe|denari)$/i;
+function correggiCarte(t, estratte) {
+  if (estratte && estratte.length) {
+    /* in una lettura: ogni carta numerata o figura nominata deve essere una di quelle estratte */
+    const uscite = estratte.map(n => n.replace(/\s*\(rovesciata\)/, ""));
+    t = t.replace(/\b(Asso|Due|Tre|Quattro|Cinque|Sei|Sette|Otto|Nove|Dieci|Principessa|Principe|Regina|Cavaliere|Fante|Re)\s+di\s+([A-ZÀ-Üa-zà-ü]+)\b/g, (tutto, grado, seme) => {
+      if (/^(questo|questa|quel|quella|un|una|più|me|te|noi|voi|loro|cui)$/i.test(seme)) return tutto;
+      if (uscite.some(n => n.toLowerCase() === (grado + " di " + seme).toLowerCase())) return tutto;
+      return uscite.find(n => n.toLowerCase().startsWith(grado.toLowerCase() + " di ")) || "questa carta";
+    });
+  }
+  return t.replace(RX_SEME_SBAGLIATO, (tutto, grado, seme) => {
+    if (SEMI_VERI.test(seme) || /^(questo|questa|quel|quella|un|una|più|me|te|noi|voi|loro|cui|essi)$/i.test(seme)) return tutto;
+    const giusta = (estratte || []).map(nomeDa => nomeDa.replace(/\s*\(rovesciata\)/, "")).find(n => n.toLowerCase().startsWith(grado.toLowerCase() + " di "));
+    return giusta || "questa carta";
+  });
+}
 function nomeCarta(i) { const s0 = sezioni.find(x => x.carta === i); return (mioMazzo[i] && mioMazzo[i].nome) || (s0 && s0.nome) || MAZZO[i].replace(/^./, x => x.toUpperCase()); }
 function defCarta(i) {
   if (mioMazzo[i] && mioMazzo[i].testo) return mioMazzo[i].testo;
@@ -1786,11 +1811,11 @@ async function chiedi(testo) {
   if (stesa) {
     const estratte = estraiIndici(stesa.pos.length).map(c => ({ ...c, nome: nomeCarta(c.i) + (c.rov ? " (rovesciata)" : ""), def: defCarta(c.i) }));
     letturaInCorso = { stesa, estratte: estratte.map(c => c.nome) };
-    extra += (extra ? "\n\n" : "") + `LETTURA DEI TAROCCHI CON IL MAZZO DI CHRISTIAN (Tarocchi Alchemici). Stesa scelta: ${stesa.nome}. Carte estratte DAVVERO a caso dall'app (usa queste, in quest'ordine, con questi nomi esatti):\n` +
+    extra += (extra ? "\n\n" : "") + `LETTURA DEI TAROCCHI CON IL MAZZO DI CHRISTIAN. Stesa scelta: ${stesa.nome}. Carte estratte DAVVERO a caso dall'app (usa queste, in quest'ordine, con questi nomi esatti):\n` +
       estratte.map((c, k) => `${k + 1}. ${stesa.pos[k]}: ${c.nome}`).join("\n") +
       "\n\nSIGNIFICATI DEL MAZZO DI CHRISTIAN, il tuo riferimento principale:\n" +
       estratte.map(c => c.def ? `- ${nomeCarta(c.i)}: ${online ? c.def : c.def.slice(0, stesa.pos.length > 3 ? 300 : 600)}` : `- ${nomeCarta(c.i)}: il mazzo di Christian non ha ancora una descrizione per questa carta; usa il significato tradizionale e riconosciuto di questa carta dei tarocchi.`).join("\n") +
-      "\n\nI nomi delle carte li ha già letti l'app ad alta voce: non ripetere l'elenco all'inizio. Il libretto del mazzo dice: le carte si leggono dritte, unendo Luce e Ombra; la Luce è la qualità della carta, l'Ombra mostra come può diventare eccessiva; alla fine si sceglie un piccolo gesto concreto. Puoi usare la domanda di lettura di ogni carta. REGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto, compresi i semi Spade, Bastoni, Coppe e Denari e le figure Principessa, Principe, Regina e Cavaliere. I glifi (per esempio il glifo di Mercurio o del Sale) sono simboli dentro le carte, non nomi di carte: citali solo se sono nella descrizione e chiamali simboli. Non inventare carte, nomi, elementi alchemici (come zolfo, sale o mercurio), glifi, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
+      "\n\nI nomi delle carte li ha già letti l'app ad alta voce: non ripetere l'elenco all'inizio. Il libretto del mazzo dice: le carte si leggono dritte, unendo Luce e Ombra; la Luce è la qualità della carta, l'Ombra mostra come può diventare eccessiva; alla fine si sceglie un piccolo gesto concreto. Puoi usare la domanda di lettura di ogni carta. REGOLE FERME: nomina solo le carte qui sopra, con il loro nome esatto, compresi i semi Spade, Bastoni, Coppe e Denari e le figure Principessa, Principe, Regina e Cavaliere. I glifi disegnati sulle carte sono simboli, non nomi di carte: citali solo se sono nella descrizione. Il mazzo ha soltanto quattro semi, Spade, Bastoni, Coppe e Denari: ogni carta numerata o figura appartiene a uno di questi. Non aggiungere carte, nomi, simboli, lettere, numeri o frequenze che non sono scritti qui sopra: se un dettaglio non c'è, non dirlo. Quando una carta ha la descrizione del mazzo di Christian, la tua lettura deve seguire quella (glifi, formula del viaggio, chiave meditativa)." +
       "\n\nFai una vera lettura, con calma e profondità, come una presenza saggia: annuncia in una frase la stesa; poi per ogni carta di' la posizione, il nome della carta e il suo significato (Luce e Ombra) in quella posizione, collegato alla domanda o alla situazione di Christian se l'ha detta; poi una sintesi che leghi le carte tra loro e un consiglio finale. Una o due frasi per carta: per questa lettura puoi superare la regola delle risposte brevi. Presentala come spunto di riflessione, non come una previsione certa. Niente elenchi puntati né simboli: frasi da ascoltare.";
     /* le carte estratte compaiono subito sullo schermo, con la loro posizione */
     mostraCarte(estratte.map((c, k) => { const r = carteNelTesto(MAZZO[c.i])[0] || {}; return { ...r, i: c.i, nome: c.nome, posizione: stesa.pos.length > 1 ? stesa.pos[k] : "" }; }));
@@ -1804,7 +1829,7 @@ async function chiedi(testo) {
     /* se parla di una carta, il riferimento è il significato del suo mazzo */
     const nominate = [...new Set(carteNelTesto(testo).map(c => indiceCarta(c.nome)).filter(i => i >= 0))];
     const conDef = nominate.filter(i => defCarta(i));
-    if (conDef.length) extra += (extra ? "\n\n" : "") + "SIGNIFICATO NEL MAZZO DI CHRISTIAN (Tarocchi Alchemici), da seguire senza inventare altri simboli o elementi:\n" + conDef.map(i => `- ${nomeCarta(i)}: ${defCarta(i)}`).join("\n");
+    if (conDef.length) extra += (extra ? "\n\n" : "") + "SIGNIFICATO NEL MAZZO DI CHRISTIAN, da seguire senza aggiungere altro:\n" + conDef.map(i => `- ${nomeCarta(i)}: ${defCarta(i)}`).join("\n");
   }
   const contestoCarte = RX_TAROCCHI.test(testo) || carteDiPrima;
   if (navigator.geolocation) { const pc = await contestoPosizione(testo); if (pc) extra += (extra ? "\n\n" : "") + pc; }
@@ -1815,7 +1840,7 @@ async function chiedi(testo) {
 
   let tutto = "", detto = 0, iniziato = false;
   const mostra = () => {
-      const vis = pulisci(tutto);
+      const vis = correggiCarte(pulisci(tutto), letturaInCorso && stesa ? letturaInCorso.estratte : null);
       reply.textContent = (annuncioCarte ? annuncioCarte + "\n\n" : "") + vis;
       /* parla frase per frase mentre la risposta arriva: niente attese */
       if (cfg.speak) {
@@ -1847,7 +1872,7 @@ async function chiedi(testo) {
         tutto += d; mostra();
       }
     }
-    const out = pulisci(tutto);
+    const out = correggiCarte(pulisci(tutto), letturaInCorso && stesa ? letturaInCorso.estratte : null);
     reply.textContent = (annuncioCarte ? annuncioCarte + "\n\n" : "") + (out || "…");
     /* se Uriel ha parlato di tarocchi e non c'erano carte estratte, mostro quelle che ha nominato */
     if ((contestoCarte || RX_TAROCCHI.test(out)) && boxCarte && boxCarte.hidden) { const nominate = carteNelTesto(out); if (nominate.length) mostraCarte(nominate); }
@@ -1951,7 +1976,7 @@ $("usaG").addEventListener("click", () => {
 /* ---------- impostazioni ---------- */
 const panel = $("panel");
 function riempiVociGemini() {
-  const m = $("motorevoce"); m.value = cfg.motoreVoce === "telefono" ? "telefono" : "gemini";
+  const m = $("motorevoce"); m.value = cfg.motoreVoce === "gemini" ? "gemini" : "telefono";
   const g = $("vocegemini"); g.textContent = "";
   for (const [k, d] of Object.entries(VOCI_GEMINI)) { const o = document.createElement("option"); o.value = k; o.textContent = d; g.appendChild(o); }
   g.value = cfg.voceGemini || "Charon";
