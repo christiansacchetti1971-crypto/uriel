@@ -151,7 +151,8 @@ const MOTORI = [
    Si usa quando c'è internet e nelle impostazioni c'è la chiave gratuita
    (si crea su https://aistudio.google.com/apikey). Senza rete Uriel usa il
    cervello scaricato nel telefono. */
-const GEMINI_MODELLI = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+/* ogni modello ha la sua quota gratuita: se uno finisce, si passa al successivo */
+const GEMINI_MODELLI = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 const ISTRUZIONI_RICERCA = "Hai a disposizione la ricerca Google: usala per notizie, prezzi, orari, fatti recenti e ogni volta che non sei sicuro. Cerca in modo ampio, con più ricerche e in più lingue. Quando la persona chiede fonti estere o il punto di vista di altri paesi, o quando l'argomento riguarda Cina, Russia, India o il mondo, cerca anche in cinese, russo, hindi e inglese, includendo fonti di quei paesi (per esempio Baidu Baike, Xinhua, Global Times per la Cina; Yandex, TASS, RIA Novosti per la Russia; The Hindu, Times of India, Dainik Bhaskar per l'India) e confrontale con quelle italiane ed europee. Traduci sempre tutto in italiano e di' in breve da quale fonte e da quale paese viene ogni informazione.";
 
 /* ===================================================================== */
@@ -791,7 +792,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
       if (!r.ok) {
         let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch (e) {}
         if (r.status === 401 || r.status === 403 || (r.status === 400 && /api key|API_KEY/i.test(msg))) throw { codice: "chiave" };
-        errore = r.status === 429 ? "limite" : "altro";
+        if (r.status === 429) errore = "limite"; else if (errore !== "limite") errore = "altro";
         diag.errore = modello + (conRicerca ? " con ricerca" : "") + ": " + r.status + " " + msg.slice(0, 80);
         /* il 429 spesso è solo la ricerca Google finita per oggi: riprovo lo stesso modello senza ricerca, e per oggi niente ricerca */
         if (r.status === 429 && conRicerca) { ricercaFinita = oggiISO(); continue; }
