@@ -159,12 +159,26 @@ function voceScelta() {
   return vs.find(v => v.name === cfg.voice) || vs.find(v => /luca|diego|cosimo|paolo|giorgio/i.test(v.name)) || vs.find(v => /enhanced|premium|migliorat/i.test(v.name)) || vs[0] || null;
 }
 let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null;
-function primeVoce() { /* iOS: la voce va "sbloccata" con un tocco */
-  if (!synth || primeVoce.ok) return;
-  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); primeVoce.ok = true; } catch (e) {}
+
+/* iOS: dopo che il microfono ha ascoltato, l'audio resta in modalità "chiamata"
+   e la voce di Uriel esce bassissima o non esce. Qui diciamo al telefono
+   quando stiamo ascoltando e quando stiamo parlando (Safari 17 e successivi).
+   In modalità "riproduzione" la voce si sente anche con l'interruttore su silenzioso. */
+function modoAudio(tipo) {
+  try { if (navigator.audioSession && navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) {}
+}
+function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo a ogni tocco perché iOS la riblocca quando l'app va in sottofondo */
+  if (!synth || parlando) return;
+  try {
+    if (!primeVoce.ok) synth.cancel();
+    if (synth.paused) synth.resume();
+    const u = new SpeechSynthesisUtterance(" "); u.volume = 0.01; u.lang = "it-IT"; synth.speak(u); primeVoce.ok = true;
+  } catch (e) {}
 }
 function diciFrase(t) {
   if (!cfg.speak || !synth || !t.trim()) return;
+  if (ascolto && rec) { try { rec.abort(); } catch (e) {} }   /* mai parlare con il microfono aperto */
+  modoAudio("playback");
   codaVoce.push(t.trim()); fermaVoce = false;
   if (!parlando) prossimaFrase();
 }
@@ -172,7 +186,8 @@ function prossimaFrase() {
   if (fermaVoce || !codaVoce.length) { parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
   parlando = true; luce(true);
   const u = new SpeechSynthesisUtterance(codaVoce.shift());
-  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 1; u.pitch = .95;
+  const v = voceScelta(); if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 1; u.pitch = .95; u.volume = 1;
+  try { if (synth.paused) synth.resume(); } catch (e) {}
   let fatto = false; const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); prossimaFrase(); } };
   const g = setTimeout(fine, Math.max(8000, u.text.length * 160));
   u.onend = fine; u.onerror = fine; synth.speak(u);
@@ -199,19 +214,36 @@ function preparaAscolto() {
     if (t) { said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(() => { try { rec.stop(); } catch (e) {} }, SILENZIO_MS); }
   };
   rec.onerror = e => {
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; hint.textContent = "Il microfono non è consentito. Attivalo in Impostazioni › Safari › Microfono, oppure usa il microfono della tastiera."; }
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; micOk = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti. Attivali in Impostazioni › App › Safari › Microfono e in Impostazioni › Privacy › Riconoscimento vocale, oppure usa il microfono della tastiera."; }
     else if (e.error === "no-speech") { /* gestito in onend */ }
   };
   rec.onend = () => {
-    ascolto = false; clearTimeout(silenzio);
+    ascolto = false; clearTimeout(silenzio); modoAudio("playback");
     const t = (finale + " " + parziale).replace(/\s+/g, " ").trim(); finale = ""; parziale = "";
     if (t) { nienteSentito = 0; chiedi(t); return; }
     if (conv && phase === "listen" && ++nienteSentito < 3) { avviaAscolto(); return; }
     nienteSentito = 0; conv = false; if (phase === "listen") go("idle", "Tocca il volto quando vuoi parlare.");
   };
 }
+/* Il permesso del microfono si chiede una volta sola per apertura dell'app:
+   il primo tocco apre il microfono e lo richiude subito, così iOS se lo ricorda
+   per tutta la sessione e non lo richiede a ogni frase. */
+let micOk = false;
+async function permessoMicrofono() {
+  if (micOk || !navigator.mediaDevices?.getUserMedia) return true;
+  try {
+    modoAudio("play-and-record");
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    st.getTracks().forEach(t => t.stop());
+    micOk = true; return true;
+  } catch (e) {
+    if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) { hint.textContent = "Il microfono non è consentito. Attivalo in Impostazioni › App › Safari › Microfono, poi riapri Uriel."; return false; }
+    return true;   /* altri errori: proviamo comunque con il riconoscimento vocale */
+  }
+}
 function avviaAscolto() {
   if (!rec) return false;
+  modoAudio("play-and-record");
   try { rec.start(); return true; } catch (e) { return false; }
 }
 
@@ -222,9 +254,16 @@ function tocco() {
   if (phase === "think") { try { ctrlGemini && ctrlGemini.abort(); engine && engine.interruptGenerate(); } catch (e) {} zittisci(); go("idle", "Fermato."); return; }
   if (ascolto) { conv = false; try { rec.stop(); } catch (e) {} return; }                       /* hai finito: invia */
   if (!rec) { q.focus(); hint.textContent = "Qui il riconoscimento vocale non c'è: tocca il microfono della tastiera e detta."; return; }
-  conv = cfg.hands; nienteSentito = 0; avviaAscolto();
+  conv = cfg.hands; nienteSentito = 0;
+  if (micOk) { avviaAscolto(); return; }
+  go("listen", "Preparo il microfono…");
+  permessoMicrofono().then(ok => { if (ok) avviaAscolto(); else go("idle", ""); });
 }
 $("cloud").addEventListener("click", tocco);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (ascolto && rec) { conv = false; try { rec.abort(); } catch (e) {} } zittisci(); primeVoce.ok = false; }
+  else modoAudio("playback");
+});
 addEventListener("keydown", e => {
   if (e.code !== "Space" || e.repeat || $("panel").classList.contains("open")) return;
   const t = e.target; if (t && /TEXTAREA|INPUT|SELECT|BUTTON/.test(t.tagName)) return;
@@ -465,7 +504,7 @@ function apriP() {
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
-  $("info").textContent = "Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ".";
+  $("info").textContent = "Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ".";
   panel.classList.add("open");
 }
 function chiudiP() { panel.classList.remove("open"); }
