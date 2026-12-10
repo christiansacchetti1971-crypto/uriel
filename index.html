@@ -98,12 +98,23 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
 .chk{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px;font-weight:400!important}
 .chk input{width:20px;height:20px;flex:none}
 .note{font-size:13px;color:var(--dim);margin-top:12px}
+.qhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#qlista h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:20px 0 6px;font-weight:600}
+.qitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:#000;border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-top:8px;cursor:pointer;color:var(--ink);font:inherit}
+.qitem b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.qitem span{font-size:13px;color:var(--dim)}
+.qitem.dafare{opacity:.55;cursor:default}
+.qback{margin-bottom:12px}
+.qtit{width:100%;background:#000;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:17px;color:var(--ink);margin-bottom:8px;font-weight:600}
+.sheet textarea.qtesto{min-height:180px;font-size:16px;line-height:1.55}
+.sheet textarea.qtesto.alto{min-height:45dvh}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="name">Uriel</div>
   <span class="badge" id="net">offline</span>
+  <button class="ib" id="quad" aria-label="Quaderno: idee, mail e libri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/></svg></button>
   <button class="ib" id="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
@@ -177,6 +188,16 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <div class="row"><button class="btn" id="wipe" type="button">Cancella il cervello scaricato</button></div>
     <p class="note" id="savenote"></p>
     <p class="note" id="info"></p>
+  </div>
+</div>
+
+<div class="panel" id="qpanel" role="dialog" aria-modal="true" aria-labelledby="qh">
+  <div class="sheet">
+    <div class="qhead"><h2 id="qh">Quaderno</h2><button class="btn" id="qclose" type="button">Chiudi</button></div>
+    <p class="note" style="margin-top:0">Idee, mail e libri scritti con Uriel. Tutto resta nel telefono e puoi correggerlo a mano.</p>
+    <div id="qlista"></div>
+    <div id="qvista" hidden></div>
+    <p class="note" id="qnote" aria-live="polite"></p>
   </div>
 </div>
 

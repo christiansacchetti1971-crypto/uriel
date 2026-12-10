@@ -41,3 +41,15 @@ Poi, sull'iPhone:
 
 ## Requisiti
 iPhone con iOS 26 o più recente (serve WebGPU in Safari).
+
+## Quaderno: idee, mail e libri
+
+Il pulsante a forma di libro in alto apre il Quaderno. Si comanda a voce:
+- "Annota un'idea: …" salva l'idea così com'è.
+- "Scrivi una mail a Marco per …" prepara una mail completa con l'oggetto (poi "Apri in Mail" o "Condividi").
+- "Iniziamo un libro su …" crea titolo, idea e indice; "sì" o "scrivi il prossimo capitolo" scrive i capitoli uno alla volta.
+- "Leggimi la mail", "leggimi il capitolo 2", "leggimi le mie idee".
+- "Rendila più formale", "accorcia il capitolo" modificano l'ultimo testo scritto.
+
+Le idee annotate vengono usate quando Uriel scrive mail e libri. Tutto resta nel
+telefono (memoria del browser): usa "Scarica tutto" ogni tanto per farne una copia.

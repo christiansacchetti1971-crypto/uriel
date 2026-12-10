@@ -438,6 +438,10 @@ function istruzioni(extra, online) {
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
+  s += "\n\nQUADERNO: sei anche lo scrittore di Christian. L'app ha un Quaderno dove salvi idee, mail e libri. Se ti chiede di scrivere qualcosa del genere, spiegagli in breve che basta dire per esempio: annota un'idea, scrivi una mail a Marco per…, iniziamo un libro su…, scrivi il prossimo capitolo, leggimi la mail, rendila più formale. Non dire mai che non puoi scrivere mail o libri.";
+  { const qn = (typeof quaderno !== "undefined" ? quaderno : []); const libri = qn.filter(x => x.tipo === "libro").slice(0, 3), idee = qn.filter(x => x.tipo === "idea").slice(0, 10);
+    if (libri.length) s += "\nLibri in corso: " + libri.map(l => `${l.titolo} (${l.capitoli.length} capitoli scritti su ${l.indice.length})`).join("; ") + ".";
+    if (idee.length) s += "\nUltime idee annotate: " + idee.map(x => x.testo.slice(0, 160)).join(" | ") + "."; }
   if (extra) s += "\n\n" + extra;
   if (online) s += "\n\n" + ISTRUZIONI_RICERCA + " Le tue risposte vengono lette ad alta voce: niente link, elenchi o simboli nel testo; puoi essere un po' più ampio solo quando riassumi una ricerca.";
   else if (motoreAttivo && motoreAttivo.pensa) s += "\n/no_think";
@@ -445,7 +449,7 @@ function istruzioni(extra, online) {
 }
 
 /* Chiede a Gemini e restituisce il testo man mano (onText) e le fonti trovate. */
-async function chiediGemini(sistema, storia, onText, signal) {
+async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricerca = true) {
   const contents = [];
   for (const m of storia) {
     const role = m.role === "assistant" ? "model" : "user";
@@ -455,8 +459,8 @@ async function chiediGemini(sistema, storia, onText, signal) {
   while (contents.length && contents[0].role !== "user") contents.shift();
   let errore = "altro";
   for (const modello of GEMINI_MODELLI) {
-    for (const conRicerca of [true, false]) {
-      const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: 900, temperature: 0.7 } };
+    for (const conRicerca of ricerca ? [true, false] : [false]) {
+      const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: maxTok, temperature: 0.7 } };
       if (conRicerca) body.tools = [{ google_search: {} }];
       let r;
       try {
@@ -578,6 +582,259 @@ function scaricaCarte() {
 }
 setTimeout(scaricaCarte, 15000);
 
+/* =====================================================================
+   QUADERNO: idee, mail e libri scritti da Uriel.
+   A voce Uriel dice solo una conferma breve; il testo completo resta salvato
+   nel telefono, si può modificare, copiare, condividere o mandare per mail.
+   ===================================================================== */
+const QKEY = "uriel.quaderno";
+let quaderno = [];
+try { quaderno = JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch (e) {}
+function salvaQuaderno() { try { localStorage.setItem(QKEY, JSON.stringify(quaderno)); } catch (e) { hint.textContent = "Memoria del telefono piena: scarica il quaderno e cancella qualcosa."; } }
+const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let ultimoScritto = null, attesaSi = null;   /* ultimo testo scritto e azione proposta ("vuoi che…?") */
+
+function frasi(t) { return (t.match(/[^.!?…]+[.!?…]*\s*/g) || [t]).map(s => s.trim()).filter(Boolean); }
+function pulisciDoc(t) {
+  return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/\*\*|__|^#+\s*|`/gm, "").replace(/^\s*[-*]\s+/gm, "– ").replace(/\n{3,}/g, "\n\n").trim();
+}
+function ideeRecenti() {
+  const idee = quaderno.filter(x => x.tipo === "idea").slice(0, 30);
+  return idee.length ? "IDEE DI CHRISTIAN NEL QUADERNO (usale se c'entrano con la richiesta):\n" + idee.map(x => "- " + x.testo.slice(0, 400)).join("\n") : "";
+}
+/* scrive un testo lungo, con Gemini se c'è internet, altrimenti con il cervello del telefono */
+async function generaTesto(compito, richiesta, online, maxTok) {
+  const sistema = "Sei Uriel, lo scrittore e assistente personale di Christian. Scrivi sempre in italiano, con uno stile chiaro, caldo e curato." +
+    (cfg.me.trim() ? "\n\nCOSE CHE SAI DI CHRISTIAN:\n" + cfg.me.trim() : "") + "\n\n" + compito + (ideeRecenti() ? "\n\n" + ideeRecenti() : "");
+  if (online) {
+    ctrlGemini = new AbortController();
+    try { return pulisciDoc((await chiediGemini(sistema, [{ role: "user", content: richiesta }], () => {}, ctrlGemini.signal, maxTok, false)).testo); }
+    catch (e) { if (e && e.name === "AbortError") throw e; if (!engine) throw e; }
+    finally { ctrlGemini = null; }
+  }
+  if (!engine) throw { codice: "rete" };
+  const r = await engine.chat.completions.create({ messages: [{ role: "system", content: sistema + (motoreAttivo && motoreAttivo.pensa ? "\n/no_think" : "") }, { role: "user", content: richiesta }], stream: false, temperature: 0.75, max_tokens: Math.min(maxTok, 1800) });
+  return pulisciDoc(r.choices?.[0]?.message?.content || "");
+}
+
+const RX_IDEA = /\b(annota|annotami|segna|segnati|segnami|salva|salvami|scrivi|scrivimi|metti giù|appunta|appuntati|ricorda)\b[^.]{0,25}\bidea\b|^\s*(nuova )?idea\s*[:,]/i;
+const RX_MAIL = /\b(scrivi|scrivimi|prepara|preparami|componi|fammi|bozza|scrivere|preparare)\b[^.]{0,40}\b(e-?mail|mail|lettera|messaggio di posta)\b/i;
+const RX_LIBRO_NUOVO = /\b(inizia|iniziamo|comincia|cominciamo|scrivi|scriviamo|nuovo|voglio scrivere|crea|creiamo)\b[^.]{0,25}\b(libro|romanzo|manuale|saggio|libro di testo|raccolta)\b/i;
+const RX_CAPITOLO = /\b(scrivi|scrivimi|continua|prosegui|vai avanti|aggiungi|passa)\b[^.]{0,30}\b(capitolo|libro|romanzo|manuale|saggio)\b|\bprossimo capitolo\b/i;
+const RX_LEGGI = /\b(leggi|leggimi|rileggi|rileggimi)\b[^.]{0,30}\b(mail|e-mail|lettera|capitolo|idee|idea|testo|bozza|libro|indice|quaderno)\b/i;
+const RX_MODIFICA = /\b(modifica|correggi|riscrivi|cambia|accorcia|allunga|rendila|rendilo|migliora|aggiungi|togli)\b/i;
+const RX_PAROLA_DOC = /\b(mail|e-mail|lettera|capitolo|testo|bozza|libro|indice)\b/i;
+const RX_SI = /^\s*(s[iì]|ok|okay|va bene|certo|vai|procedi|dai|perfetto|volentieri)(?=[\s,.!]|$)/i;
+const RX_NO = /^\s*(no|non ora|lascia|basta|dopo)\b/i;
+
+function libroAttivo(testo) {
+  const libri = quaderno.filter(x => x.tipo === "libro");
+  if (!libri.length) return null;
+  const t = testo.toLowerCase();
+  return libri.find(l => l.titolo && t.includes(l.titolo.toLowerCase().slice(0, 18))) || libri[0];
+}
+
+async function scriviMail(testo, online) {
+  status.textContent = "Uriel scrive la mail…";
+  const out = await generaTesto(
+    "Scrivi una mail completa e pronta da inviare, firmata Christian. Rispondi SOLO in questo formato:\nA: destinatario (nome o indirizzo detto da Christian, altrimenti lascia vuoto)\nOggetto: oggetto breve\n\npoi il testo della mail con saluto iniziale e saluti finali. Nient'altro.",
+    testo, online, 1500);
+  const a = (out.match(/^\s*A:\s*(.*)$/im) || [])[1] || "";
+  const oggetto = ((out.match(/^\s*Oggetto:\s*(.*)$/im) || [])[1] || "Mail").trim();
+  const corpo = out.replace(/^\s*A:.*$/im, "").replace(/^\s*Oggetto:.*$/im, "").trim();
+  const doc = { id: nuovoId(), tipo: "mail", titolo: oggetto, a: a.trim(), oggetto, testo: corpo, data: Date.now() };
+  quaderno.unshift(doc); salvaQuaderno(); ultimoScritto = doc; attesaSi = { azione: "leggi" };
+  return { dici: `Ho preparato la mail${doc.a ? " per " + doc.a : ""}, con oggetto: ${oggetto}. È nel quaderno, pronta da inviare quando sei fermo. Vuoi che te la legga?`, mostra: (doc.a ? "A: " + doc.a + "\n" : "") + "Oggetto: " + oggetto + "\n\n" + corpo };
+}
+
+async function iniziaLibro(testo, online) {
+  status.textContent = "Uriel progetta il libro…";
+  const out = await generaTesto(
+    "Christian vuole scrivere un libro (può essere un libro di testo, un manuale, un saggio o un romanzo: capiscilo dalla richiesta). Progettalo. Rispondi SOLO in questo formato:\nTitolo: titolo del libro\nTipo: libro di testo, manuale, saggio o romanzo\nIdea: due o tre frasi su cosa racconta o insegna e per chi è\nIndice:\n1. titolo del primo capitolo\n2. ...\n(tra 6 e 14 capitoli)",
+    testo, online, 1200);
+  const titolo = ((out.match(/^\s*Titolo:\s*(.*)$/im) || [])[1] || "Il mio libro").replace(/["«»]/g, "").trim();
+  const genere = ((out.match(/^\s*Tipo:\s*(.*)$/im) || [])[1] || "libro").trim();
+  const idea = ((out.match(/^\s*Idea:\s*([\s\S]*?)^\s*Indice:/im) || [])[1] || "").trim();
+  const indice = [...out.matchAll(/^\s*\d+[.)]\s*(.+)$/gm)].map(m => m[1].replace(/["«»]/g, "").trim()).slice(0, 20);
+  const libro = { id: nuovoId(), tipo: "libro", titolo, genere, idea, indice, capitoli: [], richiesta: testo, data: Date.now() };
+  quaderno.unshift(libro); salvaQuaderno(); ultimoScritto = libro; attesaSi = { azione: "capitolo", id: libro.id };
+  return { dici: `Ho iniziato il libro: ${titolo}. È un ${genere} di ${indice.length || "alcuni"} capitoli. ${idea ? frasi(idea)[0] : ""} Vuoi che scriva il primo capitolo?`,
+    mostra: titolo + "\n" + genere + (idea ? "\n\n" + idea : "") + "\n\nIndice:\n" + indice.map((c, i) => (i + 1) + ". " + c).join("\n") };
+}
+
+async function scriviCapitolo(libro, testo, online) {
+  const n = libro.capitoli.length;
+  const argomento = /\b(su|sul|sulla|sui|sugli|riguardo|dove|in cui|che parla)\b/i.test(testo) && !/prossimo capitolo/i.test(testo) ? testo : "";
+  const titoloPrevisto = argomento ? "" : (libro.indice[n] || "");
+  status.textContent = `Uriel scrive il capitolo ${n + 1}…`;
+  const precedenti = libro.capitoli.map((c, i) => `Capitolo ${i + 1}: ${c.titolo}`).join("\n");
+  const ultimo = n ? libro.capitoli[n - 1].testo.slice(-1500) : "";
+  const out = await generaTesto(
+    `Stai scrivendo il libro "${libro.titolo}" (${libro.genere}). ${libro.idea}\nIndice previsto:\n${libro.indice.map((c, i) => (i + 1) + ". " + c).join("\n")}` +
+    (precedenti ? `\n\nCapitoli già scritti:\n${precedenti}\n\nFine del capitolo precedente:\n${ultimo}` : "") +
+    `\n\nScrivi ora il capitolo ${n + 1} completo, in prosa curata, con paragrafi, lungo tra 900 e 1600 parole. Se è un libro di testo o un manuale spiega con chiarezza, con esempi, e chiudi con un breve riepilogo. Rispondi SOLO così: prima riga "Capitolo: titolo del capitolo", poi il testo.`,
+    (titoloPrevisto ? `Scrivi il capitolo "${titoloPrevisto}".` : "") + "\nRichiesta di Christian: " + testo, online, 4000);
+  const tit = ((out.match(/^\s*Capitolo[^:]*:\s*(.*)$/im) || [])[1] || titoloPrevisto || `Capitolo ${n + 1}`).replace(/["«»]/g, "").trim();
+  const corpo = out.replace(/^\s*Capitolo[^:]*:.*$/im, "").trim();
+  libro.capitoli.push({ titolo: tit, testo: corpo }); libro.data = Date.now();
+  quaderno = [libro, ...quaderno.filter(x => x !== libro)]; salvaQuaderno();
+  ultimoScritto = { ...libro, capitolo: n };
+  const parole = corpo.split(/\s+/).length;
+  const altri = libro.indice.length > n + 1;
+  attesaSi = altri ? { azione: "capitolo", id: libro.id } : { azione: "leggi" };
+  return { dici: `Ho scritto il capitolo ${n + 1}, ${tit}: circa ${parole} parole, salvato nel libro ${libro.titolo}. ${altri ? "Vuoi che scriva il prossimo?" : "Vuoi che te lo legga?"}`, mostra: `Capitolo ${n + 1}: ${tit}\n\n${corpo}` };
+}
+
+function testoDaLeggere(testo) {
+  const t = testo.toLowerCase();
+  if (/\bidee\b|\bidea\b|quaderno/.test(t)) {
+    const idee = quaderno.filter(x => x.tipo === "idea").slice(0, 8);
+    return idee.length ? "Ecco le tue ultime idee. " + idee.map((x, i) => (i + 1) + ". " + x.testo).join(" ") : "Nel quaderno non ci sono ancora idee.";
+  }
+  if (/\bindice\b/.test(t)) { const l = libroAttivo(testo); return l ? `Indice di ${l.titolo}. ` + l.indice.map((c, i) => (i + 1) + ". " + c + ".").join(" ") : "Non hai ancora iniziato un libro."; }
+  if (/\bcapitolo|libro\b/.test(t)) {
+    const l = libroAttivo(testo); if (!l || !l.capitoli.length) return "Non ci sono ancora capitoli scritti.";
+    const num = (t.match(/capitolo (\d+)/) || [])[1]; const c = l.capitoli[(num ? +num : l.capitoli.length) - 1] || l.capitoli[l.capitoli.length - 1];
+    return c.titolo + ". " + c.testo;
+  }
+  const m = /\bmail|lettera\b/.test(t) ? quaderno.find(x => x.tipo === "mail") : (ultimoScritto || quaderno[0]);
+  if (!m) return "Il quaderno è ancora vuoto.";
+  if (m.tipo === "libro") { const c = m.capitoli[m.capitolo ?? m.capitoli.length - 1]; return c ? c.titolo + ". " + c.testo : "Il libro " + m.titolo + " non ha ancora capitoli."; }
+  return (m.oggetto ? "Oggetto: " + m.oggetto + ". " : "") + m.testo;
+}
+
+async function modificaUltimo(testo, online) {
+  const d = ultimoScritto && quaderno.find(x => x.id === ultimoScritto.id);
+  if (!d) return null;
+  status.textContent = "Uriel corregge il testo…";
+  if (d.tipo === "libro") {
+    const i = ultimoScritto.capitolo ?? d.capitoli.length - 1, c = d.capitoli[i]; if (!c) return null;
+    c.testo = await generaTesto(`Questo è il capitolo "${c.titolo}" del libro "${d.titolo}". Riscrivilo seguendo la richiesta di Christian. Rispondi SOLO con il nuovo testo del capitolo.`, "Richiesta: " + testo + "\n\nTESTO:\n" + c.testo, online, 4000);
+    d.data = Date.now(); salvaQuaderno(); attesaSi = { azione: "leggi" };
+    return { dici: `Fatto, ho modificato il capitolo ${i + 1}. Vuoi che te lo legga?`, mostra: c.titolo + "\n\n" + c.testo };
+  }
+  const out = await generaTesto("Riscrivi questo testo seguendo la richiesta di Christian." + (d.tipo === "mail" ? " Rispondi SOLO nel formato:\nOggetto: ...\n\npoi il testo della mail." : " Rispondi SOLO con il nuovo testo."),
+    "Richiesta: " + testo + "\n\n" + (d.oggetto ? "Oggetto: " + d.oggetto + "\n\n" : "") + d.testo, online, 2000);
+  const ogg = (out.match(/^\s*Oggetto:\s*(.*)$/im) || [])[1];
+  if (ogg) { d.oggetto = d.titolo = ogg.trim(); }
+  d.testo = out.replace(/^\s*Oggetto:.*$/im, "").replace(/^\s*A:.*$/im, "").trim(); d.data = Date.now();
+  salvaQuaderno(); ultimoScritto = d; attesaSi = { azione: "leggi" };
+  return { dici: "Fatto, ho modificato il testo. Vuoi che te lo legga?", mostra: (d.oggetto ? "Oggetto: " + d.oggetto + "\n\n" : "") + d.testo };
+}
+
+/* riconosce le richieste di scrittura; restituisce null se la domanda è un'altra */
+async function scrittura(testo, online) {
+  const proposta = attesaSi; attesaSi = null;
+  if (proposta && RX_SI.test(testo) && testo.split(/\s+/).length <= 6) {
+    if (proposta.azione === "leggi") return { dici: testoDaLeggere("ultimo"), mostra: null };
+    if (proposta.azione === "capitolo") { const l = quaderno.find(x => x.id === proposta.id); if (l) return scriviCapitolo(l, "prossimo capitolo", online); }
+  }
+  if (proposta && RX_NO.test(testo) && testo.split(/\s+/).length <= 4) return { dici: "Va bene. È tutto salvato nel quaderno." };
+  const ideaAttesa = proposta && proposta.azione === "idea";
+  if (ideaAttesa || RX_IDEA.test(testo)) {
+    const idea = (ideaAttesa ? testo : testo.replace(RX_IDEA, "")).replace(/^\s*(che|di|:|,|\.)+\s*/i, "").trim();
+    if (idea.length < 3 || (idea.split(/\s+/).length < 5 && /\b(venuta|avuto|pensato)\b/i.test(idea))) { attesaSi = { azione: "idea" }; return { dici: "Dimmi pure l'idea, la scrivo nel quaderno." }; }
+    const doc = { id: nuovoId(), tipo: "idea", titolo: idea.slice(0, 60), testo: idea.replace(/^./, x => x.toUpperCase()), data: Date.now() };
+    quaderno.unshift(doc); salvaQuaderno(); ultimoScritto = doc;
+    const n = quaderno.filter(x => x.tipo === "idea").length;
+    return { dici: `Annotata. Hai ${n === 1 ? "una idea" : n + " idee"} nel quaderno.`, mostra: "Idea annotata:\n" + doc.testo };
+  }
+  if (RX_LEGGI.test(testo)) return { dici: testoDaLeggere(testo) };
+  if (RX_MAIL.test(testo)) return scriviMail(testo, online);
+  if (RX_LIBRO_NUOVO.test(testo) && !/\bcapitolo\b/i.test(testo)) return iniziaLibro(testo, online);
+  if (RX_CAPITOLO.test(testo)) { const l = libroAttivo(testo); return l ? scriviCapitolo(l, testo, online) : iniziaLibro(testo, online); }
+  if (ultimoScritto && RX_MODIFICA.test(testo) && (RX_PAROLA_DOC.test(testo) || /\brendil[ao]\b/i.test(testo) || (proposta && Date.now() - (ultimoScritto.data || 0) < 15 * 60000))) return modificaUltimo(testo, online);
+  return null;
+}
+
+/* ---------- pannello del quaderno ---------- */
+const qpanel = $("qpanel"), qlista = $("qlista"), qvista = $("qvista");
+const dataBreve = t => new Date(t).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+const ETICHETTE = { idea: "Idee", mail: "Mail", libro: "Libri" };
+function testoCompleto(d) {
+  if (d.tipo === "libro") return d.titolo + "\n\n" + (d.idea ? d.idea + "\n\n" : "") + "Indice\n" + d.indice.map((c, i) => (i + 1) + ". " + c).join("\n") + "\n\n" + d.capitoli.map((c, i) => `Capitolo ${i + 1}: ${c.titolo}\n\n${c.testo}`).join("\n\n\n");
+  return (d.tipo === "mail" ? (d.a ? "A: " + d.a + "\n" : "") + "Oggetto: " + d.oggetto + "\n\n" : "") + d.testo;
+}
+function scaricaFile(nome, testo) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testo], { type: "text/plain;charset=utf-8" }));
+  a.download = nome.replace(/[^\p{L}\p{N} ._-]+/gu, "").slice(0, 60).trim() + ".txt"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+async function condividi(titolo, testo) {
+  if (navigator.share) { try { await navigator.share({ title: titolo, text: testo }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(testo); $("qnote").textContent = "Copiato."; } catch (e) {}
+}
+function bottone(t, f, cls) { const b = document.createElement("button"); b.type = "button"; b.className = "btn" + (cls ? " " + cls : ""); b.textContent = t; b.addEventListener("click", f); return b; }
+function apriQuaderno() { zittisci(); qpanel.classList.add("open"); mostraLista(); }
+function chiudiQuaderno() { qpanel.classList.remove("open"); }
+function mostraLista() {
+  qvista.hidden = true; qlista.hidden = false; qlista.textContent = ""; $("qnote").textContent = "";
+  if (!quaderno.length) { const p = document.createElement("p"); p.className = "note"; p.textContent = "Il quaderno è vuoto. Prova a dire a Uriel: “annota un'idea: …”, “scrivi una mail a Marco per…” oppure “iniziamo un libro su…”."; qlista.appendChild(p); }
+  for (const tipo of ["libro", "mail", "idea"]) {
+    const el = quaderno.filter(x => x.tipo === tipo); if (!el.length) continue;
+    const h = document.createElement("h3"); h.textContent = ETICHETTE[tipo]; qlista.appendChild(h);
+    for (const d of el) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "qitem";
+      const t = document.createElement("b"); t.textContent = d.titolo || "Senza titolo";
+      const s = document.createElement("span"); s.textContent = dataBreve(d.data) + (d.tipo === "libro" ? ` · ${d.capitoli.length} di ${d.indice.length || "?"} capitoli` : d.tipo === "mail" && d.a ? " · a " + d.a : "");
+      b.append(t, s); b.addEventListener("click", () => apriDoc(d)); qlista.appendChild(b);
+    }
+  }
+  const r = document.createElement("div"); r.className = "row";
+  r.append(bottone("+ Nuova idea", () => { const d = { id: nuovoId(), tipo: "idea", titolo: "Nuova idea", testo: "", data: Date.now() }; quaderno.unshift(d); salvaQuaderno(); apriDoc(d); }));
+  if (quaderno.length) r.append(bottone("Scarica tutto", () => scaricaFile("Quaderno di Uriel", quaderno.map(d => "=== " + ETICHETTE[d.tipo] + " · " + dataBreve(d.data) + " ===\n" + testoCompleto(d)).join("\n\n\n"))));
+  qlista.appendChild(r);
+}
+/* editor: ogni idea, mail o capitolo si può correggere a mano */
+function editor(valore, onSalva, alto) {
+  const ta = document.createElement("textarea"); ta.value = valore; ta.className = "qtesto" + (alto ? " alto" : "");
+  ta.addEventListener("input", () => { onSalva(ta.value); salvaQuaderno(); });
+  return ta;
+}
+function apriDoc(d, capitolo) {
+  qlista.hidden = true; qvista.hidden = false; qvista.textContent = ""; $("qnote").textContent = "";
+  ultimoScritto = capitolo != null ? { ...d, capitolo } : d;
+  const indietro = bottone("‹ Indietro", () => capitolo != null ? apriDoc(d) : mostraLista()); indietro.classList.add("qback");
+  qvista.appendChild(indietro);
+  const r = document.createElement("div"); r.className = "row";
+  if (d.tipo === "libro" && capitolo == null) {
+    const tit = document.createElement("input"); tit.className = "qtit"; tit.value = d.titolo; tit.addEventListener("input", () => { d.titolo = tit.value; salvaQuaderno(); });
+    const info = document.createElement("p"); info.className = "note"; info.textContent = d.genere + (d.idea ? " · " + d.idea : "");
+    qvista.append(tit, info);
+    d.indice.forEach((t, i) => {
+      const fatto = d.capitoli[i];
+      const b = document.createElement("button"); b.type = "button"; b.className = "qitem" + (fatto ? "" : " dafare");
+      const bt = document.createElement("b"); bt.textContent = (i + 1) + ". " + (fatto ? fatto.titolo : t);
+      const s = document.createElement("span"); s.textContent = fatto ? fatto.testo.split(/\s+/).length + " parole" : "da scrivere: dillo a Uriel";
+      b.append(bt, s); if (fatto) b.addEventListener("click", () => apriDoc(d, i)); qvista.appendChild(b);
+    });
+    d.capitoli.slice(d.indice.length).forEach((c, k) => { const i = d.indice.length + k; const b = document.createElement("button"); b.type = "button"; b.className = "qitem"; b.textContent = (i + 1) + ". " + c.titolo; b.addEventListener("click", () => apriDoc(d, i)); qvista.appendChild(b); });
+    r.append(bottone("Condividi il libro", () => condividi(d.titolo, testoCompleto(d)), "pri"), bottone("Scarica il libro", () => scaricaFile(d.titolo, testoCompleto(d))));
+  } else if (capitolo != null) {
+    const c = d.capitoli[capitolo];
+    const tit = document.createElement("input"); tit.className = "qtit"; tit.value = c.titolo; tit.addEventListener("input", () => { c.titolo = tit.value; salvaQuaderno(); });
+    qvista.append(tit, editor(c.testo, v => { c.testo = v; }, true));
+    r.append(bottone("Condividi", () => condividi(c.titolo, c.titolo + "\n\n" + c.testo), "pri"), bottone("Leggimelo", () => { zittisci(); for (const f of frasi(c.titolo + ". " + c.testo)) diciFrase(f); }));
+  } else {
+    if (d.tipo === "mail") {
+      const a = document.createElement("input"); a.className = "qtit"; a.placeholder = "A: indirizzo email"; a.value = d.a || ""; a.addEventListener("input", () => { d.a = a.value; salvaQuaderno(); });
+      const o = document.createElement("input"); o.className = "qtit"; o.placeholder = "Oggetto"; o.value = d.oggetto || ""; o.addEventListener("input", () => { d.oggetto = d.titolo = o.value; salvaQuaderno(); });
+      qvista.append(a, o);
+    }
+    qvista.append(editor(d.testo, v => { d.testo = v; if (d.tipo === "idea") d.titolo = v.slice(0, 60) || "Nuova idea"; }, d.tipo !== "idea"));
+    if (d.tipo === "mail") r.append(bottone("Apri in Mail", () => { location.href = "mailto:" + encodeURIComponent(/@/.test(d.a || "") ? d.a.trim() : "") + "?subject=" + encodeURIComponent(d.oggetto || "") + "&body=" + encodeURIComponent(d.testo); }, "pri"));
+    r.append(bottone("Condividi", () => condividi(d.titolo, testoCompleto(d)), d.tipo === "mail" ? "" : "pri"), bottone("Leggimelo", () => { zittisci(); for (const f of frasi(testoDaLeggere("ultimo"))) diciFrase(f); }));
+  }
+  r.append(bottone("Copia", async () => { try { await navigator.clipboard.writeText(capitolo != null ? d.capitoli[capitolo].testo : testoCompleto(d)); $("qnote").textContent = "Copiato."; } catch (e) { $("qnote").textContent = "Non riesco a copiare: tieni premuto sul testo."; } }));
+  const del = bottone("Elimina", () => {
+    if (!del.dataset.sicuro) { del.dataset.sicuro = "1"; del.textContent = "Tocca ancora per eliminare"; return; }
+    if (capitolo != null) { d.capitoli.splice(capitolo, 1); salvaQuaderno(); apriDoc(d); return; }
+    quaderno = quaderno.filter(x => x !== d); salvaQuaderno(); if (ultimoScritto && ultimoScritto.id === d.id) ultimoScritto = null; mostraLista();
+  });
+  r.append(del); qvista.appendChild(r);
+}
+$("quad").addEventListener("click", apriQuaderno); $("qclose").addEventListener("click", chiudiQuaderno);
+qpanel.addEventListener("click", e => { if (e.target === qpanel) chiudiQuaderno(); });
+
 async function chiedi(testo) {
   testo = (testo || "").trim();
   if (!testo || busy) return;
@@ -587,6 +844,22 @@ async function chiedi(testo) {
   said.textContent = "Tu: " + testo; reply.textContent = ""; src.textContent = "";
   const carteDiPrima = boxCarte && !boxCarte.hidden;
   go("think", "Uriel ci pensa…");
+  /* idee, mail e libri: li gestisce il Quaderno */
+  try {
+    const q = await scrittura(testo, online);
+    if (q) {
+      reply.textContent = q.mostra || q.dici;
+      if (cfg.speak) { go("speak", ""); for (const f of frasi(q.dici)) diciFrase(f); }
+      hist.push({ role: "user", content: testo }, { role: "assistant", content: q.dici }); salvaStoria();
+      await fineTurno(); return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") { await fineTurno(); return; }
+    console.error(e);
+    reply.textContent = e && e.codice === "limite" ? "Per ora ho finito le risposte gratuite di Gemini. Riprova più tardi." : "Non sono riuscito a scrivere il testo. Riprova tra un momento.";
+    if (cfg.speak) diciFrase(reply.textContent);
+    await fineTurno(); return;
+  }
 
   let extra = "", fonti = [];
   const loc = cercaLocale(testo);
@@ -670,6 +943,9 @@ async function chiedi(testo) {
       : e && e.codice === "rete" ? "Non riesco a collegarmi a internet." : "Qualcosa si è interrotto. Riprova tra un momento.";
     console.error(e);
   }
+  await fineTurno();
+}
+async function fineTurno() {
   busy = false; send.disabled = false;
   if (cfg.speak) await attendiVoce();
   if (phase === "think" || phase === "speak") {
