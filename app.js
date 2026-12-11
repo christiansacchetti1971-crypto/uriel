@@ -351,14 +351,16 @@ function wavDaGemini(b64, mime) {
   return { blob: new Blob([h, u8.subarray(0, n)], { type: "audio/wav" }), durata: n / 2 / rate };
 }
 /* suona con l'elemento <audio>; false se iOS non lo lascia partire */
-function suonaLettore(blob, durata, finito) {
+function suonaLettore(blob, durata, finito, velocita = 1) {
   return new Promise(ok => {
     if (!lettore) { lettore = new Audio(); lettore.setAttribute("playsinline", ""); }
+    /* Piper: suonata un po' più lenta diventa più grave (senza correggere il tono) */
+    try { lettore.preservesPitch = lettore.webkitPreservesPitch = lettore.mozPreservesPitch = velocita === 1; lettore.defaultPlaybackRate = velocita; } catch (e) {}
     const url = URL.createObjectURL(blob); let chiuso = false, guardia = null; const gen = ++genLettore;
     const fine = () => { if (chiuso) return; if (gen !== genLettore) { chiuso = true; clearTimeout(guardia); URL.revokeObjectURL(url); return; } chiuso = true; clearTimeout(guardia); inLettore = false; lettore.onended = lettore.onerror = null; URL.revokeObjectURL(url); finito(); };
     lettore.onended = fine;
     lettore.onerror = () => { if (!inLettore) return; fine(); };
-    lettore.src = url; inLettore = true;
+    lettore.src = url; inLettore = true; try { lettore.playbackRate = velocita; } catch (e) {}
     let deciso = false;
     const partito = () => { if (deciso) return; deciso = true; clearTimeout(attesa); guardia = setTimeout(fine, durata * 1000 + 4000); ok(true); };   /* se iOS non avvisa la fine, vado avanti lo stesso */
     const fallito = () => { if (deciso) return; deciso = true; clearTimeout(attesa); chiuso = true; inLettore = false; lettore.onended = lettore.onerror = null; try { lettore.pause(); } catch (e) {} URL.revokeObjectURL(url); ok(false); };
@@ -394,7 +396,10 @@ async function sintetizzaPiper(testo) {
     if (perc) hint.textContent = "Scarico la voce di Uriel: " + perc + "% (solo la prima volta)";
   }) : undefined);
   if (primaVolta) { piperPronto = true; if (/Scarico la voce/.test(hint.textContent)) hint.textContent = ""; }
-  return await new Promise((ok, ko) => wav.arrayBuffer().then(b => actx.decodeAudioData(b, ok, ko), ko));
+  /* restituisco il file WAV (si suona con l'elemento <audio>, che su iPhone funziona anche dopo il microfono) e la sua durata */
+  const ab = await wav.arrayBuffer(), dv = new DataView(ab);
+  const bps = ab.byteLength > 44 ? dv.getUint32(28, true) || 32000 : 32000;
+  return { wav: new Blob([ab], { type: "audio/wav" }), ab, durata: Math.max(0, ab.byteLength - 44) / bps };
 }
 function impulsoRiverbero(ctx) {
   if (riverbero && riverbero.context === ctx) return riverbero;
@@ -403,15 +408,18 @@ function impulsoRiverbero(ctx) {
   riverbero = ctx.createConvolver(); riverbero.buffer = b; return riverbero;
 }
 let pezzoPiper = null;
+/* Piper scelto: lo carico subito in sottofondo (la prima volta scarica la voce), così la prima risposta non aspetta */
+function preparaPiper() { if (cfg.motoreVoce === "piper" && !piperPronto && !preparaPiper.via) { preparaPiper.via = true; sintetizzaPiper("Ciao.").then(() => lm("voce Piper pronta"), e => { preparaPiper.via = false; lm("voce Piper non pronta: " + String(e && e.message || e).slice(0, 60)); }); } }
 function bloccoPiper() { const t = codaVoce.shift(); return { testo: t, p: sintetizzaPiper(t) }; }
 async function prossimaPiper() {
   parlando = true; luce(true);
   const ctx = contestoAudio();
   const blocco = pezzoPiper || bloccoPiper(); pezzoPiper = null;
-  let buf;
-  try { buf = await blocco.p; piperErrore = ""; }
+  let pz;
+  try { pz = await blocco.p; piperErrore = ""; }
   catch (e) {
     if (fermaVoce) { parlando = false; luce(false); return; }
+    lm("voce Piper non partita: " + String(e && e.message || e).slice(0, 80));
     piperErrore = String(e && e.message || e).slice(0, 120);
     /* mai voci femminili: ripiego sulla voce del telefono solo se è maschile */
     const v = voceScelta();
@@ -423,13 +431,33 @@ async function prossimaPiper() {
     codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
+  const prof = Math.min(1, Math.max(0.7, cfg.piperProf || 0.86));
+  const dopo = () => setTimeout(() => { if (!fermaVoce) prossimaFrase(); }, Math.max(0, +cfg.piperPausa || 0));
+  /* prima strada: elemento <audio> (su iPhone l'AudioContext dopo il microfono resta "interrotto" e la voce taceva) */
+  const suonato = await suonaLettore(pz.wav, pz.durata / prof, dopo, prof);
+  if (fermaVoce) { parlando = false; luce(false); return; }
+  if (suonato) {
+    if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce Piper parte dopo " + secDa(tDomanda)); }
+    if (!pezzoPiper && codaVoce.length) pezzoPiper = bloccoPiper();
+    return;
+  }
+  /* seconda strada: AudioContext, con il riverbero */
+  if (ctx && ctx.state !== "running") { try { await Promise.race([ctx.resume(), new Promise(ok => setTimeout(ok, 1500))]); } catch (e) {} }
+  let buf = null;
+  if (ctx && ctx.state === "running") { try { buf = await new Promise((ok, ko) => ctx.decodeAudioData(pz.ab.slice(0), ok, ko)); } catch (e) {} }
+  if (!buf) {
+    lm("voce Piper bloccata dal telefono (audio " + (ctx ? ctx.state : "assente") + ")");
+    hint.textContent = "Il telefono ha bloccato la voce: tocca la nuvola e te lo dico.";
+    daSbloccare = [pz.testo || blocco.testo, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
+  }
   sorgente = ctx.createBufferSource(); sorgente.buffer = buf;
   sorgente.playbackRate.value = Math.min(1, Math.max(0.7, cfg.piperProf || 0.86));
   const secco = ctx.createGain(); secco.gain.value = 1;
   sorgente.connect(secco); secco.connect(ctx.destination);
   if (cfg.piperRiverbero) { const umido = ctx.createGain(); umido.gain.value = 0.22; const rv = impulsoRiverbero(ctx); sorgente.connect(rv); rv.connect(umido); umido.connect(ctx.destination); }
-  sorgente.onended = () => { sorgente = null; setTimeout(() => { if (!fermaVoce) prossimaFrase(); }, Math.max(0, +cfg.piperPausa || 0)); };
+  sorgente.onended = () => { sorgente = null; dopo(); };
   sorgente.start();
+  if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce Piper parte dopo " + secDa(tDomanda)); }
   if (!pezzoPiper && codaVoce.length) pezzoPiper = bloccoPiper();   /* preparo già la frase dopo */
 }
 
@@ -2438,7 +2466,7 @@ $("whisperdl").addEventListener("click", async () => {
   } catch (e) { $("whisperst").textContent = "Whisper non si è caricato su questo telefono: " + String(e && e.message || e).slice(0, 120); }
   $("whisperdl").disabled = false;
 });
-$("save").addEventListener("click", () => { sbloccaLettore();   /* tocco senza microfono: sblocco qui il lettore della voce di Gemini */
+$("save").addEventListener("click", () => { sbloccaLettore(); setTimeout(preparaPiper, 500);   /* tocco senza microfono: sblocco qui il lettore della voce di Gemini */
   const nuovo = $("model").value;
   ytChiaveRotta = false;
   Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, piperProf: +$("piperprof").value, piperPausa: +$("piperpausa").value, piperRiverbero: $("piperrv").checked, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, modoVad: $("modovad").checked, web: $("web").checked });
@@ -2519,7 +2547,8 @@ document.addEventListener("visibilitychange", () => {
   preparaAscolto();
   caricaConoscenze();
   if (cfg.gkey) prontoGemini();
-  setTimeout(salutaEAscolta, 1500);   /* le voci del telefono arrivano un attimo dopo l'avvio */
+  setTimeout(salutaEAscolta, 1500);
+  setTimeout(preparaPiper, 4000);   /* le voci del telefono arrivano un attimo dopo l'avvio */
   if (!navigator.gpu) {
     if (cfg.gkey) return;
     apriSetup("Questo browser non supporta WebGPU, che serve a Uriel per pensare dentro il telefono. Su iPhone serve iOS 26 o più recente, aperto da Safari.");
