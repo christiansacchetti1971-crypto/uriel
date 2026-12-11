@@ -2374,7 +2374,7 @@ async function chiedi(testo) {
   go("think", "Uriel ci pensa…");
   /* idee, mail e libri: li gestisce il Quaderno */
   try {
-    const q = numerologiaVoce(testo) || await mazzoVoce(testo) || await scrittura(testo, online) || await youtubeVoce(testo) || await mappeVoce(testo);
+    const q = numerologiaVoce(testo) || await traduttoreVoce(testo, online) || await mazzoVoce(testo) || await scrittura(testo, online) || await youtubeVoce(testo) || await mappeVoce(testo);
     if (q) {
       reply.textContent = q.mostra || q.dici;
       if (cfg.speak) { go("speak", ""); for (const f of frasi(q.dici)) diciFrase(f); }
@@ -2942,3 +2942,77 @@ function giornataDaDire() {
   const g = giornataNumerologica(); if (!g) return null;
   cfg.numGiornoDetto = oggiISO(); salva(); return g;
 }
+
+/* ---------- GEMINI IN UNA VOLTA (traduzioni e immagini): risposta intera, senza ricerca ---------- */
+async function geminiUnaVolta(parts, sistema, maxTok = 1200) {
+  if (!cfg.gkey || !navigator.onLine) throw new Error("serve internet e la chiave di Gemini");
+  let ultimo = "";
+  for (const modello of GEMINI_MODELLI) {
+    const body = { system_instruction: { parts: [{ text: sistema }] }, contents: [{ role: "user", parts }], generationConfig: { maxOutputTokens: Math.max(maxTok, 4096), temperature: 0.3 } };
+    if (/^gemini-3/.test(modello)) body.generationConfig.thinkingConfig = { thinkingLevel: "low" };
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modello}:generateContent`, { method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey }, body: JSON.stringify(body) });
+      if (!r.ok) { ultimo = modello + " " + r.status; continue; }
+      const j = await r.json();
+      const testo = (j.candidates?.[0]?.content?.parts || []).filter(x => x.text && !x.thought).map(x => x.text).join("").trim();
+      if (testo) return testo;
+    } catch (e) { ultimo = String(e && e.message || e); }
+    finally { clearTimeout(t); }
+  }
+  throw new Error(ultimo || "nessuna risposta");
+}
+
+/* ---------- TRADUTTORE: "traduci in inglese…", "come si dice … in spagnolo" ---------- */
+const RX_TRADUCI = /\b(tradu[cz]\w*|come si dice|come si scrive|come si pronuncia|cosa vuol dire|che significa)\b/i;
+const RX_LINGUE = /\b(in|dall'|dal|da)\s*(inglese|spagnolo|francese|tedesco|portoghese|russo|cinese|giapponese|arabo|olandese|greco|polacco|rumeno|ucraino|turco|albanese|hindi|coreano|svedese|italiano)\b/i;
+async function traduttoreVoce(testo, online) {
+  if (!RX_TRADUCI.test(testo)) return null;
+  if (/(cosa vuol dire|che significa)/i.test(testo) && !RX_LINGUE.test(testo) && !/[a-z]{3,}\s+[a-z]{3,}/i.test(testo.replace(/cosa vuol dire|che significa/i, ""))) return null;
+  if (!online) return { dici: "Per tradurre mi serve internet. Appena c'è, chiedimelo di nuovo." };
+  status.textContent = "Traduco…";
+  const sistema = "Sei un traduttore preciso. Ricevi una richiesta detta a voce in italiano. Capisci quale testo tradurre e in quale lingua. " +
+    "Se la lingua di arrivo non è indicata: se il testo è in italiano traduci in inglese, altrimenti traduci in italiano. " +
+    "Rispondi in questo formato, senza altro: sulla prima riga solo la traduzione; sulla seconda riga, se la lingua di arrivo non usa l'alfabeto latino, la pronuncia scritta all'italiana; " +
+    "sull'ultima riga, che inizia con NOTA:, al massimo una frase in italiano se c'è una sfumatura importante (altrimenti niente NOTA).";
+  try {
+    const out = await geminiUnaVolta([{ text: testo }], sistema, 600);
+    const righe = out.split("\n").map(r => r.trim()).filter(Boolean);
+    const nota = righe.find(r => /^NOTA:/i.test(r)); const corpo = righe.filter(r => !/^NOTA:/i.test(r));
+    const dici = corpo.join(". ") + (nota ? ". " + nota.replace(/^NOTA:\s*/i, "") : "");
+    return { dici, mostra: "TRADUZIONE\n" + corpo.join("\n") + (nota ? "\n\n" + nota.replace(/^NOTA:\s*/i, "") : "") };
+  } catch (e) { return { dici: "Non riesco a tradurre adesso: " + String(e.message || e).slice(0, 60) + ". Riprova tra poco." }; }
+}
+
+/* ---------- IMMAGINI: con il pulsante fotocamera Uriel guarda una foto e la descrive ----------
+   Se nel campo di testo c'è una domanda ("che pianta è?", "traduci il cartello"), risponde a quella. */
+async function riduciFoto(file) {
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("foto non leggibile")); i.src = URL.createObjectURL(file); });
+  const lato = 1280, k = Math.min(1, lato / Math.max(img.naturalWidth, img.naturalHeight));
+  const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+  cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(img.src);
+  return cv.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+async function guardaFoto(file) {
+  if (busy) return;
+  const domanda = ($("q").value || "").trim(); $("q").value = "";
+  if (!cfg.gkey || !navigator.onLine) { reply.textContent = "Per guardare le foto mi serve internet e la chiave di Gemini."; if (cfg.speak) diciFrase(reply.textContent); return; }
+  busy = true; send.disabled = true; zittisci(); tDomanda = Date.now(); primaVoceDetta = false;
+  said.textContent = "Tu: [foto]" + (domanda ? " " + domanda : ""); reply.textContent = ""; src.textContent = "";
+  go("think", "Guardo la foto…");
+  try {
+    const b64 = await riduciFoto(file);
+    const sistema = istruzioni("") + "\n\nTi è stata mostrata una foto. Rispondi in italiano, breve e chiaro, come a voce. Se c'è del testo in un'altra lingua, traducilo. Se è una pianta, un animale, un oggetto o un luogo, riconoscilo e di' quanto ne sei sicuro.";
+    const out = await geminiUnaVolta([{ inline_data: { mime_type: "image/jpeg", data: b64 } }, { text: domanda || "Cosa vedi in questa foto?" }], sistema, 900);
+    const pulito = out.replace(/[*_#`>|~]+/g, "").trim();
+    reply.textContent = pulito;
+    if (cfg.speak) { go("speak", ""); for (const f of frasi(pulito)) diciFrase(f); }
+    hist.push({ role: "user", content: "[Ti ho mostrato una foto]" + (domanda ? " " + domanda : "") }, { role: "assistant", content: pulito }); salvaStoria();
+  } catch (e) {
+    reply.textContent = "Non sono riuscito a guardare la foto: " + String(e && e.message || e).slice(0, 80) + ".";
+    if (cfg.speak) diciFrase(reply.textContent);
+  }
+  await fineTurno();
+}
+$("foto-btn").addEventListener("click", () => { sbloccaLettore(); $("foto-file").value = ""; $("foto-file").click(); });
+$("foto-file").addEventListener("change", () => { const f = $("foto-file").files[0]; if (f) guardaFoto(f); });
