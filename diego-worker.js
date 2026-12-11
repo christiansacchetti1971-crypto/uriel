@@ -3,7 +3,8 @@
    e riceve un MP3 detto da Diego, la voce neurale maschile italiana di Microsoft. */
 const TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
 const VER = "143.0.3650.75";
-const VOCE = "it-IT-DiegoNeural";
+/* Microsoft vuole il nome lungo: col nome corto ignora la voce e parla con una voce femminile */
+const VOCE = "Microsoft Server Speech Text to Speech Voice (it-IT, DiegoNeural)";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 
 async function gec() {
@@ -59,7 +60,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const q = new URL(req.url).searchParams;
     const testo = (q.get("t") || "").slice(0, 1500).trim();
-    if (!testo) return new Response("Voce Diego pronta.", { headers: { ...CORS, "Content-Type": "text/plain; charset=utf-8" } });
+    if (!testo) return new Response("Voce Diego pronta (versione 2).", { headers: { ...CORS, "Content-Type": "text/plain; charset=utf-8" } });
     const num = (v, min, max) => { const n = Math.round(+v || 0); return Math.min(max, Math.max(min, n)); };
     const rate = num(q.get("r"), -50, 50), pitch = num(q.get("p"), -30, 30);
     try {

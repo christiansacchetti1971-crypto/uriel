@@ -357,7 +357,7 @@ function wavDaGemini(b64, mime) {
   return { blob: new Blob([h, u8.subarray(0, n)], { type: "audio/wav" }), durata: n / 2 / rate };
 }
 /* suona con l'elemento <audio>; false se iOS non lo lascia partire */
-function suonaLettore(blob, durata, finito, velocita = 1) {
+function suonaLettore(blob, durata, finito, velocita = 1, errore = null) {
   return new Promise(ok => {
     if (!lettore) { lettore = new Audio(); lettore.setAttribute("playsinline", ""); }
     /* Piper: suonata un po' più lenta diventa più grave (senza correggere il tono) */
@@ -365,7 +365,7 @@ function suonaLettore(blob, durata, finito, velocita = 1) {
     const url = URL.createObjectURL(blob); let chiuso = false, guardia = null; const gen = ++genLettore;
     const fine = () => { if (chiuso) return; if (gen !== genLettore) { chiuso = true; clearTimeout(guardia); URL.revokeObjectURL(url); return; } chiuso = true; clearTimeout(guardia); inLettore = false; lettore.onended = lettore.onerror = null; URL.revokeObjectURL(url); finito(); };
     lettore.onended = fine;
-    lettore.onerror = () => { if (!inLettore) return; fine(); };
+    lettore.onerror = () => { if (!inLettore) return; if (errore && !chiuso && gen === genLettore) { const f = finito; finito = () => {}; fine(); errore(); finito = f; return; } fine(); };
     lettore.src = url; inLettore = true; try { lettore.playbackRate = velocita; } catch (e) {}
     let deciso = false;
     const partito = () => { if (deciso) return; deciso = true; clearTimeout(attesa); guardia = setTimeout(fine, durata * 1000 + 4000); ok(true); };   /* se iOS non avvisa la fine, vado avanti lo stesso */
@@ -396,6 +396,19 @@ async function sintetizzaDiego(testo) {
     return { testo, blob: new Blob([blob], { type: "audio/mpeg" }), durata: blob.size * 8 / 48000 };
   } finally { clearTimeout(t); }
 }
+/* secondo modo di suonare Diego: AudioContext (se l'elemento <audio> non parte o dà errore) */
+async function suonaDiegoAudioContext(blob) {
+  const ctx = contestoAudio(); if (!ctx) return false;
+  if (ctx.state !== "running") { try { await Promise.race([ctx.resume(), new Promise(ok => setTimeout(ok, 1500))]); } catch (e) {} }
+  if (ctx.state !== "running") return false;
+  try {
+    const ab = await blob.arrayBuffer();
+    const buf = await new Promise((ok, ko) => ctx.decodeAudioData(ab, ok, ko));
+    sorgente = ctx.createBufferSource(); sorgente.buffer = buf; sorgente.connect(ctx.destination);
+    sorgente.onended = () => { sorgente = null; if (!fermaVoce) prossimaFrase(); };
+    sorgente.start(); return true;
+  } catch (e) { lm("voce Diego: audio non leggibile (" + String(e && e.message || e).slice(0, 60) + ")"); return false; }
+}
 function bloccoDiego(primo) {
   let t = codaVoce.shift() || "";
   if (!primo) while (codaVoce.length && t.length + codaVoce[0].length < 400) t += " " + codaVoce.shift();
@@ -413,7 +426,11 @@ async function prossimaDiego() {
     diegoSospesoFino = Date.now() + 60000; codaVoce.unshift(blocco.testo); prossimaFrase(); return;
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
-  const suonato = await suonaLettore(a.blob, a.durata, () => { if (!fermaVoce) prossimaFrase(); });
+  hint.textContent = "Voce Diego: audio ricevuto (" + Math.round(a.blob.size / 1024) + " KB), lo suono…";
+  let suonato = await suonaLettore(a.blob, a.durata, () => { if (!fermaVoce) prossimaFrase(); }, 1,
+    () => { lm("voce Diego: il lettore audio non la suona, provo l'altro modo"); suonaDiegoAudioContext(a.blob); });
+  if (fermaVoce) { parlando = false; luce(false); return; }
+  if (!suonato) suonato = await suonaDiegoAudioContext(a.blob);
   if (fermaVoce) { parlando = false; luce(false); return; }
   if (!suonato) {
     lm("voce Diego bloccata dal telefono");
