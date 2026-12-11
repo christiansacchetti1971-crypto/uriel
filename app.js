@@ -2469,6 +2469,24 @@ function statoVoce() {
   return "voce del telefono " + (tel ? nomeQualita(tel) : "predefinita") + (perche ? " (" + perche + ")" : "");
 }
 
+/* APP INSTALLATA (SideInstaller): all'apertura Uriel dice "Ciao Christian" e si mette subito in ascolto, senza tocco.
+   Si può solo nell'app, perché lì il microfono lo gestisce l'app e non Safari (Safari vuole sempre un tocco). */
+function salutaEAscolta() {
+  if (!window.urielNativo || !rec || !pronto() || busy || ascolto || !(phase === "sleep" || phase === "idle")) return;
+  lm("apertura: saluto e ascolto senza tocco");
+  conv = cfg.hands; nienteSentito = 0;
+  const ascolta = () => { if (!ascolto && !busy && (phase === "speak" || phase === "idle" || phase === "sleep")) { if (!avviaAscolto()) go("idle", "Tocca la nuvola per parlare."); } };
+  if (cfg.speak) { go("speak", ""); diciFrase("Ciao Christian."); attendiVoce().then(() => setTimeout(ascolta, 350)); }
+  else ascolta();
+}
+let nascostoDa = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { nascostoDa = Date.now(); return; }
+  /* riaperta dopo almeno 3 minuti in sottofondo: per Christian è come aprirla di nuovo */
+  if (nascostoDa && Date.now() - nascostoDa > 180000) setTimeout(salutaEAscolta, 800);
+  nascostoDa = 0;
+});
+
 (async function avvio() {
   try { VERSIONE_APP = ""; } catch (e) {}
   controllaVersione();
@@ -2477,6 +2495,7 @@ function statoVoce() {
   preparaAscolto();
   caricaConoscenze();
   if (cfg.gkey) prontoGemini();
+  setTimeout(salutaEAscolta, 1500);   /* le voci del telefono arrivano un attimo dopo l'avvio */
   if (!navigator.gpu) {
     if (cfg.gkey) return;
     apriSetup("Questo browser non supporta WebGPU, che serve a Uriel per pensare dentro il telefono. Su iPhone serve iOS 26 o più recente, aperto da Safari.");
