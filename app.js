@@ -185,6 +185,8 @@ if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.
    "voce non più metallica"). Un tono scelto a mano diverso da 0,97 non lo tocco. */
 if (cfg.voce7 !== true) { cfg.voce7 = true; if (cfg.pitch === 1 && cfg.rate === 0.85) cfg.rate = 0.94; if (cfg.pitch < 0.95) cfg.pitch = 0.95; }
 if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.pitch === 0.97) cfg.pitch = 1; }
+/* prima un limite al minuto di Google spegneva la voce di Gemini per tutto il giorno: tolgo quel blocco una volta */
+if (cfg.ttsLimite2 !== true) { cfg.ttsLimite2 = true; cfg.ttsFinita = ""; salva(); }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 /* aggiorno la frase sui tarocchi anche nel carattere salvato */
@@ -431,7 +433,18 @@ async function prossimaPiper() {
   if (!pezzoPiper && codaVoce.length) pezzoPiper = bloccoPiper();   /* preparo già la frase dopo */
 }
 
+/* LIMITI DI GOOGLE: un 429 spesso è solo il limite al minuto (troppe frasi di fila), non quello del giorno.
+   Prima ogni 429 spegneva la voce di Gemini fino a domani e si passava alla voce metallica del telefono.
+   Ora: limite al minuto -> provo gli altri modelli (ognuno ha la sua quota) e al massimo faccio una pausa breve. */
+async function leggiLimite(r, m) {
+  let msg = "", sec = 0;
+  try { const j = await r.clone().json(); msg = j.error?.message || ""; const rd = (j.error?.details || []).find(d => d.retryDelay); if (rd) sec = parseFloat(rd.retryDelay) || 0; } catch (e) {}
+  const giorno = /per[ _-]?day|daily|giornalier/i.test(msg);
+  ultimoErroreTts = m + ": limite " + (giorno ? "del giorno" : "al minuto") + " (429)";
+  return { giorno, sec };
+}
 async function sintetizza(testo, signal) {
+  const limiti = [];
   const voce = cfg.voceGemini || "Charon";
   const h = { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey };
   const modelli = cfg.ttsModello ? [cfg.ttsModello, ...MODELLI_TTS.filter(m => m !== cfg.ttsModello)] : MODELLI_TTS;
@@ -440,7 +453,7 @@ async function sintetizza(testo, signal) {
     let r = cfg.ttsFormato === "classico" && m === cfg.ttsModello ? { ok: false, status: 0, saltato: true } : await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", { method: "POST", signal, headers: h, body: JSON.stringify({
       model: m, input: [{ type: "user_input", content: [{ type: "text", text: testo, annotations: [{ type: "speech_metadata", style: STILE_VOCE }] }] }],
       response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: voce }] } }) });
-    if (r.status === 429) { ultimoErroreTts = "limite raggiunto (429)"; throw { codice: "limite" }; }
+    if (r.status === 429) { limiti.push(await leggiLimite(r, m)); continue; }   /* quota di questo modello finita: provo il prossimo */
     if (r.status === 401 || r.status === 403) { ultimoErroreTts = "chiave non accettata (" + r.status + ")"; throw { codice: "chiave" }; }
     if (!r.ok && !r.saltato) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
     if (r.ok) {
@@ -452,13 +465,14 @@ async function sintetizza(testo, signal) {
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal, headers: h, body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: "Leggi con voce maschile profonda, calma e rilassante, come un angelo: " + testo }] }],
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voce } } } } }) });
-    if (r.status === 429) { ultimoErroreTts = "limite raggiunto (429)"; throw { codice: "limite" }; }
+    if (r.status === 429) { limiti.push(await leggiLimite(r, m)); continue; }
     if (!r.ok) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
     if (r.ok) {
       const j = await r.json(); const p = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data); const d = p && (p.inlineData || p.inline_data);
       if (d && d.data) { if (cfg.ttsModello !== m || cfg.ttsFormato !== "classico") { cfg.ttsModello = m; cfg.ttsFormato = "classico"; salva(); } return { b64: d.data, mime: d.mimeType || d.mime_type || "audio/L16;rate=24000" }; }
     }
   }
+  if (limiti.length) throw { codice: "limite", giorno: limiti.every(l => l.giorno), sec: Math.max(0, ...limiti.map(l => l.sec)) };
   throw { codice: "tts" };
 }
 function bufferAudio(b64, mime) {
@@ -475,7 +489,7 @@ function bufferAudio(b64, mime) {
    parla) uniscono più frasi, fino a circa 300 caratteri */
 function bloccoTts(primo) {
   let t = codaVoce.shift() || "";
-  if (!primo) while (codaVoce.length && t.length + codaVoce[0].length < 300) t += " " + codaVoce.shift();
+  if (!primo) while (codaVoce.length && t.length + codaVoce[0].length < 450) t += " " + codaVoce.shift();
   if (!ctrlTts) ctrlTts = new AbortController(); return { testo: t, p: sintetizza(t, ctrlTts.signal) }; }
 async function prossimaGemini() {
   parlando = true; luce(true);
@@ -488,7 +502,8 @@ async function prossimaGemini() {
   try { const a = await Promise.race([blocco.p, new Promise((_, ko) => setTimeout(() => ko({ codice: "lenta" }), 9000))]); a0 = a; try { wavGemini = wavDaGemini(a.b64, a.mime); } catch (e) { buf = await bufferAudio(a.b64, a.mime); } ttsFalliti = 0; }
   catch (e) {
     if (fermaVoce || (e && e.name === "AbortError")) { parlando = false; luce(false); return; }
-    if (e && e.codice === "limite") { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce del telefono."; }
+    if (e && e.codice === "limite" && e.giorno) { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce del telefono."; }
+    else if (e && e.codice === "limite") { const sec = Math.min(300, Math.max(45, e.sec || 60)); ttsSospesaFino = Date.now() + sec * 1000; hint.textContent = "Troppe frasi di fila per la voce di Gemini: per " + Math.round(sec) + " secondi parlo con la voce del telefono, poi torna Gemini."; }
     else { if (e && e.codice === "chiave") ttsSospesaFino = Date.now() + 60 * 60000; else if (++ttsFalliti >= 2) { ttsSospesaFino = Date.now() + 10 * 60000; ttsFalliti = 0; }
       hint.textContent = "La voce di Gemini non risponde" + (ultimoErroreTts ? " (" + ultimoErroreTts + ")" : "") + ": parlo con la voce del telefono."; }
     lm("voce di Gemini non risponde: " + ((e && e.codice === "lenta") ? "nessun audio in 9 secondi" : (ultimoErroreTts || (e && e.codice) || "errore")));
