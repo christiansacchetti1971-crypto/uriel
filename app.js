@@ -357,10 +357,14 @@ function suonaLettore(blob, durata, finito) {
     lettore.onended = fine;
     lettore.onerror = () => { if (!inLettore) return; fine(); };
     lettore.src = url; inLettore = true;
+    let deciso = false;
+    const partito = () => { if (deciso) return; deciso = true; clearTimeout(attesa); guardia = setTimeout(fine, durata * 1000 + 4000); ok(true); };   /* se iOS non avvisa la fine, vado avanti lo stesso */
+    const fallito = () => { if (deciso) return; deciso = true; clearTimeout(attesa); chiuso = true; inLettore = false; lettore.onended = lettore.onerror = null; try { lettore.pause(); } catch (e) {} URL.revokeObjectURL(url); ok(false); };
+    /* su iPhone play() a volte non risponde mai né sì né no: dopo 2,5 secondi lo considero bloccato */
+    const attesa = setTimeout(fallito, 2500);
+    lettore.onplaying = () => { lettore.onplaying = null; partito(); };
     const p = lettore.play();
-    const partito = () => { guardia = setTimeout(fine, durata * 1000 + 4000); ok(true); };   /* se iOS non avvisa la fine, vado avanti lo stesso */
-    if (p && p.then) p.then(partito, () => { chiuso = true; inLettore = false; lettore.onended = lettore.onerror = null; URL.revokeObjectURL(url); ok(false); });
-    else partito();
+    if (p && p.then) p.then(partito, fallito);
   });
 }
 function usaVoceGemini() {
@@ -475,13 +479,16 @@ async function prossimaGemini() {
   let buf;
   let wavGemini = null;
   let a0 = null;
-  try { const a = await blocco.p; a0 = a; try { wavGemini = wavDaGemini(a.b64, a.mime); } catch (e) { buf = await bufferAudio(a.b64, a.mime); } ttsFalliti = 0; }
+  /* se Google non manda l'audio entro 9 secondi, questa frase la dice la voce del telefono: mai restare muti */
+  try { const a = await Promise.race([blocco.p, new Promise((_, ko) => setTimeout(() => ko({ codice: "lenta" }), 9000))]); a0 = a; try { wavGemini = wavDaGemini(a.b64, a.mime); } catch (e) { buf = await bufferAudio(a.b64, a.mime); } ttsFalliti = 0; }
   catch (e) {
     if (fermaVoce || (e && e.name === "AbortError")) { parlando = false; luce(false); return; }
     if (e && e.codice === "limite") { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce del telefono."; }
     else { if (e && e.codice === "chiave") ttsSospesaFino = Date.now() + 60 * 60000; else if (++ttsFalliti >= 2) { ttsSospesaFino = Date.now() + 10 * 60000; ttsFalliti = 0; }
       hint.textContent = "La voce di Gemini non risponde" + (ultimoErroreTts ? " (" + ultimoErroreTts + ")" : "") + ": parlo con la voce del telefono."; }
-    lm("voce di Gemini non risponde: " + (ultimoErroreTts || (e && e.codice) || "errore"));
+    lm("voce di Gemini non risponde: " + ((e && e.codice === "lenta") ? "nessun audio in 9 secondi" : (ultimoErroreTts || (e && e.codice) || "errore")));
+    /* il resto di questa risposta lo dice subito la voce del telefono (prima riprovava Gemini a ogni frase e restava muto) */
+    ttsSospesaFino = Math.max(ttsSospesaFino, Date.now() + (e && e.codice === "lenta" ? 120000 : 30000));
     codaVoce.unshift(blocco.testo); prossimaFrase(); return;   /* questo pezzo lo dice la voce (maschile) del telefono */
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
