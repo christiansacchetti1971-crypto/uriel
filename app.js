@@ -2752,3 +2752,48 @@ document.addEventListener("visibilitychange", () => {
   if (inCache) caricaModello(cfg.model, false);
   else if (!cfg.gkey) apriSetup();
 })();
+
+/* ---------- TEST AUDIO COMPLETO: prova tutti i modi di parlare, uno dopo l'altro ----------
+   Ogni modo dice un numero diverso: chi ascolta dice quali numeri ha sentito, e si usa quello. */
+async function testAudioCompleto() {
+  zittisci(); fermaVoce = false; sbloccaLettore();
+  const righe = [], scrivi = t => { righe.push(t); hint.textContent = righe.join(" · "); };
+  const pausa = ms => new Promise(ok => setTimeout(ok, ms));
+  const conTempo = (p, ms) => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko(new Error("nessuna risposta")), ms))]);
+  scrivi("Test audio: ascolta i numeri");
+  /* 1: Luca dell'app iPhone */
+  try {
+    if (window.urielNativoParla) { await conTempo(window.urielNativoParla("Uno", { velocita: 0.47, tono: 1 }), 8000); scrivi("1 ok"); }
+    else scrivi("1 assente (app vecchia)");
+  } catch (e) { scrivi("1 errore " + String(e && e.message || e).slice(0, 30)); }
+  await pausa(700);
+  /* 2: voce del telefono dal browser */
+  try {
+    if (!synth) throw new Error("assente");
+    const v = voceScelta(); const u = new SpeechSynthesisUtterance("Due"); if (v) u.voice = v; u.lang = "it-IT"; u.volume = 1;
+    await conTempo(new Promise((ok, ko) => { u.onend = ok; u.onerror = e => ko(new Error(e.error || "errore")); synth.speak(u); }), 6000);
+    scrivi("2 ok (" + (v ? v.name : "nessuna voce maschile") + ")");
+  } catch (e) { try { synth && synth.cancel(); } catch (x) {} scrivi("2 " + String(e && e.message || e).slice(0, 30)); }
+  await pausa(700);
+  /* 3, 4, 5: Diego, in tre modi diversi */
+  if (!/^https:\/\//.test(cfg.diegoUrl || "")) { scrivi("3-5 manca indirizzo Diego"); return; }
+  const prendi = async t => { const r = await conTempo(fetch(cfg.diegoUrl.replace(/\/+$/, "") + "/?t=" + encodeURIComponent(t) + "&r=0&p=0"), 15000); if (!r.ok) throw new Error("Worker " + r.status); const b = await r.blob(); if (!b.size) throw new Error("vuoto"); return new Blob([b], { type: "audio/mpeg" }); };
+  const suonaSrc = src => conTempo(new Promise((ok, ko) => { const a = new Audio(); a.setAttribute("playsinline", ""); a.onended = ok; a.onerror = () => ko(new Error("non leggibile")); a.src = src; const p = a.play(); if (p && p.catch) p.catch(e => ko(new Error(e.name || "bloccato"))); }), 10000);
+  try { const b = await prendi("Tre"); const u = URL.createObjectURL(b); await suonaSrc(u); URL.revokeObjectURL(u); scrivi("3 ok"); } catch (e) { scrivi("3 " + String(e && e.message || e).slice(0, 30)); }
+  await pausa(700);
+  try {
+    const b = await prendi("Quattro"); const ctx = contestoAudio(); if (!ctx) throw new Error("assente");
+    if (ctx.state !== "running") { try { await conTempo(ctx.resume(), 1500); } catch (x) {} }
+    const ab = await b.arrayBuffer(); const buf = await new Promise((ok, ko) => ctx.decodeAudioData(ab, ok, ko));
+    await conTempo(new Promise(ok => { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination); s.onended = ok; s.start(); }), 10000);
+    scrivi("4 ok (" + ctx.state + ")");
+  } catch (e) { scrivi("4 " + String(e && e.message || e).slice(0, 30)); }
+  await pausa(700);
+  try {
+    const b = await prendi("Cinque");
+    const du = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("lettura")); r.readAsDataURL(b); });
+    await suonaSrc(du); scrivi("5 ok");
+  } catch (e) { scrivi("5 " + String(e && e.message || e).slice(0, 30)); }
+  scrivi("fine: dimmi quali numeri hai sentito");
+}
+$("testaudio").addEventListener("click", () => { testAudioCompleto(); });
