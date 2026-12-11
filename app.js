@@ -2374,7 +2374,7 @@ async function chiedi(testo) {
   go("think", "Uriel ci pensa…");
   /* idee, mail e libri: li gestisce il Quaderno */
   try {
-    const q = await mazzoVoce(testo) || await scrittura(testo, online) || await youtubeVoce(testo) || await mappeVoce(testo);
+    const q = numerologiaVoce(testo) || await mazzoVoce(testo) || await scrittura(testo, online) || await youtubeVoce(testo) || await mappeVoce(testo);
     if (q) {
       reply.textContent = q.mostra || q.dici;
       if (cfg.speak) { go("speak", ""); for (const f of frasi(q.dici)) diciFrase(f); }
@@ -2727,7 +2727,8 @@ function salutaEAscolta() {
   lm("apertura: saluto e ascolto senza tocco");
   conv = cfg.hands; nienteSentito = 0;
   const ascolta = () => { if (!ascolto && !busy && (phase === "speak" || phase === "idle" || phase === "sleep")) { if (!avviaAscolto()) go("idle", "Tocca la nuvola per parlare."); } };
-  if (cfg.speak) { go("speak", ""); diciFrase("Ciao Christian."); attendiVoce().then(() => setTimeout(ascolta, 350)); }
+  const gn = giornataDaDire(); if (gn) reply.textContent = gn.mostra;
+  if (cfg.speak) { go("speak", ""); diciFrase("Ciao Christian."); if (gn) for (const f of frasi(gn.dici)) diciFrase(f); attendiVoce().then(() => setTimeout(ascolta, 350)); }
   else ascolta();
 }
 let nascostoDa = 0;
@@ -2806,3 +2807,138 @@ async function testAudioCompleto() {
   scrivi("fine: dimmi quali numeri hai sentito");
 }
 $("testaudio").addEventListener("click", () => { testAudioCompleto(); });
+
+/* ---------- NUMEROLOGIA ANTICA: calcolata nel telefono, risposta immediata ----------
+   Metodo pitagorico (sentiero di vita, destino, anima, personalità, anno personale)
+   e metodo caldeo (il più antico, di Babilonia). Nessuna attesa: niente intelligenza artificiale.
+   Per approfondire, la domanda successiva va a Uriel come sempre (i numeri restano nella storia). */
+let attesaNumerologia = false;
+const MESI_NUM = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+const SIGNIF_NUM = {
+  1: "l'inizio e la volontà: chi apre strade nuove, guida e decide da sé. L'ombra è l'orgoglio e il voler fare tutto da solo",
+  2: "l'unione e l'ascolto: chi crea armonia, media e sente gli altri. L'ombra è l'insicurezza e il dipendere dal giudizio altrui",
+  3: "la parola e la creatività: chi comunica, ispira e porta gioia. L'ombra è disperdersi in mille cose",
+  4: "la costruzione e la terra: chi è solido, paziente e affidabile. L'ombra è la rigidità",
+  5: "la libertà e il movimento: chi ama il cambiamento, i viaggi e l'esperienza. L'ombra è l'irrequietezza",
+  6: "l'amore e la cura: chi protegge la famiglia e cerca bellezza e giustizia. L'ombra è caricarsi dei pesi degli altri",
+  7: "la ricerca interiore: chi studia, medita e cerca la verità nascosta. L'ombra è chiudersi in solitudine",
+  8: "la forza e la realizzazione: chi sa governare il mondo materiale e il denaro. L'ombra è la durezza",
+  9: "il compimento e la compassione: chi chiude i cicli e serve qualcosa di più grande. L'ombra è non saper lasciare andare",
+  11: "numero maestro dell'intuizione: un canale tra visibile e invisibile, ispirato e sensibile. L'ombra è la tensione nervosa",
+  22: "numero maestro del costruttore: chi trasforma grandi visioni in opere concrete. L'ombra è la paura di non esserne all'altezza",
+  33: "numero maestro del maestro guaritore: amore che insegna e consola. L'ombra è il sacrificio di sé"
+};
+const PITAGORA = { a:1,j:1,s:1, b:2,k:2,t:2, c:3,l:3,u:3, d:4,m:4,v:4, e:5,n:5,w:5, f:6,o:6,x:6, g:7,p:7,y:7, h:8,q:8,z:8, i:9,r:9 };
+const CALDEO = { a:1,i:1,j:1,q:1,y:1, b:2,k:2,r:2, c:3,g:3,l:3,s:3, d:4,m:4,t:4, e:5,h:5,n:5,x:5, u:6,v:6,w:6, o:7,z:7, f:8,p:8 };
+function riduciNum(n, maestri = true) { while (n > 9 && !(maestri && (n === 11 || n === 22 || n === 33))) n = String(n).split("").reduce((a, c) => a + +c, 0); return n; }
+const soloLettere = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+function dataNelTesto(t) {
+  let m = t.match(/\b(\d{1,2})\s*[\/\.\-]\s*(\d{1,2})\s*[\/\.\-]\s*(\d{4}|\d{2})\b/);
+  if (m) { let y = +m[3]; if (y < 100) y += y > (new Date().getFullYear() % 100) ? 1900 : 2000; return { g: +m[1], m: +m[2], a: y }; }
+  m = t.toLowerCase().match(/\b(\d{1,2}|primo)\s*(?:°|º)?\s*(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\s+(?:del\s+)?(\d{4})\b/);
+  if (m) return { g: m[1] === "primo" ? 1 : +m[1], m: MESI_NUM.indexOf(m[2]) + 1, a: +m[3] };
+  return null;
+}
+function nomeNelTesto(t) {
+  const pulito = t.replace(/\b\d[\d\s\/\.\-]*\b/g, " ").replace(new RegExp("\\b(" + MESI_NUM.join("|") + ")\\b", "gi"), " ");
+  let m = pulito.match(/\b(?:mi chiamo|chiamo|nome è|nome e|si chiama|di nome)\s+([\p{L}']+(?:\s+[\p{L}']+){0,3})/iu);
+  if (!m) m = pulito.match(/\b(?:di|per|a)\s+((?:\p{Lu}[\p{L}']+)(?:\s+\p{Lu}[\p{L}']+){0,3})/u);
+  if (!m) return "";
+  return m[1].split(/\s+/).filter(w => !/^(nato|nata|nati|il|del|e|ed|la|mia|mio|numerologia|antica|nascita|data|sono)$/i.test(w)).join(" ").trim();
+}
+function calcolaNumerologia(nome, d) {
+  const ris = {};
+  if (d) {
+    ris.vita = riduciNum(riduciNum(d.g) + riduciNum(d.m) + riduciNum(d.a));
+    ris.giorno = riduciNum(d.g);
+    ris.anno = riduciNum(riduciNum(d.g, false) + riduciNum(d.m, false) + riduciNum(new Date().getFullYear(), false), false);
+  }
+  const l = soloLettere(nome || "");
+  if (l) {
+    const somma = (tab, f) => [...l].filter(f).reduce((a, c) => a + (tab[c] || 0), 0);
+    const voc = c => "aeiou".includes(c);
+    ris.destino = riduciNum(somma(PITAGORA, () => true));
+    ris.anima = riduciNum(somma(PITAGORA, voc));
+    ris.personalita = riduciNum(somma(PITAGORA, c => !voc(c)));
+    ris.caldeoComposto = somma(CALDEO, () => true);
+    ris.caldeo = riduciNum(ris.caldeoComposto, false);
+  }
+  return ris;
+}
+const artN = n => (n === 1 || n === 8 || n === 11 ? "l'" : "il ") + n;
+const breveNum = n => SIGNIF_NUM[n].split(":")[0];
+function numerologiaVoce(testo) {
+  const t = testo || "";
+  if (/attitudine|(giornata|oggi).{0,30}numerolog|numerolog.{0,30}(oggi|giornata)|giorno personale|com'è la mia giornata|come sarà (la mia giornata|oggi)/i.test(t)) {
+    const g = giornataNumerologica(); if (g) return g;
+    attesaNumerologia = true;
+    return { dici: "Per darti l'attitudine di ogni giorno mi serve la tua data di nascita. Dimmela una volta, per esempio dodici marzo millenovecentosettantuno, e la ricordo io." };
+  }
+  const chiede = /numerolog|numero del destino|sentiero di vita|numeri? (?:della mia|di) (?:nascita|nome)/i.test(t);
+  if (!chiede && !(attesaNumerologia && (dataNelTesto(t) || nomeNelTesto(t) || /mi chiamo/i.test(t)))) return null;
+  if (chiede && /(approfond|spiega|cosa signific|perch)/i.test(t) && hist.some(h => /NUMEROLOGIA/.test(h.content || ""))) return null;   /* approfondire: risponde Uriel */
+  const per_me = /\b(mia|mio|me)\b/i.test(t) || attesaNumerologia;
+  let d = dataNelTesto(t), nome = nomeNelTesto(t);
+  if (per_me && !nome && cfg.numNome) nome = cfg.numNome;
+  if (per_me && !d) d = datiNascita();
+  if (per_me && /^christian$/i.test(nome || "")) nome = "Christian Sacchetti";
+  if (per_me && !nome) { const mm = (cfg.me || "").match(/mi chiamo\s+([\p{L}']+(?:\s+\p{Lu}[\p{L}']+){0,3})/iu); if (mm) nome = /^christian$/i.test(mm[1]) ? "Christian Sacchetti" : mm[1]; }
+  if (!nome && !d) {
+    attesaNumerologia = true;
+    return { dici: "Per la numerologia dimmi il tuo nome completo, nome e cognome, e la data di nascita, per esempio dodici marzo millenovecentosettantuno." };
+  }
+  attesaNumerologia = false;
+  if (per_me) { if (nome) cfg.numNome = nome; if (d) cfg.numData = d; salva(); }
+  const r = calcolaNumerologia(nome, d);
+  const parti = [], righe = ["NUMEROLOGIA ANTICA" + (nome ? " di " + nome : "") + (d ? ", nato il " + d.g + " " + MESI_NUM[d.m - 1] + " " + d.a : "")];
+  if (d) {
+    parti.push("Il tuo sentiero di vita è " + artN(r.vita) + ", " + SIGNIF_NUM[r.vita] + ".");
+    righe.push("Sentiero di vita: " + r.vita + " — " + SIGNIF_NUM[r.vita], "Numero del giorno: " + r.giorno + " — " + breveNum(r.giorno), "Anno personale " + new Date().getFullYear() + ": " + r.anno + " — " + breveNum(r.anno));
+  }
+  if (nome) {
+    parti.push("Il numero del destino, dal nome, è " + artN(r.destino) + ": " + breveNum(r.destino) + ". L'anima, dalle vocali, è " + artN(r.anima) + ", " + breveNum(r.anima) + ". La personalità, dalle consonanti, è " + artN(r.personalita) + ".");
+    parti.push("Con il metodo caldeo, il più antico, il nome vale " + r.caldeoComposto + ", che si riduce " + (r.caldeo === 1 || r.caldeo === 8 ? "all'" : "al ") + r.caldeo + ": " + breveNum(r.caldeo) + ".");
+    righe.push("Destino (nome, pitagorico): " + r.destino + " — " + SIGNIF_NUM[r.destino], "Anima (vocali): " + r.anima + " — " + breveNum(r.anima), "Personalità (consonanti): " + r.personalita + " — " + breveNum(r.personalita), "Metodo caldeo: " + r.caldeoComposto + " → " + r.caldeo + " — " + breveNum(r.caldeo));
+  }
+  if (d) parti.push("Quest'anno sei nel tuo anno personale, " + artN(r.anno) + ", " + breveNum(r.anno) + ".");
+  if (!nome) parti.push("Se mi dici anche nome e cognome, calcolo il numero del destino.");
+  if (!d) parti.push("Se mi dici anche la data di nascita, calcolo il sentiero di vita.");
+  parti.push("Vuoi che approfondisca uno di questi numeri?");
+  return { dici: parti.join(" "), mostra: righe.join("\n") + "\n\n" + parti.slice(-1)[0] };
+}
+
+/* ---------- GIORNATA NUMEROLOGICA: l'attitudine di ogni giorno dalla data di nascita di Christian ---------- */
+const GIORNO_NUM = {
+  1: "giorno di inizi. Buono per prendere una decisione, cominciare qualcosa di nuovo e fare il primo passo senza aspettare gli altri",
+  2: "giorno di ascolto e di accordi. Meglio collaborare che imporsi: una parola gentile oggi apre più porte della fretta",
+  3: "giorno di parola e creatività. Buono per comunicare, scrivere, incontrare persone e lasciare spazio alla leggerezza",
+  4: "giorno di lavoro concreto. Metti ordine, sistema le cose pratiche e porta avanti un passo alla volta quello che hai iniziato",
+  5: "giorno di movimento e di cambiamento. Resta flessibile, accogli gli imprevisti e concediti un po' di libertà",
+  6: "giorno di cura e di affetti. Dedica tempo alla famiglia e alle persone care, e cerca armonia in casa e nei rapporti",
+  7: "giorno di riflessione. Rallenta, ascolta la tua intuizione, studia o medita: le risposte oggi arrivano dal silenzio",
+  8: "giorno di forza e di risultati. Buono per il lavoro, i soldi e le decisioni importanti: agisci con fermezza ma con giustizia",
+  9: "giorno di chiusura e di compassione. Porta a termine, lascia andare quello che non serve più e fai un gesto generoso",
+  11: "giorno maestro di intuizione. Fidati dei segnali e delle sensazioni sottili, ma proteggi la tua calma",
+  22: "giorno maestro del costruttore. Puoi dare forma concreta a un progetto grande: pensa in grande e agisci con metodo"
+};
+function datiNascita() {
+  if (cfg.numData) return cfg.numData;
+  const d = dataNelTesto(cfg.me || ""); if (d) { cfg.numData = d; salva(); }
+  return d;
+}
+function giornataNumerologica() {
+  const d = datiNascita(); if (!d) return null;
+  const oggi = new Date();
+  const annoP = riduciNum(riduciNum(d.g, false) + riduciNum(d.m, false) + riduciNum(oggi.getFullYear(), false), false);
+  const meseP = riduciNum(annoP + riduciNum(oggi.getMonth() + 1, false), false);
+  let giornoP = riduciNum(meseP + riduciNum(oggi.getDate(), false) + 0, true);
+  if (giornoP === 33) giornoP = 6;
+  const testo = "Oggi per la numerologia il tuo giorno personale è " + artN(giornoP) + ": " + GIORNO_NUM[giornoP] + ".";
+  return { dici: testo, mostra: "GIORNATA NUMEROLOGICA · " + oggi.toLocaleDateString("it-IT") + "\nGiorno personale " + giornoP + " (mese personale " + meseP + ", anno personale " + annoP + ")\n" + GIORNO_NUM[giornoP] + "." };
+}
+/* la prima apertura di ogni giorno, il saluto contiene anche l'attitudine della giornata */
+function giornataDaDire() {
+  if (cfg.numGiornoDetto === oggiISO()) return null;
+  const g = giornataNumerologica(); if (!g) return null;
+  cfg.numGiornoDetto = oggiISO(); salva(); return g;
+}
