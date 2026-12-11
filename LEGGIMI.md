@@ -147,6 +147,9 @@ calma 0,94. Su iPhone un tono diverso da 1 (anche 0,97) rende la voce metallica.
 Rapidità: Gemini usa la ricerca Google solo quando la domanda chiede dati aggiornati (notizie, meteo,
 prezzi, orari, risultati, "oggi", "adesso", "cerca…"), perché la ricerca fa aspettare anche 20-30 secondi.
 Per le altre domande risponde subito. La posizione GPS si aggiunge alla domanda solo se arriva entro 4 secondi.
+Microfono: l'attesa di fine frase (1,3 secondi) riparte solo quando il testo riconosciuto cambia davvero.
+Prima l'iPhone rimandava di continuo lo stesso testo e il microfono restava aperto fino a 40 secondi.
+Nel registro delle impostazioni ci sono i tempi: quando arriva il primo testo di Gemini e quando parte la voce.
 Non cambia mai da sola e la riserva è solo maschile.
 In Impostazioni › Voce di Uriel si può scegliere la voce di Gemini (solo con internet).
 

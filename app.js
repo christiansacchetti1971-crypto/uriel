@@ -522,6 +522,7 @@ function prossimaFrase() {
   u.onstart = () => {
     partita = true; riprovata = false; hint.textContent = hint.textContent.startsWith("Il telefono ha bloccato") ? "" : hint.textContent;
     if (v) vociPartite.add(idVoce(v));
+    if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce parte (" + (v ? nomeQualita(v) : "predefinita") + ", tono " + u.pitch + ") dopo " + secDa(tDomanda)); }
     if (soloStaVolta) {
       soloStaVolta = false;
       if (cfg.voice && (cfg.voice === ultimaFallita || (voceCache && idVoce(voceCache) === ultimaFallita))) {
@@ -559,7 +560,11 @@ function preparaAscolto() {
     for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
     finale = fin; parziale = tmp;
     const t = (finale + " " + parziale).trim();
-    if (t) { if (!rec._sentito) { rec._sentito = 1; lm("sento parole"); } said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, SILENZIO_MS); }
+    /* RITARDO: l'iPhone continua a mandare risultati anche quando hai finito di parlare (lo stesso testo ripetuto,
+       rumore dell'auto, radio). Prima ogni risultato faceva ripartire l'attesa e il microfono restava aperto fino
+       a 40 secondi. Ora l'attesa riparte solo se il testo è davvero cambiato. */
+    const chiave = t.toLowerCase().replace(/[^a-zà-ü0-9]+/g, " ").trim();   /* maiuscole e punteggiatura ritoccate non contano */
+    if (t && chiave !== rec._ultimo) { rec._ultimo = chiave; if (!rec._sentito) { rec._sentito = 1; lm("sento parole"); } said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, SILENZIO_MS); }
   };
   rec.onerror = e => { lm("errore " + e.error);
     if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; micOk = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti. Attivali in Impostazioni › App › Safari › Microfono e in Impostazioni › Privacy › Riconoscimento vocale, oppure usa il microfono della tastiera."; }
@@ -614,7 +619,7 @@ async function permessoMicrofono() {
 function avviaAscolto() {
   if (!rec) return false;
   modoAudio("play-and-record");
-  try { rec._sentito = 0; rec.start(); lm("avvio ascolto"); return true; } catch (e) { lm("avvio fallito " + (e && e.name)); return false; }
+  try { rec._sentito = 0; rec._ultimo = ""; rec.start(); lm("avvio ascolto"); return true; } catch (e) { lm("avvio fallito " + (e && e.name)); return false; }
 }
 
 /* ---------- CONVERSAZIONE NATURALE A MANI LIBERE (Silero VAD) ----------
@@ -869,7 +874,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
           if (c?.finishReason) fine = c.finishReason;
           if (j.promptFeedback?.blockReason) fine = "bloccata: " + j.promptFeedback.blockReason;
           const pezzo = (c?.content?.parts || []).map(x => x.thought ? "" : (x.text || "")).join("");
-          if (pezzo) { testo += pezzo; onText(testo); }
+          if (pezzo) { if (!testo && tDomanda) lm("primo testo da " + modello + (conRicerca ? " con ricerca" : "") + " dopo " + secDa(tDomanda)); testo += pezzo; onText(testo); }
           for (const g of c?.groundingMetadata?.groundingChunks || []) if (g.web?.uri) fonti.set(g.web.uri, g.web.title || g.web.uri);
         }
         if (testo) clearTimeout(timer);   /* la risposta è partita: niente più limite di tempo */
@@ -2055,6 +2060,9 @@ async function mazzoVoce(testo) {
 $("quad").addEventListener("click", apriQuaderno); $("qclose").addEventListener("click", chiudiQuaderno);
 qpanel.addEventListener("click", e => { if (e.target === qpanel) chiudiQuaderno(); });
 
+/* tempi nel registro (Impostazioni): quanto ci mettono il cervello e la voce, per capire dove si perde tempo */
+let tDomanda = 0, primaVoceDetta = false;
+const secDa = t => ((Date.now() - t) / 1000).toFixed(1) + "s";
 async function chiedi(testo) {
   testo = (testo || "").trim();
   if (!testo || busy) return;
@@ -2065,7 +2073,7 @@ async function chiedi(testo) {
     apriSetup(); return;
   }
   const online = usaGemini();
-  busy = true; send.disabled = true; zittisci();
+  busy = true; send.disabled = true; zittisci(); tDomanda = Date.now(); primaVoceDetta = false;
   said.textContent = "Tu: " + testo; reply.textContent = ""; src.textContent = "";
   const carteDiPrima = boxCarte && !boxCarte.hidden;
   go("think", "Uriel ci pensa…");
