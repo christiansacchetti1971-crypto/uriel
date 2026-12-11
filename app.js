@@ -398,7 +398,7 @@ async function sintetizzaDiego(testo) {
   /* Diego è già una voce naturale: tono mai alterato (sennò diventa strana), velocità solo un filo */
   const r = Math.max(-12, Math.min(8, Math.round(((+cfg.rate || 1) - 1) * 100))), p = 0;
   const u = cfg.diegoUrl.replace(/\/+$/, "") + "/?t=" + encodeURIComponent(pulisciPerDiego(testo)) + "&r=" + r + "&p=" + p;
-  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 9000);
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 15000);
   try {
     const res = await fetch(u, { signal: ctrl.signal });
     if (!res.ok) throw new Error((await res.text()).slice(0, 120) || ("errore " + res.status));
