@@ -440,14 +440,22 @@ async function leggiLimite(r, m) {
   let msg = "", sec = 0;
   try { const j = await r.clone().json(); msg = j.error?.message || ""; const rd = (j.error?.details || []).find(d => d.retryDelay); if (rd) sec = parseFloat(rd.retryDelay) || 0; } catch (e) {}
   const giorno = /per[ _-]?day|daily|giornalier/i.test(msg);
+  if (giorno) segnaEsaurito(m);
   ultimoErroreTts = m + ": limite " + (giorno ? "del giorno" : "al minuto") + " (429)";
   return { giorno, sec };
 }
+/* modelli della voce già finiti oggi (si saltano fino a domani) e modelli che Google non conosce (si saltano fino alla
+   prossima apertura): così ogni frase va subito a un modello che funziona invece di riprovare quelli esauriti */
+const ttsInesistenti = new Set();
+const ttsEsauritiOggi = () => cfg.ttsEsauriti && cfg.ttsEsauriti.giorno === oggiISO() ? cfg.ttsEsauriti.modelli : [];
+function segnaEsaurito(m) { const l = ttsEsauritiOggi(); if (!l.includes(m)) { cfg.ttsEsauriti = { giorno: oggiISO(), modelli: [...l, m] }; salva(); } }
 async function sintetizza(testo, signal) {
   const limiti = [];
   const voce = cfg.voceGemini || "Charon";
   const h = { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey };
-  const modelli = cfg.ttsModello ? [cfg.ttsModello, ...MODELLI_TTS.filter(m => m !== cfg.ttsModello)] : MODELLI_TTS;
+  const tutti = cfg.ttsModello ? [cfg.ttsModello, ...MODELLI_TTS.filter(m => m !== cfg.ttsModello)] : MODELLI_TTS;
+  const modelli = tutti.filter(m => !ttsEsauritiOggi().includes(m) && !ttsInesistenti.has(m));
+  if (!modelli.length) { ultimoErroreTts = "tutti i modelli della voce hanno finito le frasi gratuite di oggi"; throw { codice: "limite", giorno: true, sec: 0 }; }
   for (const m of modelli) {
     /* formato nuovo (interactions); se l'ultima volta ha funzionato il classico, salto questa richiesta (meno attesa) */
     let r = cfg.ttsFormato === "classico" && m === cfg.ttsModello ? { ok: false, status: 0, saltato: true } : await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", { method: "POST", signal, headers: h, body: JSON.stringify({
@@ -466,6 +474,7 @@ async function sintetizza(testo, signal) {
       contents: [{ role: "user", parts: [{ text: "Leggi con voce maschile profonda, calma e rilassante, come un angelo: " + testo }] }],
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voce } } } } }) });
     if (r.status === 429) { limiti.push(await leggiLimite(r, m)); continue; }
+    if (r.status === 404) ttsInesistenti.add(m);   /* Google non conosce questo modello */
     if (!r.ok) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
     if (r.ok) {
       const j = await r.json(); const p = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data); const d = p && (p.inlineData || p.inline_data);
