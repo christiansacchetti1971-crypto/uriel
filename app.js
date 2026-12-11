@@ -384,11 +384,21 @@ function usaVoceGemini() {
    Passa da un piccolo Worker gratuito di Cloudflare (diego-worker.js, guida in diego.html).
    Serve internet; senza, o se non risponde, la frase la dice la voce del telefono. */
 let diegoSospesoFino = 0, pezzoDiego = null;
+/* controlla che sul Worker di Cloudflare ci sia il codice nuovo (quello vecchio parla con voce femminile) */
+async function controllaWorkerDiego() {
+  if (cfg.motoreVoce !== "diego" || !/^https:\/\//.test(cfg.diegoUrl || "") || !navigator.onLine) return;
+  try {
+    const t = await (await fetch(cfg.diegoUrl.replace(/\/+$/, "") + "/", { cache: "no-store" })).text();
+    if (!/versione 2/.test(t)) hint.textContent = "Il Worker di Diego su Cloudflare ha ancora il codice vecchio (voce femminile): apri diego.html, copia il codice e incollalo nel Worker con Deploy.";
+  } catch (e) { hint.textContent = "Il Worker di Diego non risponde: controlla l'indirizzo nelle impostazioni."; }
+}
+setTimeout(() => { try { controllaWorkerDiego(); } catch (e) {} }, 4000);
 function usaVoceDiego() { return cfg.motoreVoce === "diego" && /^https:\/\//.test(cfg.diegoUrl || "") && navigator.onLine && Date.now() > diegoSospesoFino; }
 async function sintetizzaDiego(testo) {
-  const r = Math.round(((+cfg.rate || 1) - 1) * 100), p = Math.round(((+cfg.pitch || 1) - 1) * 50);
-  const u = cfg.diegoUrl.replace(/\/+$/, "") + "/?t=" + encodeURIComponent(testo) + "&r=" + r + "&p=" + p;
-  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);
+  /* Diego è già una voce naturale: tono mai alterato (sennò diventa strana), velocità solo un filo */
+  const r = Math.max(-12, Math.min(8, Math.round(((+cfg.rate || 1) - 1) * 100))), p = 0;
+  const u = cfg.diegoUrl.replace(/\/+$/, "") + "/?t=" + encodeURIComponent(pulisciPerDiego(testo)) + "&r=" + r + "&p=" + p;
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 9000);
   try {
     const res = await fetch(u, { signal: ctrl.signal });
     if (!res.ok) throw new Error((await res.text()).slice(0, 120) || ("errore " + res.status));
@@ -409,18 +419,27 @@ async function suonaDiegoAudioContext(blob) {
     sorgente.start(); return true;
   } catch (e) { lm("voce Diego: audio non leggibile (" + String(e && e.message || e).slice(0, 60) + ")"); return false; }
 }
+/* toglie quello che una voce non deve leggere: asterischi, cancelletti, link, emoji */
+function pulisciPerDiego(t) {
+  return String(t).replace(/https?:\/\/\S+/g, "").replace(/[*_#`~>|\[\]{}]/g, " ")
+    .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/\s+/g, " ").trim() || "…";
+}
 function bloccoDiego(primo) {
   let t = codaVoce.shift() || "";
+  /* il primo pezzo corto, così Diego parte prima */
+  if (primo && t.length > 160) { const i = Math.max(t.lastIndexOf(", ", 140), t.lastIndexOf(" ", 140)); if (i > 40) { codaVoce.unshift(t.slice(i + 1).trim()); t = t.slice(0, i + 1).trim(); } }
   if (!primo) while (codaVoce.length && t.length + codaVoce[0].length < 400) t += " " + codaVoce.shift();
   const b = { testo: t, p: sintetizzaDiego(t) }; b.p.catch(() => {}); return b;
 }
 async function prossimaDiego() {
   parlando = true; luce(true);
   const blocco = pezzoDiego || bloccoDiego(!primaVoceDetta); pezzoDiego = null;
+  if (codaVoce.length) pezzoDiego = bloccoDiego(false);   /* preparo subito anche il pezzo dopo, mentre aspetto */
   let a;
   try { a = await blocco.p; }
   catch (e) {
     if (fermaVoce) { parlando = false; luce(false); return; }
+    if (pezzoDiego) { codaVoce.unshift(pezzoDiego.testo); pezzoDiego = null; }
     lm("voce Diego non risponde: " + String(e && e.message || e).slice(0, 80));
     hint.textContent = "La voce Diego non risponde (" + String(e && e.name === "AbortError" ? "troppo lenta" : (e && e.message || e)).slice(0, 80) + "): per un minuto parlo con la voce del telefono.";
     diegoSospesoFino = Date.now() + 60000; codaVoce.unshift(blocco.testo); prossimaFrase(); return;
@@ -438,7 +457,7 @@ async function prossimaDiego() {
     daSbloccare = [blocco.testo, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
   }
   if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce Diego parte dopo " + secDa(tDomanda)); }
-  if (codaVoce.length) pezzoDiego = bloccoDiego(false);   /* preparo già il pezzo dopo */
+  if (!pezzoDiego && codaVoce.length) pezzoDiego = bloccoDiego(false);   /* preparo già il pezzo dopo */
 }
 /* ---------- VOCE NEURALE PIPER: open source, gira tutta nel telefono ----------
    Motore Piper TTS Web (ONNX Runtime Web + WebAssembly). L'unica voce italiana
@@ -2613,7 +2632,7 @@ function chiudiP() { panel.classList.remove("open"); }
 $("gear").addEventListener("click", apriP); $("close").addEventListener("click", chiudiP);
 panel.addEventListener("click", e => { if (e.target === panel) chiudiP(); });
 addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
-$("test").addEventListener("click", () => { primeVoce(); sbloccaLettore(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.diegoUrl = $("diegourl").value.trim(); diegoSospesoFino = 0; cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
+$("test").addEventListener("click", () => { primeVoce(); sbloccaLettore(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.diegoUrl = $("diegourl").value.trim(); diegoSospesoFino = 0; setTimeout(controllaWorkerDiego, 6000); cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("whisperdl").addEventListener("click", async () => {
   if (!navigator.onLine) { $("whisperst").textContent = "Serve internet per scaricarlo."; return; }
   $("whisperdl").disabled = true; $("whisperst").textContent = "Scarico Whisper…";
