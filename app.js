@@ -621,7 +621,7 @@ function chiediVoceNativa() {
     const t = setTimeout(() => { if (!voceNativa && n === tentativiNativa && tentativiNativa < 4) { lm("voce dell'iPhone: nessuna risposta, riprovo"); chiediVoceNativa(); } }, 2000);
     window.urielNativoVoce().then(r => {
       clearTimeout(t);
-      voceNativa = (r && r.voce) || null; nativaSenzaMaschile = !voceNativa;
+      voceNativa = (r && r.voce) || null; nativaSenzaMaschile = !voceNativa; try { scriviStatoLuca(); if (panel.classList.contains("open")) riempiVoci(); } catch (e) {}
       lm("voce dell'iPhone: " + (voceNativa ? voceNativa.nome + (voceNativa.qualita ? " " + voceNativa.qualita : "") : "nessuna voce maschile: scarica Luca in Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano"));
     }).catch(() => {});
   } catch (e) {}
@@ -2509,8 +2509,23 @@ function riempiVociGemini() {
   for (const [k, d] of Object.entries(VOCI_GEMINI)) { const o = document.createElement("option"); o.value = k; o.textContent = d; g.appendChild(o); }
   g.value = cfg.voceGemini || "Charon";
 }
+/* LUCA SI VEDE: la voce dell'iPhone (app 1.2) non sta nell'elenco di Safari, quindi la mostro io in cima
+   e scrivo chiaramente se è attiva o perché non lo è. */
+function scriviStatoLuca() {
+  const el = $("statoluca"); if (!el) return;
+  if (usaVoceNativa()) el.textContent = voceNativa ? "✓ Uriel parla con " + voceNativa.nome + (voceNativa.qualita ? " (" + voceNativa.qualita + ")" : "") + " dell'iPhone." : "Chiedo all'iPhone la voce Luca…";
+  else if (window.urielNativoVoceDisponibile) el.textContent = "✗ L'iPhone dice che Luca non è scaricato: Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano › Luca (migliorata).";
+  else el.textContent = "✗ Luca non è disponibile qui: Uriel è aperto " + (window.urielNativo ? "con un'app Uriel vecchia (serve la 1.2)" : "da Safari o dall'icona di Safari (serve l'app Uriel 1.2)") + ".";
+}
 function riempiVoci() {
   const sel = $("voice"), vs = voci(); sel.textContent = "";
+  scriviStatoLuca();
+  if (usaVoceNativa()) {
+    const o = document.createElement("option"); o.value = ""; o.selected = true;
+    o.textContent = (voceNativa ? voceNativa.nome + (voceNativa.qualita ? " " + voceNativa.qualita : "") : "Luca") + " dell'iPhone — in uso";
+    sel.appendChild(o); sel.disabled = true; return;
+  }
+  sel.disabled = false;
   { const o = document.createElement("option"); o.textContent = "Automatica: profonda, sempre la stessa"; o.value = ""; sel.appendChild(o); }
   const cur = voceScelta();
   for (const v of [...vs].sort((a, b) => a.name.localeCompare(b.name) || qualita(b) - qualita(a))) {
