@@ -2573,6 +2573,8 @@ $("save").addEventListener("click", () => { sbloccaLettore(); setTimeout(prepara
 $("scaricaCerv").addEventListener("click", () => {
   if (!webllm) { $("savenote").textContent = "Il motore per il cervello non si è caricato: serve Safari aggiornato e internet."; return; }
   const id = $("model").value; if (!id) return;
+  /* la chiave di Gemini NON serve per scaricare il cervello: se c'è già, nascondo il riquadro che la chiedeva (confondeva) */
+  try { const gb = document.querySelector("#setup .gbox"); if (gb) gb.style.display = cfg.gkey ? "none" : ""; } catch (e) {}
   primeVoce(); chiudiP(); $("setup").classList.add("open"); caricaModello(id, true);
 });
 $("reset").addEventListener("click", () => { hist = []; salvaStoria(); said.textContent = ""; src.textContent = ""; reply.textContent = "Ricominciamo da capo. Dimmi pure."; chiudiP(); });
