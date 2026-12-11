@@ -190,6 +190,9 @@ if (cfg.voce7 !== true) { cfg.voce7 = true; if (cfg.pitch === 1 && cfg.rate === 
 if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.pitch === 0.97) cfg.pitch = 1; }
 /* 11 dicembre pomeriggio, Christian: Diego nell'app non si sente. Voce predefinita: Luca dell'iPhone,
    tono naturale e ritmo calmo. Diego e le altre restano sceglibili nelle impostazioni. */
+/* 11 dicembre, test audio di Christian: suonano bene solo Gemini e Piper, tutte le altre sono metalliche.
+   Quindi: Gemini con internet, Piper senza internet o quando Gemini non risponde. Mai la voce del telefono. */
+if (cfg.voce10 !== true) { cfg.voce10 = true; cfg.voce9 = true; cfg.motoreVoce = cfg.gkey ? "gemini" : "piper"; salva(); }
 if (cfg.voce9 !== true) { cfg.voce9 = true; cfg.motoreVoce = "telefono"; cfg.pitch = 1; cfg.voice = ""; cfg.vociRotte = []; if (!cfg.rate || cfg.rate > 1 || cfg.rate < 0.85) cfg.rate = 0.94; salva(); }
 /* prima un limite al minuto di Google spegneva la voce di Gemini per tutto il giorno: tolgo quel blocco una volta */
 if (cfg.ttsLimite2 !== true) { cfg.ttsLimite2 = true; cfg.ttsFinita = ""; salva(); }
@@ -389,14 +392,15 @@ function usaVoceGemini() {
 let diegoSospesoFino = 0, pezzoDiego = null;
 /* controlla che sul Worker di Cloudflare ci sia il codice nuovo (quello vecchio parla con voce femminile) */
 async function controllaWorkerDiego() {
-  if (cfg.motoreVoce !== "diego" || !/^https:\/\//.test(cfg.diegoUrl || "") || !navigator.onLine) return;
+  if ((cfg.motoreVoce !== "diego" && cfg.motoreVoce !== "gemini") || !/^https:\/\//.test(cfg.diegoUrl || "") || !navigator.onLine) return;
   try {
     const t = await (await fetch(cfg.diegoUrl.replace(/\/+$/, "") + "/", { cache: "no-store" })).text();
     if (!/versione 2/.test(t)) hint.textContent = "Il Worker di Diego su Cloudflare ha ancora il codice vecchio (voce femminile): apri diego.html, copia il codice e incollalo nel Worker con Deploy.";
   } catch (e) { hint.textContent = "Il Worker di Diego non risponde: controlla l'indirizzo nelle impostazioni."; }
 }
 setTimeout(() => { try { controllaWorkerDiego(); } catch (e) {} }, 4000);
-function usaVoceDiego() { return cfg.motoreVoce === "diego" && /^https:\/\//.test(cfg.diegoUrl || "") && navigator.onLine && Date.now() > diegoSospesoFino; }
+/* Diego: voce scelta, oppure riserva di Gemini quando Gemini ha finito la sua quota */
+function usaVoceDiego() { return (cfg.motoreVoce === "diego" || (cfg.motoreVoce === "gemini" && !usaVoceGemini())) && /^https:\/\//.test(cfg.diegoUrl || "") && navigator.onLine && Date.now() > diegoSospesoFino; }
 async function sintetizzaDiego(testo) {
   /* Diego è già una voce naturale: tono mai alterato (sennò diventa strana), velocità solo un filo */
   const r = Math.max(-12, Math.min(8, Math.round(((+cfg.rate || 1) - 1) * 100))), p = 0;
@@ -471,7 +475,7 @@ async function prossimaDiego() {
 const PIPER_LIB = "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm";
 const PIPER_VOCE = "it_IT-riccardo-x_low";
 let piper = null, piperPronto = false, piperErrore = "", riverbero = null;
-function usaVocePiper() { return cfg.motoreVoce === "piper" && !!(window.AudioContext || window.webkitAudioContext); }
+function usaVocePiper() { return (cfg.motoreVoce === "piper" || (cfg.motoreVoce === "gemini" && !usaVoceGemini())) && !!(window.AudioContext || window.webkitAudioContext); }
 async function caricaPiper() {
   if (!piper) piper = await import(PIPER_LIB);
   return piper;
@@ -497,7 +501,7 @@ function impulsoRiverbero(ctx) {
 }
 let pezzoPiper = null;
 /* Piper scelto: lo carico subito in sottofondo (la prima volta scarica la voce), così la prima risposta non aspetta */
-function preparaPiper() { if (cfg.motoreVoce === "piper" && !piperPronto && !preparaPiper.via) { preparaPiper.via = true; sintetizzaPiper("Ciao.").then(() => lm("voce Piper pronta"), e => { preparaPiper.via = false; lm("voce Piper non pronta: " + String(e && e.message || e).slice(0, 60)); }); } }
+function preparaPiper() { if ((cfg.motoreVoce === "piper" || cfg.motoreVoce === "gemini") && !piperPronto && !preparaPiper.via) { preparaPiper.via = true; sintetizzaPiper("Ciao.").then(() => lm("voce Piper pronta"), e => { preparaPiper.via = false; lm("voce Piper non pronta: " + String(e && e.message || e).slice(0, 60)); }); } }
 function bloccoPiper() { const t = codaVoce.shift(); return { testo: t, p: sintetizzaPiper(t) }; }
 async function prossimaPiper() {
   parlando = true; luce(true);
@@ -509,7 +513,12 @@ async function prossimaPiper() {
     if (fermaVoce) { parlando = false; luce(false); return; }
     lm("voce Piper non partita: " + String(e && e.message || e).slice(0, 80));
     piperErrore = String(e && e.message || e).slice(0, 120);
-    /* mai voci femminili: ripiego sulla voce del telefono solo se è maschile */
+    /* niente voce del telefono (metallica): se Gemini può, provo Gemini; altrimenti la risposta resta scritta */
+    if (cfg.motoreVoce === "gemini" && usaGemini() && navigator.onLine) { ttsSospesaFino = 0; codaVoce.unshift(blocco.testo); prossimaGemini(); return; }
+    if (cfg.motoreVoce === "gemini" || cfg.motoreVoce === "piper") {
+      hint.textContent = "La voce Piper non è partita" + (navigator.onLine ? "" : " (la prima volta serve internet)") + ": la risposta è scritta qui sotto. " + piperErrore;
+      document.body.classList.add("testo"); codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
+    }
     if (usaVoceNativa()) { hint.textContent = "La voce Piper non è partita: per ora parlo con " + (voceNativa ? voceNativa.nome : "Luca") + " dell'iPhone."; codaVoce.unshift(blocco.testo); prossimaNativa(); return; }
     const v = voceScelta();
     if (v && eMaschile(v)) {
@@ -743,8 +752,8 @@ function diciFrase(t) {
 function prossimaFrase() {
   if (fermaVoce || (!codaVoce.length && !prossimoAudio && !pezzoPiper && !pezzoDiego)) { parlando = false; fineVoce = Date.now(); luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
   if (usaVoceDiego() || pezzoDiego) { prossimaDiego(); return; }
-  if (usaVocePiper()) { prossimaPiper(); return; }
   if (usaVoceGemini()) { prossimaGemini(); return; }
+  if (usaVocePiper()) { prossimaPiper(); return; }
   if (!codaVoce.length) { prossimoAudio = null; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
   if (usaVoceNativa()) { prossimaNativa(); return; }   /* app 1.2: la voce del telefono è il Luca vero dell'iPhone */
   /* le voci del telefono arrivano un attimo dopo l'avvio: se non ci sono ancora,
