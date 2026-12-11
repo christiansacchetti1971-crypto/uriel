@@ -437,12 +437,14 @@ async function prossimaGemini() {
     if (e && e.codice === "limite") { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce del telefono."; }
     else { if (e && e.codice === "chiave") ttsSospesaFino = Date.now() + 60 * 60000; else if (++ttsFalliti >= 2) { ttsSospesaFino = Date.now() + 10 * 60000; ttsFalliti = 0; }
       hint.textContent = "La voce di Gemini non risponde" + (ultimoErroreTts ? " (" + ultimoErroreTts + ")" : "") + ": parlo con la voce del telefono."; }
+    lm("voce di Gemini non risponde: " + (ultimoErroreTts || (e && e.codice) || "errore"));
     codaVoce.unshift(blocco.testo); prossimaFrase(); return;   /* questo pezzo lo dice la voce (maschile) del telefono */
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
   sorgente = ctx.createBufferSource(); sorgente.buffer = buf; sorgente.connect(ctx.destination);
   sorgente.onended = () => { sorgente = null; prossimaFrase(); };
   sorgente.start();
+  if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce di Gemini " + (cfg.voceGemini || "Charon") + " parte dopo " + secDa(tDomanda)); }
   /* mentre parla, preparo già il pezzo successivo */
   const prepara = () => { if (!prossimoAudio && codaVoce.length && !fermaVoce && sorgente) prossimoAudio = bloccoTts(); };
   setTimeout(prepara, 400); setTimeout(prepara, Math.max(800, buf.duration * 500));
