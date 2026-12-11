@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voce Diego per Uriel</title>
+<style>
+  body { background: #000; color: #dde; font: 19px -apple-system, system-ui, sans-serif; padding: 24px 20px 60px; line-height: 1.5; }
+  h1 { font-size: 26px; } ol li { margin-bottom: 14px; } b { color: #fff; }
+  button { display: block; width: 100%; margin: 20px 0; padding: 20px; border: 0; border-radius: 16px; background: #c9d4ff; color: #000; font: 700 22px -apple-system, system-ui, sans-serif; }
+  textarea { width: 100%; height: 90px; background: #111; color: #889; border: 1px solid #333; border-radius: 10px; font-size: 11px; }
+  #ok { color: #9f9; text-align: center; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<h1>Voce Diego per Uriel</h1>
+<button id="copia">1 · Copia il codice</button>
+<p id="ok"></p>
+<textarea id="codice" readonly>Carico il codice…</textarea>
+<ol>
+  <li>Tocca <b>Copia il codice</b> qui sopra.</li>
+  <li>Apri <b>dash.cloudflare.com</b> e crea un account gratuito (email e password, poi conferma la mail).</li>
+  <li>Nel menu: <b>Compute (Workers)</b> › <b>Workers e Pages</b> › <b>Crea</b> › <b>Inizia con Hello World</b>. Come nome scrivi <b>uriel-voce</b> e tocca <b>Distribuisci</b> (Deploy).</li>
+  <li>Tocca <b>Modifica codice</b> (Edit code). Cancella tutto il codice che c'è, incolla il tuo e tocca <b>Distribuisci</b> (Deploy).</li>
+  <li>Copia l'indirizzo che finisce con <b>.workers.dev</b>.</li>
+  <li>In Uriel: impostazioni › <b>Indirizzo della voce Diego</b> › incolla › <b>Salva</b>. Uriel passa da solo alla voce Diego. Tocca <b>Prova la voce</b>.</li>
+</ol>
+<script>
+  fetch("diego-worker.js", { cache: "no-store" }).then(r => r.text()).then(t => { document.getElementById("codice").value = t; });
+  document.getElementById("copia").onclick = async () => {
+    const c = document.getElementById("codice");
+    try { await navigator.clipboard.writeText(c.value); } catch (e) { c.select(); document.execCommand("copy"); }
+    document.getElementById("ok").textContent = "✓ Copiato. Ora vai su dash.cloudflare.com";
+  };
+</script>
+</body>
+</html>

@@ -380,6 +380,49 @@ function suonaLettore(blob, durata, finito, velocita = 1) {
 function usaVoceGemini() {
   return cfg.motoreVoce === "gemini" && usaGemini() && cfg.ttsFinita !== oggiISO() && Date.now() > ttsSospesaFino && !!(window.AudioContext || window.webkitAudioContext);
 }
+/* ---------- VOCE DIEGO (Microsoft, neurale, maschile italiana) ----------
+   Passa da un piccolo Worker gratuito di Cloudflare (diego-worker.js, guida in diego.html).
+   Serve internet; senza, o se non risponde, la frase la dice la voce del telefono. */
+let diegoSospesoFino = 0, pezzoDiego = null;
+function usaVoceDiego() { return cfg.motoreVoce === "diego" && /^https:\/\//.test(cfg.diegoUrl || "") && navigator.onLine && Date.now() > diegoSospesoFino; }
+async function sintetizzaDiego(testo) {
+  const r = Math.round(((+cfg.rate || 1) - 1) * 100), p = Math.round(((+cfg.pitch || 1) - 1) * 50);
+  const u = cfg.diegoUrl.replace(/\/+$/, "") + "/?t=" + encodeURIComponent(testo) + "&r=" + r + "&p=" + p;
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch(u, { signal: ctrl.signal });
+    if (!res.ok) throw new Error((await res.text()).slice(0, 120) || ("errore " + res.status));
+    const blob = await res.blob(); if (!blob.size) throw new Error("audio vuoto");
+    return { testo, blob: new Blob([blob], { type: "audio/mpeg" }), durata: blob.size * 8 / 48000 };
+  } finally { clearTimeout(t); }
+}
+function bloccoDiego(primo) {
+  let t = codaVoce.shift() || "";
+  if (!primo) while (codaVoce.length && t.length + codaVoce[0].length < 400) t += " " + codaVoce.shift();
+  const b = { testo: t, p: sintetizzaDiego(t) }; b.p.catch(() => {}); return b;
+}
+async function prossimaDiego() {
+  parlando = true; luce(true);
+  const blocco = pezzoDiego || bloccoDiego(!primaVoceDetta); pezzoDiego = null;
+  let a;
+  try { a = await blocco.p; }
+  catch (e) {
+    if (fermaVoce) { parlando = false; luce(false); return; }
+    lm("voce Diego non risponde: " + String(e && e.message || e).slice(0, 80));
+    hint.textContent = "La voce Diego non risponde (" + String(e && e.name === "AbortError" ? "troppo lenta" : (e && e.message || e)).slice(0, 80) + "): per un minuto parlo con la voce del telefono.";
+    diegoSospesoFino = Date.now() + 60000; codaVoce.unshift(blocco.testo); prossimaFrase(); return;
+  }
+  if (fermaVoce) { parlando = false; luce(false); return; }
+  const suonato = await suonaLettore(a.blob, a.durata, () => { if (!fermaVoce) prossimaFrase(); });
+  if (fermaVoce) { parlando = false; luce(false); return; }
+  if (!suonato) {
+    lm("voce Diego bloccata dal telefono");
+    hint.textContent = "Il telefono ha bloccato la voce: tocca la nuvola e te lo dico.";
+    daSbloccare = [blocco.testo, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
+  }
+  if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce Diego parte dopo " + secDa(tDomanda)); }
+  if (codaVoce.length) pezzoDiego = bloccoDiego(false);   /* preparo già il pezzo dopo */
+}
 /* ---------- VOCE NEURALE PIPER: open source, gira tutta nel telefono ----------
    Motore Piper TTS Web (ONNX Runtime Web + WebAssembly). L'unica voce italiana
    maschile di Piper è "Riccardo". La prima volta scarica il motore e la voce
@@ -652,14 +695,15 @@ function prossimaNativa() {
   } catch (e) { finito = true; clearTimeout(guardia); nativaSenzaMaschile = true; voceNativa = null; codaVoce.unshift(frase); prossimaFrase(); }
 }
 function diciFrase(t) {
-  if (!cfg.speak || (!synth && !usaVoceGemini() && !usaVocePiper() && !usaVoceNativa()) || !t.trim()) return;
+  if (!cfg.speak || (!synth && !usaVoceDiego() && !usaVoceGemini() && !usaVocePiper() && !usaVoceNativa()) || !t.trim()) return;
   if (ascolto && rec) { try { rec.abort(); } catch (e) {} }   /* mai parlare con il microfono aperto */
   modoAudio("playback");
   codaVoce.push(t.trim()); fermaVoce = false;
   if (!parlando) { parlando = true; setTimeout(prossimaFrase, ultimoCancel && Date.now() - ultimoCancel < 400 ? 400 : 60); }
 }
 function prossimaFrase() {
-  if (fermaVoce || (!codaVoce.length && !prossimoAudio && !pezzoPiper)) { parlando = false; fineVoce = Date.now(); luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
+  if (fermaVoce || (!codaVoce.length && !prossimoAudio && !pezzoPiper && !pezzoDiego)) { parlando = false; fineVoce = Date.now(); luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
+  if (usaVoceDiego() || pezzoDiego) { prossimaDiego(); return; }
   if (usaVocePiper()) { prossimaPiper(); return; }
   if (usaVoceGemini()) { prossimaGemini(); return; }
   if (!codaVoce.length) { prossimoAudio = null; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
@@ -724,7 +768,7 @@ function prossimaFrase() {
 }
 function attendiVoce() { return new Promise(r => { if (!parlando && !codaVoce.length) r(); else voceFinita = r; }); }
 let ultimoCancel = 0;
-function zittisci() { try { if (window.urielNativoZitto && usaVoceNativa()) window.urielNativoZitto(); } catch (e) {} try { if (lettore && inLettore) { lettore.onended = lettore.onerror = null; lettore.pause(); inLettore = false; } } catch (e) {} genLettore++; fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
+function zittisci() { try { if (window.urielNativoZitto && usaVoceNativa()) window.urielNativoZitto(); } catch (e) {} try { if (lettore && inLettore) { lettore.onended = lettore.onerror = null; lettore.pause(); inLettore = false; } } catch (e) {} genLettore++; fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; pezzoDiego = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
 let mt = null;
 function luce(on) { clearInterval(mt); face.style.filter = ""; if (on) mt = setInterval(() => { face.style.filter = `brightness(${1 + Math.random() * .14})`; }, 180); }
 
@@ -2503,8 +2547,8 @@ $("usaG").addEventListener("click", () => {
 /* ---------- impostazioni ---------- */
 const panel = $("panel");
 function riempiVociGemini() {
-  const m = $("motorevoce"); m.value = ["gemini", "piper"].includes(cfg.motoreVoce) ? cfg.motoreVoce : "telefono";
-  $("piperprof").value = cfg.piperProf || 0.86; $("piperpausa").value = cfg.piperPausa ?? 350; $("piperrv").checked = !!cfg.piperRiverbero;
+  const m = $("motorevoce"); m.value = ["gemini", "piper", "diego"].includes(cfg.motoreVoce) ? cfg.motoreVoce : "telefono";
+  $("diegourl").value = cfg.diegoUrl || ""; $("piperprof").value = cfg.piperProf || 0.86; $("piperpausa").value = cfg.piperPausa ?? 350; $("piperrv").checked = !!cfg.piperRiverbero;
   const g = $("vocegemini"); g.textContent = "";
   for (const [k, d] of Object.entries(VOCI_GEMINI)) { const o = document.createElement("option"); o.value = k; o.textContent = d; g.appendChild(o); }
   g.value = cfg.voceGemini || "Charon";
@@ -2552,7 +2596,7 @@ function chiudiP() { panel.classList.remove("open"); }
 $("gear").addEventListener("click", apriP); $("close").addEventListener("click", chiudiP);
 panel.addEventListener("click", e => { if (e.target === panel) chiudiP(); });
 addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
-$("test").addEventListener("click", () => { primeVoce(); sbloccaLettore(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
+$("test").addEventListener("click", () => { primeVoce(); sbloccaLettore(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.diegoUrl = $("diegourl").value.trim(); diegoSospesoFino = 0; cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("whisperdl").addEventListener("click", async () => {
   if (!navigator.onLine) { $("whisperst").textContent = "Serve internet per scaricarlo."; return; }
   $("whisperdl").disabled = true; $("whisperst").textContent = "Scarico Whisper…";
@@ -2565,6 +2609,10 @@ $("whisperdl").addEventListener("click", async () => {
 $("save").addEventListener("click", () => { sbloccaLettore(); setTimeout(preparaPiper, 500);   /* tocco senza microfono: sblocco qui il lettore della voce di Gemini */
   const nuovo = $("model").value;
   ytChiaveRotta = false;
+  const diegoNuovo = $("diegourl").value.trim().replace(/\s+/g, "");
+  /* indirizzo di Diego appena incollato: passo subito alla voce Diego */
+  if (/^https:\/\//.test(diegoNuovo) && diegoNuovo !== (cfg.diegoUrl || "")) $("motorevoce").value = "diego";
+  cfg.diegoUrl = /^https:\/\//.test(diegoNuovo) ? diegoNuovo : ""; diegoSospesoFino = 0;
   Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, piperProf: +$("piperprof").value, piperPausa: +$("piperpausa").value, piperRiverbero: $("piperrv").checked, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, modoVad: $("modovad").checked, web: $("web").checked, ragionamento: $("ragionamento").value });
   salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
@@ -2615,6 +2663,7 @@ function versioneVisibile() { let v = VERSIONE_APP; if (!v) try { v = localStora
 function statoVoce() {
   const tel = voceScelta();
   if (usaVoceNativa() && !usaVoceGemini() && !usaVocePiper()) return "voce dell'iPhone " + (voceNativa ? voceNativa.nome + (voceNativa.qualita && voceNativa.qualita !== "base" ? " " + voceNativa.qualita : "") : "Luca (in attesa di conferma dall'iPhone)") + " (app)";
+  if (cfg.motoreVoce === "diego") return cfg.diegoUrl ? "voce Diego (Microsoft) " + (usaVoceDiego() ? "attiva" : navigator.onLine ? "in pausa dopo un errore, riprova tra un minuto" : "in pausa: senza internet") : "voce Diego scelta ma manca l'indirizzo del Worker";
   if (usaVocePiper()) return "voce Piper Riccardo " + (piperPronto ? "(pronta)" : piperErrore ? "(non partita: " + piperErrore + ")" : "(non ancora caricata: la prima volta scarica circa 60 MB)") + "; riserva: " + (usaVoceNativa() ? "voce dell'iPhone " + (voceNativa ? voceNativa.nome : "Luca") : tel ? nomeQualita(tel) : "nessuna voce maschile, resta in silenzio");
   if (usaVoceGemini()) return "voce di Gemini " + (cfg.voceGemini || "Charon") + (cfg.ttsModello ? " (" + cfg.ttsModello + ")" : "");
   const perche = cfg.motoreVoce === "telefono" ? "scelta nelle impostazioni" : !cfg.gkey ? "manca la chiave di Gemini" : !navigator.onLine ? "senza internet" : cfg.ttsFinita === oggiISO() ? "voce di Gemini finita per oggi" : Date.now() <= ttsSospesaFino ? "voce di Gemini in pausa per un errore" : "";
