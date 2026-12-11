@@ -318,8 +318,50 @@ const oggiISO = () => new Date().toISOString().slice(0, 10);
 function contestoAudio() {
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
   if (!actx) actx = new C();
-  if (actx.state === "suspended") actx.resume().catch(() => {});
+  /* su iPhone, dopo il microfono, lo stato può essere "interrupted" e non solo "suspended" */
+  if (actx.state !== "running" && actx.state !== "closed") actx.resume().catch(() => {});
   return actx;
+}
+/* VOCE DI GEMINI SU IPHONE: dopo che il microfono ha ascoltato, iOS lascia l'AudioContext "interrotto" e senza
+   un tocco non lo riattiva: la voce di Gemini partiva solo con "Prova la voce" e mai da sola dopo una risposta.
+   La suono quindi con un elemento <audio> sbloccato a ogni tocco, che iOS lascia suonare anche dopo. */
+let lettore = null, inLettore = false, genLettore = 0;
+const WAV_MUTO = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+function sbloccaLettore() {
+  try {
+    if (!lettore) { lettore = new Audio(); lettore.setAttribute("playsinline", ""); lettore.preload = "auto"; }
+    if (inLettore) return;
+    lettore.src = WAV_MUTO; const p = lettore.play(); if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+/* audio di Gemini in un file WAV: se arriva grezzo (PCM a 16 bit) gli metto l'intestazione */
+function wavDaGemini(b64, mime) {
+  const bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  if (u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) {
+    const dv0 = new DataView(u8.buffer); const bps = dv0.getUint32(28, true) || 48000;
+    return { blob: new Blob([u8], { type: "audio/wav" }), durata: Math.max(0, u8.length - 44) / bps };
+  }
+  const rate = +((mime || "").match(/rate=(\d+)/) || [])[1] || 24000, n = u8.length & ~1;
+  const h = new ArrayBuffer(44), dv = new DataView(h), w = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n, true);
+  return { blob: new Blob([h, u8.subarray(0, n)], { type: "audio/wav" }), durata: n / 2 / rate };
+}
+/* suona con l'elemento <audio>; false se iOS non lo lascia partire */
+function suonaLettore(blob, durata, finito) {
+  return new Promise(ok => {
+    if (!lettore) { lettore = new Audio(); lettore.setAttribute("playsinline", ""); }
+    const url = URL.createObjectURL(blob); let chiuso = false, guardia = null; const gen = ++genLettore;
+    const fine = () => { if (chiuso) return; if (gen !== genLettore) { chiuso = true; clearTimeout(guardia); URL.revokeObjectURL(url); return; } chiuso = true; clearTimeout(guardia); inLettore = false; lettore.onended = lettore.onerror = null; URL.revokeObjectURL(url); finito(); };
+    lettore.onended = fine;
+    lettore.onerror = () => { if (!inLettore) return; fine(); };
+    lettore.src = url; inLettore = true;
+    const p = lettore.play();
+    const partito = () => { guardia = setTimeout(fine, durata * 1000 + 4000); ok(true); };   /* se iOS non avvisa la fine, vado avanti lo stesso */
+    if (p && p.then) p.then(partito, () => { chiuso = true; inLettore = false; lettore.onended = lettore.onerror = null; URL.revokeObjectURL(url); ok(false); });
+    else partito();
+  });
 }
 function usaVoceGemini() {
   return cfg.motoreVoce === "gemini" && usaGemini() && cfg.ttsFinita !== oggiISO() && Date.now() > ttsSospesaFino && !!(window.AudioContext || window.webkitAudioContext);
@@ -431,7 +473,9 @@ async function prossimaGemini() {
   const ctx = contestoAudio();
   const blocco = prossimoAudio || bloccoTts(); prossimoAudio = null;
   let buf;
-  try { const a = await blocco.p; buf = await bufferAudio(a.b64, a.mime); ttsFalliti = 0; }
+  let wavGemini = null;
+  let a0 = null;
+  try { const a = await blocco.p; a0 = a; try { wavGemini = wavDaGemini(a.b64, a.mime); } catch (e) { buf = await bufferAudio(a.b64, a.mime); } ttsFalliti = 0; }
   catch (e) {
     if (fermaVoce || (e && e.name === "AbortError")) { parlando = false; luce(false); return; }
     if (e && e.codice === "limite") { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce del telefono."; }
@@ -441,13 +485,25 @@ async function prossimaGemini() {
     codaVoce.unshift(blocco.testo); prossimaFrase(); return;   /* questo pezzo lo dice la voce (maschile) del telefono */
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
-  sorgente = ctx.createBufferSource(); sorgente.buffer = buf; sorgente.connect(ctx.destination);
-  sorgente.onended = () => { sorgente = null; prossimaFrase(); };
-  sorgente.start();
+  let suonato = false;
+  if (wavGemini) suonato = await suonaLettore(wavGemini.blob, wavGemini.durata, () => { if (!fermaVoce) prossimaFrase(); });
+  if (fermaVoce) { parlando = false; luce(false); return; }
+  if (!suonato) {
+    /* l'elemento <audio> non è partito: provo l'AudioContext, se il telefono lo lascia ripartire */
+    if (ctx && ctx.state !== "running") { try { await Promise.race([ctx.resume(), new Promise(ok => setTimeout(ok, 1500))]); } catch (e) {} }
+    if (!ctx || ctx.state !== "running") {
+      lm("voce di Gemini bloccata dal telefono (audio " + (ctx ? ctx.state : "assente") + "): questa frase con la voce del telefono");
+      ttsSospesaFino = Date.now() + 30000; codaVoce.unshift(blocco.testo); prossimaFrase(); return;
+    }
+    if (!buf) { try { buf = await bufferAudio(a0.b64, a0.mime); } catch (e) { ttsSospesaFino = Date.now() + 30000; codaVoce.unshift(blocco.testo); prossimaFrase(); return; } }
+    sorgente = ctx.createBufferSource(); sorgente.buffer = buf; sorgente.connect(ctx.destination);
+    sorgente.onended = () => { sorgente = null; prossimaFrase(); };
+    sorgente.start();
+  }
   if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce di Gemini " + (cfg.voceGemini || "Charon") + " parte dopo " + secDa(tDomanda)); }
   /* mentre parla, preparo già il pezzo successivo */
-  const prepara = () => { if (!prossimoAudio && codaVoce.length && !fermaVoce && sorgente) prossimoAudio = bloccoTts(); };
-  setTimeout(prepara, 400); setTimeout(prepara, Math.max(800, buf.duration * 500));
+  const prepara = () => { if (!prossimoAudio && codaVoce.length && !fermaVoce && (sorgente || inLettore)) prossimoAudio = bloccoTts(); };
+  setTimeout(prepara, 400); setTimeout(prepara, Math.max(800, (wavGemini ? wavGemini.durata : buf.duration) * 500));
 }
 let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, daSbloccare = "";
 let soloStaVolta = false, riprovata = false, falliVoce = 0, ultimaFallita = "", attesaVoci = false;
@@ -468,6 +524,7 @@ function modoAudio(tipo) {
 }
 function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo a ogni tocco perché iOS la riblocca quando l'app va in sottofondo */
   try { const c = contestoAudio(); if (c) { const b = c.createBuffer(1, 1, 22050), s0 = c.createBufferSource(); s0.buffer = b; s0.connect(c.destination); s0.start(); } } catch (e) {}
+  if (cfg.motoreVoce === "gemini") sbloccaLettore();
   if (!synth || parlando) return;
   try {
     if (synth.paused) synth.resume();
@@ -538,7 +595,7 @@ function prossimaFrase() {
 }
 function attendiVoce() { return new Promise(r => { if (!parlando && !codaVoce.length) r(); else voceFinita = r; }); }
 let ultimoCancel = 0;
-function zittisci() { fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
+function zittisci() { try { if (lettore && inLettore) { lettore.onended = lettore.onerror = null; lettore.pause(); inLettore = false; } } catch (e) {} genLettore++; fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
 let mt = null;
 function luce(on) { clearInterval(mt); face.style.filter = ""; if (on) mt = setInterval(() => { face.style.filter = `brightness(${1 + Math.random() * .14})`; }, 180); }
 
