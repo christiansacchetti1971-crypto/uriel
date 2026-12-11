@@ -188,6 +188,9 @@ if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.
 if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.motoreVoce === "piper") cfg.motoreVoce = "telefono"; }
 if (cfg.voce7 !== true) { cfg.voce7 = true; if (cfg.pitch === 1 && cfg.rate === 0.85) cfg.rate = 0.94; if (cfg.pitch < 0.95) cfg.pitch = 0.95; }
 if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.pitch === 0.97) cfg.pitch = 1; }
+/* 11 dicembre pomeriggio, Christian: Diego nell'app non si sente. Voce predefinita: Luca dell'iPhone,
+   tono naturale e ritmo calmo. Diego e le altre restano sceglibili nelle impostazioni. */
+if (cfg.voce9 !== true) { cfg.voce9 = true; cfg.motoreVoce = "telefono"; cfg.pitch = 1; cfg.voice = ""; cfg.vociRotte = []; if (!cfg.rate || cfg.rate > 1 || cfg.rate < 0.85) cfg.rate = 0.94; salva(); }
 /* prima un limite al minuto di Google spegneva la voce di Gemini per tutto il giorno: tolgo quel blocco una volta */
 if (cfg.ttsLimite2 !== true) { cfg.ttsLimite2 = true; cfg.ttsFinita = ""; salva(); }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
