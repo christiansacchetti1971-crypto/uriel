@@ -80,6 +80,60 @@ const MOTORI = [
     },
   },
   {
+    /* Ricerca libera su Wikipedia italiana: i 3 articoli più pertinenti con un estratto (non solo la prima voce) */
+    nome: "Wikipedia (più articoli)",
+    quando: t => RX_CERCA.test(t) || RX_DOMANDA.test(t),
+    async cerca(q, signal) {
+      const u = "https://it.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&exchars=700&format=json&origin=*&gsrsearch=" + encodeURIComponent(q);
+      const pg = Object.values((await (await fetch(u, { signal })).json()).query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0)).filter(p => p.extract);
+      return pg.length ? { testo: pg.map(p => `[${p.title}]\n${p.extract}`).join("\n\n"), fonte: "Wikipedia: " + pg.map(p => p.title).join(", ") } : null;
+    },
+  },
+  {
+    /* Studi scientifici (OpenAlex, gratis, senza chiave): per salute, scienza, ricerche, studi */
+    nome: "Studi scientifici (OpenAlex)",
+    quando: t => /\b(stud[io]|ricerc\w*|scientific\w*|scienz\w*|medic\w*|salute|malatti\w*|terapi\w*|farmac\w*|effett\w*|dimostrat\w*|evidenz\w*|articol[io] scientific\w*)/i.test(t),
+    async cerca(q, signal) {
+      const j = await (await fetch("https://api.openalex.org/works?per-page=4&sort=relevance_score:desc&filter=has_abstract:true&search=" + encodeURIComponent(q), { signal })).json();
+      const ab = w => { const inv = w.abstract_inverted_index; if (!inv) return ""; const a = []; for (const [p, pos] of Object.entries(inv)) for (const i of pos) a[i] = p; return a.join(" ").slice(0, 500); };
+      const r = (j.results || []).slice(0, 4).map(w => `${w.display_name} (${w.publication_year || "?"}, citato ${w.cited_by_count || 0} volte): ${ab(w)}`);
+      return r.length ? { testo: r.join("\n\n") + "\n\nSono studi scientifici, spesso in inglese: riassumili in italiano semplice e di' quanto sono solidi.", fonte: "OpenAlex (studi scientifici)" } : null;
+    },
+  },
+  {
+    /* PubMed: letteratura medica, gratis e senza chiave */
+    nome: "PubMed",
+    quando: t => /\b(medic\w*|salute|malatti\w*|sintom\w*|terapi\w*|farmac\w*|cur[ae]\b|diagnos\w*|pubmed)/i.test(t),
+    async cerca(q, signal) {
+      const s0 = await (await fetch("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=4&sort=relevance&term=" + encodeURIComponent(q), { signal })).json();
+      const ids = s0.esearchresult?.idlist || []; if (!ids.length) return null;
+      const s1 = await (await fetch("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=" + ids.join(","), { signal })).json();
+      const r = ids.map(id => s1.result?.[id]).filter(Boolean).map(a => `${a.title} (${a.source}, ${a.pubdate})`);
+      return r.length ? { testo: "Articoli medici trovati su PubMed (solo titoli):\n" + r.join("\n"), fonte: "PubMed" } : null;
+    },
+  },
+  {
+    /* Libri (Open Library): per il Quaderno, le fonti dei libri e le domande sui libri */
+    nome: "Libri (Open Library)",
+    quando: t => /\b(libr[oi]|autor[ei]|romanz\w*|saggi[oi]?|scritto da|editor\w*|isbn)\b/i.test(t),
+    async cerca(q, signal) {
+      const j = await (await fetch("https://openlibrary.org/search.json?limit=5&fields=title,author_name,first_publish_year,subject&q=" + encodeURIComponent(q), { signal })).json();
+      const r = (j.docs || []).map(d => `${d.title}${d.author_name ? " di " + d.author_name.slice(0, 2).join(", ") : ""}${d.first_publish_year ? " (" + d.first_publish_year + ")" : ""}`);
+      return r.length ? { testo: "Libri trovati:\n" + r.join("\n"), fonte: "Open Library" } : null;
+    },
+  },
+  {
+    /* Dizionario (Wikizionario): significato delle parole */
+    nome: "Dizionario (Wikizionario)",
+    quando: t => /\b(cosa significa|che significa|significato (della parola|di)|definizione|sinonim\w*|etimologi\w*)\b/i.test(t),
+    async cerca(q, signal) {
+      const parola = (q.match(/(?:parola|significa|significato di|definizione di|sinonimi di|etimologia di)\s+["«]?([\wà-ù'-]+)/i) || [])[1] || q.split(/\s+/).pop();
+      const j = await (await fetch("https://it.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1&exchars=1200&format=json&origin=*&redirects=1&titles=" + encodeURIComponent(parola.toLowerCase()), { signal })).json();
+      const p = Object.values(j.query?.pages || {})[0];
+      return p && p.extract ? { testo: `[Wikizionario · ${p.title}]\n${p.extract}`, fonte: "Wikizionario: " + p.title } : null;
+    },
+  },
+  {
     /* DuckDuckGo: risposte istantanee e definizioni, gratis e senza chiave */
     nome: "DuckDuckGo",
     async cerca(q) {
@@ -735,6 +789,15 @@ const logMicro = [], t0Micro = Date.now();
 function lm(x) { logMicro.push(((Date.now() - t0Micro) / 1000).toFixed(1) + "s " + x); if (logMicro.length > 25) logMicro.shift(); }
 let rec = null, ascolto = false, conv = false, finale = "", parziale = "", silenzio = null, nienteSentito = 0;
 const SILENZIO_MS = 1000;   /* era 1,3 s: risposta più pronta quando hai finito di parlare */
+/* quando hai finito di parlare: 1 s di silenzio di solito; di più se la frase è appena iniziata o finisce
+   con un'esitazione o una parola che chiede un seguito (ehm, cioè, e, che, perché…), così non ti taglia a metà */
+function attesaFine(t) {
+  const parole = (t || "").trim().split(/\s+/).filter(Boolean);
+  const ultima = (parole[parole.length - 1] || "").toLowerCase().replace(/[^a-zà-ù]/g, "");
+  if (/^(ehm|eh|ehh|mh|mhm|cioè|allora|quindi|e|ed|o|ma|però|che|perché|di|del|della|a|al|alla|in|con|per|su|il|lo|la|i|gli|le|un|una|uno|tipo|insomma|praticamente|poi)$/.test(ultima)) return 2000;
+  if (parole.length <= 3) return 1500;
+  return SILENZIO_MS;
+}
 
 function preparaAscolto() {
   if (!SR) return;
@@ -752,7 +815,7 @@ function preparaAscolto() {
        rumore dell'auto, radio). Prima ogni risultato faceva ripartire l'attesa e il microfono restava aperto fino
        a 40 secondi. Ora l'attesa riparte solo se il testo è davvero cambiato. */
     const chiave = t.toLowerCase().replace(/[^a-zà-ü0-9]+/g, " ").trim();   /* maiuscole e punteggiatura ritoccate non contano */
-    if (t && chiave !== rec._ultimo) { rec._ultimo = chiave; if (!rec._sentito) { rec._sentito = 1; lm("sento parole"); } said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, SILENZIO_MS); }
+    if (t && chiave !== rec._ultimo) { rec._ultimo = chiave; if (!rec._sentito) { rec._sentito = 1; lm("sento parole"); } said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, attesaFine(t)); }
   };
   rec.onerror = e => { lm("errore " + e.error);
     if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; micOk = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti. Attivali in Impostazioni › App › Safari › Microfono e in Impostazioni › Privacy › Riconoscimento vocale, oppure usa il microfono della tastiera."; }
@@ -983,7 +1046,7 @@ function pulisci(t) {
 }
 function istruzioni(extra, online, ricerca = true) {
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
+  let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione del riconoscimento vocale e spesso contiene parole sbagliate che suonano simili, frasi spezzate, esitazioni (ehm, cioè, allora) e ripetizioni. CAPIRE BENE È LA PRIMA COSA: prima di rispondere ricostruisci dentro di te cosa intende davvero Christian, usando il senso della frase, la conversazione di prima e ciò che sai di lui; sostituisci le parole che non tornano con quelle che suonano simili e hanno senso (per esempio Owen è Qwen, Uriele è Uriel). Non correggerlo e non fargli notare gli errori di trascrizione. Rispondi a quello che intende, non alla lettera. Solo se due interpretazioni portano a risposte molto diverse, fai una sola domanda breve per chiarire. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
   if (cfg.me.trim()) s += "\n\nCOSE CHE SAI DELLA PERSONA:\n" + cfg.me.trim();
   s += "\n\nIL MAZZO DI CHRISTIAN: 78 carte, 22 Arcani Maggiori e quattro semi, Spade, Bastoni, Coppe e Denari, ciascuno con Asso, dal Due al Dieci, Principessa, Principe, Regina e Cavaliere. Non esistono altri semi né altre carte: se Christian nomina una carta che non è nel mazzo, diglielo con gentilezza e chiedi quale intendeva.";
@@ -2316,7 +2379,7 @@ async function chiedi(testo) {
     /* RAPIDITÀ: con Gemini la ricerca dell'app ha al massimo 3,5 secondi; se trova qualcosa, Gemini non rifà
        la ricerca Google (che da sola fa aspettare 10-30 secondi) e risponde subito con questi risultati */
     const w = await cercaOnline(testo, online ? 3500 : 8000);
-    if (w && online) giaCercato = true;
+    if (w && online && !RX_ATTUALE.test(testo) && !RX_NOTIZIE.test(testo)) giaCercato = true;   /* notizie e fatti di oggi: Gemini cerca comunque su Google */
     if (w) { extra += (extra ? "\n\n" : "") + "RISULTATI DELLA RICERCA ONLINE (riassumili con parole tue):\n" + w.testo; fonti.push(w.fonte); }
     else if (!online && RX_CERCA.test(testo)) extra += (extra ? "\n\n" : "") + "La ricerca online non ha trovato nulla: dillo con sincerità e chiedi di riformulare.";
     status.textContent = "Uriel ci pensa…";
@@ -2461,7 +2524,16 @@ function apriSetup(msg) {
   riempiModelli($("setupModel"));
   $("err").textContent = msg || "";
 }
-async function caricaModello(id, primaVolta) {
+/* DOWNLOAD DEL CERVELLO INTERROTTO ("Load failed"): succede quando Uriel va in sottofondo (per esempio se apri
+   un'altra app) o lo schermo si spegne: l'iPhone sospende la connessione. I pezzi già scaricati restano nel telefono,
+   quindi riprovo da solo (il download riparte da dove era) e, se Uriel era in sottofondo, riparto quando torni. */
+let tentativiCervello = 0, cervelloDaRiprendere = null;
+const eInterruzione = m => /load failed|failed to fetch|network|networkerror|aborted|the internet connection|timed out|fetch/i.test(m);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && cervelloDaRiprendere && navigator.onLine) { const c = cervelloDaRiprendere; cervelloDaRiprendere = null; $("err").textContent = "Riprendo lo scaricamento da dove era…"; caricaModello(c, true, true); }
+});
+async function caricaModello(id, primaVolta, ripresa) {
+  if (!ripresa) tentativiCervello = 0;
   const prog = $("prog"), bar = $("bar"), pt = $("ptext");
   $("dl").disabled = true; $("err").textContent = "";
   if (primaVolta) { prog.style.display = "block"; }
@@ -2485,6 +2557,12 @@ async function caricaModello(id, primaVolta) {
   } catch (e) {
     console.error(e); engine = null; $("dl").disabled = false; go("sleep", "");
     const m = String(e && e.message || e);
+    if (eInterruzione(m) && !/memory|OOM|allocation/i.test(m)) {
+      if (document.visibilityState !== "visible") { cervelloDaRiprendere = id; apriSetup("Lo scaricamento si è fermato perché Uriel è andato in sottofondo. Quello già scaricato resta: riparte da solo quando torni su Uriel."); return; }
+      if (navigator.onLine && ++tentativiCervello <= 5) { apriSetup("Connessione interrotta: riprendo da dove ero (tentativo " + tentativiCervello + " di 5)…"); setTimeout(() => caricaModello(id, true, true), 2500); return; }
+      apriSetup("Lo scaricamento si interrompe. Quello già scaricato resta nel telefono: tieni Uriel aperto in primo piano, lo schermo acceso e il Wi-Fi, poi tocca \"Scarica e avvia\" e riprende da dove era.");
+      return;
+    }
     let msg = "Non sono riuscito a preparare questo cervello. ";
     if (/memory|OOM|allocation|device lost|Device/i.test(m)) msg += "Il telefono non ha abbastanza memoria libera per questo modello: chiudi le altre app o scegli un cervello più leggero.";
     else if (!navigator.onLine) msg += "Serve internet per scaricarlo la prima volta.";
@@ -2612,7 +2690,8 @@ async function controllaVersione() {
     const v = await leggiVersione();
     if (!VERSIONE_APP) { VERSIONE_APP = v; try { localStorage.setItem("uriel.versione", v); } catch (e) {} return; }
     let recente = 0; try { recente = +sessionStorage.getItem("uriel.aggiornato") || 0; } catch (e) {}
-    if (v && v !== VERSIONE_APP && Date.now() - recente > 60000) aggiornaAdesso("È uscita una nuova versione di Uriel: aggiorno…");
+    /* mai aggiornare (ricaricare la pagina) mentre scarica il cervello: interromperebbe lo scaricamento */
+    if (v && v !== VERSIONE_APP && Date.now() - recente > 60000 && !$("dl").disabled && !cervelloDaRiprendere) aggiornaAdesso("È uscita una nuova versione di Uriel: aggiorno…");
   } catch (e) {}
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") controllaVersione(); });
