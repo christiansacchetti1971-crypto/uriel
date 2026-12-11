@@ -259,12 +259,12 @@ function cercaLocale(domanda) {
 
 /* ---------- ricerca online ---------- */
 const RX_CERCA = /^\s*(cerca|cercami|ricerca|trova|trovami|guarda su internet|cerca su internet|cerca online)\b[\s,:]*/i;
-async function cercaOnline(domanda) {
+async function cercaOnline(domanda, attesaMax = 8000) {
   const qq = domanda.replace(RX_CERCA, "").replace(/[?.!]+$/, "").trim();
   if (!qq) return null;
   const scelti = MOTORI.filter(m => !m.quando || m.quando(domanda));
   const ris = await Promise.all(scelti.map(async m => {
-    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), attesaMax);
     try { return await m.cerca(qq, ctrl.signal, domanda); } catch (e) { return null; } finally { clearTimeout(t); }
   }));
   const ok = ris.filter(Boolean);
@@ -1009,6 +1009,7 @@ function domandaComplessa(testo) {
   if (t.split(/\s+/).length <= 4) return false;          /* "ciao", "come stai", "grazie": sempre veloce */
   return t.length > 160 || RX_COMPLESSA.test(t) || (t.match(/\?/g) || []).length >= 2;
 }
+const minimoNo = new Set();   /* modelli che rifiutano thinkingLevel "minimal" */
 const ISTRUZIONI_PROFONDE = "QUESTA DOMANDA CHIEDE DI RAGIONARE: prima pensa con calma dentro di te, considera le possibilità, controlla i passaggi e i numeri, e solo dopo rispondi. Nella risposta vai al punto: prima la conclusione in una frase, poi le ragioni principali in modo chiaro e ordinato, senza elenchi e senza simboli perché la risposta viene letta ad alta voce. Se mancano informazioni importanti, dillo e fai una sola domanda.";
 
 /* Chiede a Gemini e restituisce il testo man mano (onText) e le fonti trovate. */
@@ -1024,12 +1025,13 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
   }
   while (contents.length && contents[0].role !== "user") contents.shift();
   let errore = "altro"; const inizioGemini = Date.now();
-  for (const modello of GEMINI_MODELLI) {
+  for (let mi = 0; mi < GEMINI_MODELLI.length; mi++) {
+    const modello = GEMINI_MODELLI[mi];
     if (errore === "lento" && Date.now() - inizioGemini > (profondo ? 40000 : 20000)) break;   /* Google non risponde: meglio dirlo subito che restare muti */
     for (const conRicerca of ricerca && ricercaFinita !== oggiISO() ? [true, false] : [false]) {
       const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: Math.max(maxTok, 8192), temperature: 0.7 } };  /* i modelli Gemini "pensano" e il pensiero consuma questo limite: se è basso la risposta si interrompe dopo poche parole */
       /* RAPIDITÀ: i Gemini 3 di serie "pensano" a lungo prima di parlare (anche 30 secondi). Per una conversazione a voce basta poco. */
-      if (/^gemini-3/.test(modello)) body.generationConfig.thinkingConfig = { thinkingLevel: profondo ? "medium" : "low" };
+      if (/^gemini-3/.test(modello)) body.generationConfig.thinkingConfig = { thinkingLevel: profondo ? "medium" : (minimoNo.has(modello) ? "low" : "minimal") };
       if (conRicerca) body.tools = [{ google_search: {} }];
       /* se entro 15 secondi non arriva niente, lascio perdere questo tentativo e passo al successivo (senza ricerca o altro modello) */
       const ctrl = new AbortController(); let scaduto = false;
@@ -1056,6 +1058,8 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
         diag.errore = modello + (conRicerca ? " con ricerca" : "") + ": " + r.status + " " + msg.slice(0, 80);
         /* il 429 spesso è solo la ricerca Google finita per oggi: riprovo lo stesso modello senza ricerca, e per oggi niente ricerca */
         if (r.status === 429 && conRicerca) { ricercaFinita = oggiISO(); continue; }
+        /* un modello che non accetta il pensiero "minimal": per oggi gli do "low" e lo riprovo subito */
+        if (r.status === 400 && /thinking/i.test(msg) && !minimoNo.has(modello)) { minimoNo.add(modello); lm(modello + ": niente pensiero minimo"); mi--; break; }
         if (r.status === 400 && conRicerca) continue;   /* riprova senza ricerca */
         break;                                         /* prova il modello successivo */
       }
@@ -2299,7 +2303,7 @@ async function chiedi(testo) {
     await fineTurno(); return;
   }
 
-  let extra = "", fonti = [];
+  let extra = "", fonti = [], giaCercato = false;
   /* le schede del mazzo entrano solo se si nomina una carta: in una lettura ci sono già quelle estratte,
      e schede di altre carte confonderebbero Uriel */
   const nominaCarte = carteNelTesto(testo).length > 0 && !lettura(testo);
@@ -2309,7 +2313,10 @@ async function chiedi(testo) {
   const serveRete = RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || (online && RX_ESTERO.test(testo)) || (!online && RX_DOMANDA.test(testo));
   if (cfg.web && navigator.onLine && serveRete) {
     status.textContent = "Cerco online…";
-    const w = await cercaOnline(testo);
+    /* RAPIDITÀ: con Gemini la ricerca dell'app ha al massimo 3,5 secondi; se trova qualcosa, Gemini non rifà
+       la ricerca Google (che da sola fa aspettare 10-30 secondi) e risponde subito con questi risultati */
+    const w = await cercaOnline(testo, online ? 3500 : 8000);
+    if (w && online) giaCercato = true;
     if (w) { extra += (extra ? "\n\n" : "") + "RISULTATI DELLA RICERCA ONLINE (riassumili con parole tue):\n" + w.testo; fonti.push(w.fonte); }
     else if (!online && RX_CERCA.test(testo)) extra += (extra ? "\n\n" : "") + "La ricerca online non ha trovato nulla: dillo con sincerità e chiedi di riformulare.";
     status.textContent = "Uriel ci pensa…";
@@ -2344,7 +2351,7 @@ async function chiedi(testo) {
   }
   const contestoCarte = RX_TAROCCHI.test(testo) || carteDiPrima;
   /* la posizione è solo un aiuto: se il GPS tarda non faccio aspettare la risposta (prima anche 20 secondi) */
-  if (navigator.geolocation) { const pc = await Promise.race([contestoPosizione(testo).catch(() => ""), new Promise(ok => setTimeout(() => ok(""), 4000))]); if (pc) extra += (extra ? "\n\n" : "") + pc; }
+  if (navigator.geolocation) { const pc = await Promise.race([contestoPosizione(testo).catch(() => ""), new Promise(ok => setTimeout(() => ok(""), 2000))]); if (pc) extra += (extra ? "\n\n" : "") + pc; }
   extra += (extra ? "\n\n" : "") + "IMMAGINI DEI TAROCCHI: l'app mostra da sola sullo schermo le immagini delle carte che nomini (mazzo Rider-Waite), anche senza internet. Non dire mai che non puoi mostrare o far vedere le carte: nominale con il loro nome italiano con la maiuscola, per esempio la Torre o il Tre di Coppe, e se serve di' che le trova sullo schermo.";
   hist.push({ role: "user", content: testo });
   const storia = hist.slice(-12);
@@ -2370,7 +2377,7 @@ async function chiedi(testo) {
       ctrlGemini = new AbortController();
       try {
         /* RAPIDITÀ: la ricerca Google fa aspettare anche 20-30 secondi; la uso solo quando la domanda chiede dati aggiornati */
-        const conGoogle = !stesa && (RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || RX_ESTERO.test(testo) || RX_ATTUALE.test(testo));
+        const conGoogle = !stesa && !giaCercato && (RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || RX_ESTERO.test(testo) || RX_ATTUALE.test(testo));
         const profondo = !!stesa || domandaComplessa(testo);
         if (profondo) { lm("ragionamento profondo"); if (!tutto) hint.textContent = "Ci ragiono un momento…"; }
         const g = await chiediGemini(istruzioni(extra + (profondo ? (extra ? "\n\n" : "") + ISTRUZIONI_PROFONDE : ""), true, conGoogle), storia, t => { if (hint.textContent === "Ci ragiono un momento…") hint.textContent = ""; tutto = t; mostra(); }, ctrlGemini.signal, stesa ? (stesa.pos.length >= 10 ? 2600 : 1600) : (profondo ? 1600 : 900), conGoogle, profondo);
