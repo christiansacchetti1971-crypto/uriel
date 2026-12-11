@@ -34,6 +34,8 @@ async function wikiEstratto(lang, titolo, signal) {
 const RX_NOTIZIE = /\b(notizi\w*|news|ultim[ae] ora|cosa succede|che succede|novità|attualità|giornal\w*)\b/i;
 const RX_ESTERO = /\b(cin[ae]s[ei]|cina|russ[aioe]|russia|india|indian[ioe]|estero|esteri|mondo|altri paesi)\b/i;
 const RX_DOMANDA = /\?|^\s*(chi|cosa|che cos|quando|dove|quanto|quanti|quante|come mai|qual|quali|perch|dimmi|spiegami|parlami)\b/i;
+/* domande che chiedono dati aggiornati: solo per queste Gemini usa la ricerca Google, che rallenta molto la risposta */
+const RX_ATTUALE = /\b(oggi|stasera|stamattina|domani|ieri|adesso|attual\w*|recent\w*|ultim[aeio]|prezz\w*|cost[ao]n?o?|quanto costa|orari\w*|apert[oa]|chius[oa]|risultat\w*|partit[ae]|chi ha vinto|classific\w*|elezion\w*|borsa|quotazion\w*|traffico|scioper\w*|internet|online|google|fonti?|sito|in questo momento|20[2-3]\d)\b/i;
 const RX_METEO = /\b(meteo|che tempo|tempo fa|tempo farà|piov\w*|pioggia|nevic\w*|neve|temperatura|gradi fuori|vento)\b/i;
 const METEO = { 0: "sereno", 1: "quasi sereno", 2: "poco nuvoloso", 3: "nuvoloso", 45: "nebbia", 48: "nebbia con brina", 51: "pioviggine leggera", 53: "pioviggine", 55: "pioviggine forte", 61: "pioggia leggera", 63: "pioggia", 65: "pioggia forte", 66: "pioggia gelata", 67: "pioggia gelata forte", 71: "neve leggera", 73: "neve", 75: "neve forte", 77: "nevischio", 80: "rovesci leggeri", 81: "rovesci", 82: "rovesci violenti", 85: "rovesci di neve", 86: "forti rovesci di neve", 95: "temporale", 96: "temporale con grandine", 99: "temporale con grandine forte" };
 /* JSONP: per i servizi che non permettono la lettura diretta dal browser */
@@ -162,7 +164,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 0.97, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: false, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 1, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: false, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
 /* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
@@ -178,9 +180,11 @@ if (cfg.voce6 !== true) { cfg.voce6 = true; if (cfg.voce5 === true && cfg.pitch 
 if (cfg.micClassico !== true) { cfg.micClassico = true; cfg.modoVad = false; }
 if (cfg.maniLibere2 !== true) { cfg.maniLibere2 = true; cfg.hands = true; }   /* dopo la risposta torna ad ascoltarti da solo */
 if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.motoreVoce = "telefono"; cfg.voice = ""; cfg.voceFissa = ""; }
-/* voce decisa con Christian: tono 0,97 e velocità 0,94 ("leggermente più profonda"). La regola qui sopra
-   rimetteva tono 1 e velocità 0,85 a chi installava Uriel da capo: correggo solo quei valori, non quelli scelti a mano */
-if (cfg.voce7 !== true) { cfg.voce7 = true; if (cfg.pitch === 1 && cfg.rate === 0.85) { cfg.pitch = 0.97; cfg.rate = 0.94; } if (cfg.pitch < 0.95) cfg.pitch = 0.95; }
+/* velocità calma 0,94; la regola qui sopra rimetteva 0,85 a chi installava Uriel da capo (non tocco i valori scelti a mano).
+   11 dicembre, Christian: con tono 0,97 la voce è metallica. Torno al tono naturale 1 (come dopo la correzione
+   "voce non più metallica"). Un tono scelto a mano diverso da 0,97 non lo tocco. */
+if (cfg.voce7 !== true) { cfg.voce7 = true; if (cfg.pitch === 1 && cfg.rate === 0.85) cfg.rate = 0.94; if (cfg.pitch < 0.95) cfg.pitch = 0.95; }
+if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.pitch === 0.97) cfg.pitch = 1; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 /* aggiorno la frase sui tarocchi anche nel carattere salvato */
@@ -784,7 +788,7 @@ $("form").addEventListener("submit", e => { e.preventDefault(); primeVoce(); con
 function pulisci(t) {
   return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^\s*\**RICORDA\**\s*:.*$/gim, "").replace(/[*_#`>|~]+/g, "").replace(/\n{2,}/g, "\n").trim();
 }
-function istruzioni(extra, online) {
+function istruzioni(extra, online, ricerca = true) {
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   let s = (cfg.spec || CARATTERE_BASE) + "\n\nOggi è " + oggi + ". Stai parlando a voce: il testo che ricevi è una trascrizione e può contenere piccoli errori, interpretalo con buon senso. Rispondi sempre in italiano. Se la persona descrive un'emergenza o un pericolo per la salute, la prima cosa che dici è di chiamare il 112, poi dai le indicazioni dell'archivio senza inventare dosi o manovre che non ci sono.";
   s += "\n\nPuoi cercare su internet: l'app cerca per te su Google, Wikipedia, DuckDuckGo, notizie dal mondo e meteo, e ti passa i risultati qui sotto. Non dire mai che non puoi fare ricerche: se ci sono risultati usali e di' in breve la fonte; se mancano, di' che non hai trovato niente e chiedi di riformulare." + (navigator.onLine ? "" : " In questo momento però il telefono è senza internet: se serve una ricerca, diglielo con gentilezza.");
@@ -795,7 +799,7 @@ function istruzioni(extra, online) {
     if (libri.length) s += "\nLibri in corso: " + libri.map(l => `${l.titolo} (${l.capitoli.length} capitoli scritti su ${l.indice.length})`).join("; ") + ".";
     if (idee.length) s += "\nUltime idee annotate: " + idee.map(x => x.testo.slice(0, 160)).join(" | ") + "."; }
   if (extra) s += "\n\n" + extra;
-  if (online) s += "\n\n" + ISTRUZIONI_RICERCA + " Le tue risposte vengono lette ad alta voce: niente link, elenchi o simboli nel testo; puoi essere un po' più ampio solo quando riassumi una ricerca.";
+  if (online) s += "\n\n" + (ricerca ? ISTRUZIONI_RICERCA : "Per questa domanda rispondi subito con quello che sai. Se servono notizie, prezzi, orari o fatti recenti, di' in breve che puoi cercarli se te lo chiede.") + " Le tue risposte vengono lette ad alta voce: niente link, elenchi o simboli nel testo; puoi essere un po' più ampio solo quando riassumi una ricerca.";
   else if (motoreAttivo && motoreAttivo.pensa) s += "\n/no_think";
   return s;
 }
@@ -2128,7 +2132,8 @@ async function chiedi(testo) {
     if (conDef.length) extra += (extra ? "\n\n" : "") + "SIGNIFICATO NEL MAZZO DI CHRISTIAN, da seguire senza aggiungere altro:\n" + conDef.map(i => `- ${nomeCarta(i)}: ${defCarta(i)}`).join("\n");
   }
   const contestoCarte = RX_TAROCCHI.test(testo) || carteDiPrima;
-  if (navigator.geolocation) { const pc = await contestoPosizione(testo); if (pc) extra += (extra ? "\n\n" : "") + pc; }
+  /* la posizione è solo un aiuto: se il GPS tarda non faccio aspettare la risposta (prima anche 20 secondi) */
+  if (navigator.geolocation) { const pc = await Promise.race([contestoPosizione(testo).catch(() => ""), new Promise(ok => setTimeout(() => ok(""), 4000))]); if (pc) extra += (extra ? "\n\n" : "") + pc; }
   extra += (extra ? "\n\n" : "") + "IMMAGINI DEI TAROCCHI: l'app mostra da sola sullo schermo le immagini delle carte che nomini (mazzo Rider-Waite), anche senza internet. Non dire mai che non puoi mostrare o far vedere le carte: nominale con il loro nome italiano con la maiuscola, per esempio la Torre o il Tre di Coppe, e se serve di' che le trova sullo schermo.";
   hist.push({ role: "user", content: testo });
   const storia = hist.slice(-12);
@@ -2150,7 +2155,9 @@ async function chiedi(testo) {
     if (online) {
       ctrlGemini = new AbortController();
       try {
-        const g = await chiediGemini(istruzioni(extra, true), storia, t => { tutto = t; mostra(); }, ctrlGemini.signal, stesa ? (stesa.pos.length >= 10 ? 2600 : 1600) : 900, !stesa);
+        /* RAPIDITÀ: la ricerca Google fa aspettare anche 20-30 secondi; la uso solo quando la domanda chiede dati aggiornati */
+        const conGoogle = !stesa && (RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || RX_ESTERO.test(testo) || RX_ATTUALE.test(testo));
+        const g = await chiediGemini(istruzioni(extra, true, conGoogle), storia, t => { tutto = t; mostra(); }, ctrlGemini.signal, stesa ? (stesa.pos.length >= 10 ? 2600 : 1600) : 900, conGoogle);
         tutto = g.testo; usato = true;
         fonti.push(...g.fonti.slice(0, 5));
       } catch (e) {

@@ -141,8 +141,12 @@ per l'uso offline. Una foto scattata dalla scheda ha la precedenza. Il Rider-Wai
 
 ## Voce
 
-Voce predefinita: la voce del telefono scelta nelle impostazioni (Luca), con tono 0,97 e velocità 0,94
-("leggermente più profonda"); mai sotto 0,95 di tono, perché su iPhone diventa metallica.
+Voce predefinita: la voce del telefono scelta nelle impostazioni (Luca), con tono naturale 1 e velocità
+calma 0,94. Su iPhone un tono diverso da 1 (anche 0,97) rende la voce metallica.
+
+Rapidità: Gemini usa la ricerca Google solo quando la domanda chiede dati aggiornati (notizie, meteo,
+prezzi, orari, risultati, "oggi", "adesso", "cerca…"), perché la ricerca fa aspettare anche 20-30 secondi.
+Per le altre domande risponde subito. La posizione GPS si aggiunge alla domanda solo se arriva entro 4 secondi.
 Non cambia mai da sola e la riserva è solo maschile.
 In Impostazioni › Voce di Uriel si può scegliere la voce di Gemini (solo con internet).
 
@@ -162,6 +166,6 @@ viene sostituita con la carta estratta dello stesso grado. Nel prompt non si nom
   dopo una pausa), con del testo scritto diventa la freccia di invio.
 - Dettando con il microfono della tastiera dell'iPhone, il testo si invia da solo 2 secondi dopo che si smette
   di parlare. Scrivendo a mano lettera per lettera non parte niente da solo.
-- Voce del telefono "leggermente più profonda": tono 0,97 e velocità 0,94 (sotto 0,95 diventa metallica).
+- Voce del telefono: tono naturale 1 e velocità 0,94 (con tono 0,97 Christian la sente metallica, 11 dicembre).
 - Letture: il modello scrive CARTA 1:, CARTA 2:… e l'app le sostituisce con "posizione, nome della carta.",
   così ogni carta è nominata prima della sua descrizione.
