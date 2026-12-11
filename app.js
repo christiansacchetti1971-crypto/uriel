@@ -303,9 +303,12 @@ function voceScelta() {
   const uomo = x => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(x.name);
   const luca = x => /luca/i.test(x.name + " " + idVoce(x));
   /* prima Luca (migliorata/premium prima della base), poi le altre voci maschili */
-  const ord = [...loc].sort((a, b) => (luca(b) - luca(a)) || (uomo(b) - uomo(a)) || (qualita(b) - qualita(a)));
+  /* MAI VOCI FEMMINILI: in automatico scelgo solo tra le voci maschili. Safari sull'iPhone spesso
+     ha solo Alice: in quel caso nessuna voce (null) e chi parla decide se usare Piper o tacere. */
+  const ord = loc.filter(uomo).sort((a, b) => (luca(b) - luca(a)) || (qualita(b) - qualita(a)));
   const v = ord[0] || null;
   if (v && cfg.voceFissa !== idVoce(v)) { cfg.voceFissa = idVoce(v); salva(); }
+  if (!v && voceCache && !eMaschile(voceCache)) voceCache = null;
   return (voceCache = v);
 }
 /* ---------- VOCE DI GEMINI: sempre la stessa voce, scelta da noi e non dal telefono ----------
@@ -429,6 +432,7 @@ async function prossimaPiper() {
       cfg.motoreVoce = "telefono"; codaVoce.unshift(blocco.testo); prossimaFrase(); cfg.motoreVoce = "piper"; return;
     }
     hint.textContent = "La voce Piper non è partita e non c'è una voce maschile nel telefono: resto in silenzio. " + piperErrore;
+    document.body.classList.add("testo");
     codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
@@ -595,7 +599,9 @@ function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo
   try {
     if (synth.paused) synth.resume();
     /* niente cancel() qui: su iOS una frase pronunciata subito dopo cancel() viene scartata */
-    const u = new SpeechSynthesisUtterance(daSbloccare || " "); regolaVoce(u, voceScelta()); u.volume = daSbloccare ? 1 : 0;
+    const vp = voceScelta();
+    /* senza voce maschile la frase rimasta in sospeso non la leggo (uscirebbe con Alice): sblocco solo, in silenzio */
+    const u = new SpeechSynthesisUtterance(vp && daSbloccare ? daSbloccare : " "); regolaVoce(u, vp); u.volume = vp && daSbloccare ? 1 : 0;
     daSbloccare = ""; synth.speak(u); primeVoce.ok = true;
   } catch (e) {}
 }
@@ -645,10 +651,20 @@ function prossimaFrase() {
     try { synth.addEventListener("voiceschanged", vai); } catch (e) {}
     setTimeout(vai, 2000); return;
   }
+  const v = soloStaVolta ? voceRiserva(voceScelta()) : voceScelta();
+  if (!v) {
+    /* nessuna voce maschile nel telefono: senza voce scelta iOS userebbe Alice (femminile). Provo Piper,
+       se non ha appena fallito; altrimenti resto in silenzio e la risposta resta scritta. */
+    if (!piperErrore && !usaVocePiper() && (window.AudioContext || window.webkitAudioContext)) { lm("nessuna voce maschile nel telefono: provo Piper"); prossimaPiper(); return; }
+    lm("nessuna voce maschile nel telefono: resto in silenzio");
+    hint.textContent = "Nel telefono non c'è una voce maschile e Piper non è partito: la risposta è scritta qui sotto, non la leggo con una voce femminile.";
+    document.body.classList.add("testo");   /* solo per questa volta: mostro il testo sotto la nuvola */
+    codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
+  }
   parlando = true; luce(true);
   const frase = codaVoce.shift();
   const u = new SpeechSynthesisUtterance(frase);
-  const v = soloStaVolta ? voceRiserva(voceScelta()) : voceScelta(); regolaVoce(u, v); u.volume = 1;
+  regolaVoce(u, v); u.volume = 1;
   try { if (synth.paused) synth.resume(); } catch (e) {}
   let fatto = false, partita = false;
   const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
@@ -2461,7 +2477,7 @@ function riempiVoci() {
   const cur = voceScelta();
   for (const v of [...vs].sort((a, b) => a.name.localeCompare(b.name) || qualita(b) - qualita(a))) {
     const o = document.createElement("option"); o.value = idVoce(v);
-    o.textContent = nomeQualita(v) + (v.localService ? "" : " (online)") + (!cfg.voice && cfg.voceFissa === idVoce(v) ? " — in uso" : "");
+    o.textContent = nomeQualita(v) + (eMaschile(v) ? "" : " (femminile: mai in automatico)") + (v.localService ? "" : " (online)") + (!cfg.voice && cfg.voceFissa === idVoce(v) ? " — in uso" : "");
     if (cfg.voice && cur && idVoce(cur) === idVoce(v)) o.selected = true; sel.appendChild(o);
   }
   /* voce scelta ma elenco non ancora caricato: la tengo comunque come scelta */
@@ -2544,9 +2560,10 @@ function versioneVisibile() { let v = VERSIONE_APP; if (!v) try { v = localStora
 function statoVoce() {
   const tel = voceScelta();
   if (usaVoceNativa() && !usaVoceGemini() && !usaVocePiper()) return "voce dell'iPhone " + voceNativa.nome + (voceNativa.qualita && voceNativa.qualita !== "base" ? " " + voceNativa.qualita : "") + " (app)";
+  if (usaVocePiper()) return "voce Piper Riccardo " + (piperPronto ? "(pronta)" : piperErrore ? "(non partita: " + piperErrore + ")" : "(non ancora caricata: la prima volta scarica circa 60 MB)") + "; riserva: " + (usaVoceNativa() ? "voce dell'iPhone " + voceNativa.nome : tel ? nomeQualita(tel) : "nessuna voce maschile, resta in silenzio");
   if (usaVoceGemini()) return "voce di Gemini " + (cfg.voceGemini || "Charon") + (cfg.ttsModello ? " (" + cfg.ttsModello + ")" : "");
   const perche = cfg.motoreVoce === "telefono" ? "scelta nelle impostazioni" : !cfg.gkey ? "manca la chiave di Gemini" : !navigator.onLine ? "senza internet" : cfg.ttsFinita === oggiISO() ? "voce di Gemini finita per oggi" : Date.now() <= ttsSospesaFino ? "voce di Gemini in pausa per un errore" : "";
-  return "voce del telefono " + (tel ? nomeQualita(tel) : "predefinita") + (perche ? " (" + perche + ")" : "");
+  return "voce del telefono " + (tel ? nomeQualita(tel) : "nessuna voce maschile, " + (piperErrore ? "resta in silenzio" : "usa Piper")) + (perche ? " (" + perche + ")" : "");
 }
 
 /* APP INSTALLATA (SideInstaller): all'apertura Uriel dice "Ciao Christian" e si mette subito in ascolto, senza tocco.
