@@ -531,7 +531,8 @@ function modoAudio(tipo) {
 }
 function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo a ogni tocco perché iOS la riblocca quando l'app va in sottofondo */
   try { const c = contestoAudio(); if (c) { const b = c.createBuffer(1, 1, 22050), s0 = c.createBufferSource(); s0.buffer = b; s0.connect(c.destination); s0.start(); } } catch (e) {}
-  if (cfg.motoreVoce === "gemini") sbloccaLettore();
+  /* NIENTE suono di sblocco qui: questo tocco apre anche il microfono, e un audio che parte nello stesso momento
+     prende il posto del microfono sull'iPhone (non sentiva niente, si riapriva più volte e non rispondeva). */
   if (!synth || parlando) return;
   try {
     if (synth.paused) synth.resume();
@@ -2395,7 +2396,7 @@ function chiudiP() { panel.classList.remove("open"); }
 $("gear").addEventListener("click", apriP); $("close").addEventListener("click", chiudiP);
 panel.addEventListener("click", e => { if (e.target === panel) chiudiP(); });
 addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
-$("test").addEventListener("click", () => { primeVoce(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
+$("test").addEventListener("click", () => { primeVoce(); sbloccaLettore(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("whisperdl").addEventListener("click", async () => {
   if (!navigator.onLine) { $("whisperst").textContent = "Serve internet per scaricarlo."; return; }
   $("whisperdl").disabled = true; $("whisperst").textContent = "Scarico Whisper…";
@@ -2405,7 +2406,7 @@ $("whisperdl").addEventListener("click", async () => {
   } catch (e) { $("whisperst").textContent = "Whisper non si è caricato su questo telefono: " + String(e && e.message || e).slice(0, 120); }
   $("whisperdl").disabled = false;
 });
-$("save").addEventListener("click", () => {
+$("save").addEventListener("click", () => { sbloccaLettore();   /* tocco senza microfono: sblocco qui il lettore della voce di Gemini */
   const nuovo = $("model").value;
   ytChiaveRotta = false;
   Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, piperProf: +$("piperprof").value, piperPausa: +$("piperpausa").value, piperRiverbero: $("piperrv").checked, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, modoVad: $("modovad").checked, web: $("web").checked });

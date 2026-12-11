@@ -152,7 +152,8 @@ Prima l'iPhone rimandava di continuo lo stesso testo e il microfono restava aper
 Nel registro delle impostazioni ci sono i tempi: quando arriva il primo testo di Gemini e quando parte la voce.
 Non cambia mai da sola e la riserva è solo maschile.
 In Impostazioni › Voce di Uriel si può scegliere la voce di Gemini (solo con internet). Su iPhone la voce di Gemini si suona
-con un elemento audio sbloccato dal tocco: dopo il microfono iOS lascia "interrotto" l'audio delle pagine e
+con un elemento audio sbloccato toccando "Prova la voce" o "Salva" nelle impostazioni (mai dal tocco che apre
+il microfono, perché un suono in quel momento toglie il microfono all'iPhone): dopo il microfono iOS lascia "interrotto" l'audio delle pagine e
 prima la voce di Gemini partiva solo con "Prova la voce". Se il telefono la blocca comunque, quella frase la
 dice la voce del telefono e il registro lo scrive.
 
