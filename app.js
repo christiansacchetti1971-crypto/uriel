@@ -162,7 +162,7 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.85, pitch: 1, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: false, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 0.97, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: false, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 /* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
 /* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
@@ -178,6 +178,9 @@ if (cfg.voce6 !== true) { cfg.voce6 = true; if (cfg.voce5 === true && cfg.pitch 
 if (cfg.micClassico !== true) { cfg.micClassico = true; cfg.modoVad = false; }
 if (cfg.maniLibere2 !== true) { cfg.maniLibere2 = true; cfg.hands = true; }   /* dopo la risposta torna ad ascoltarti da solo */
 if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.motoreVoce = "telefono"; cfg.voice = ""; cfg.voceFissa = ""; }
+/* voce decisa con Christian: tono 0,97 e velocità 0,94 ("leggermente più profonda"). La regola qui sopra
+   rimetteva tono 1 e velocità 0,85 a chi installava Uriel da capo: correggo solo quei valori, non quelli scelti a mano */
+if (cfg.voce7 !== true) { cfg.voce7 = true; if (cfg.pitch === 1 && cfg.rate === 0.85) { cfg.pitch = 0.97; cfg.rate = 0.94; } if (cfg.pitch < 0.95) cfg.pitch = 0.95; }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 /* aggiorno la frase sui tarocchi anche nel carattere salvato */

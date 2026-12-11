@@ -141,8 +141,9 @@ per l'uso offline. Una foto scattata dalla scheda ha la precedenza. Il Rider-Wai
 
 ## Voce
 
-Voce predefinita: la voce del telefono scelta nelle impostazioni (Luca), con tono 1: su iPhone un tono
-diverso da 1 rende la voce metallica. Non cambia mai da sola e la riserva è solo maschile.
+Voce predefinita: la voce del telefono scelta nelle impostazioni (Luca), con tono 0,97 e velocità 0,94
+("leggermente più profonda"); mai sotto 0,95 di tono, perché su iPhone diventa metallica.
+Non cambia mai da sola e la riserva è solo maschile.
 In Impostazioni › Voce di Uriel si può scegliere la voce di Gemini (solo con internet).
 
 ## Versione e aggiornamenti
