@@ -141,6 +141,9 @@ per l'uso offline. Una foto scattata dalla scheda ha la precedenza. Il Rider-Wai
 
 ## Voce
 
+Nell'app installata (SideInstaller), quando la apri, o la riapri dopo almeno 3 minuti in sottofondo, Uriel dice
+"Ciao Christian" e si mette subito in ascolto, senza tocco. Da Safari serve sempre il primo tocco (regola di Apple).
+
 Voce predefinita: la voce del telefono scelta nelle impostazioni (Luca), con tono naturale 1 e velocità
 calma 0,94. Su iPhone un tono diverso da 1 (anche 0,97) rende la voce metallica.
 
