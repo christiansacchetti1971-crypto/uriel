@@ -254,6 +254,13 @@ body:not(.testo) .said,body:not(.testo) .reply,body:not(.testo) .src,body:not(.t
     <select id="model"></select>
     <div class="row"><button class="btn" id="scaricaCerv" type="button">Scarica il cervello nel telefono</button></div>
     <p class="note" id="modelnote"></p>
+    <label for="ragionamento">Ragionamento online (Gemini)</label>
+    <select id="ragionamento">
+      <option value="auto">Automatico: veloce, e profondo per le domande difficili</option>
+      <option value="veloce">Sempre veloce</option>
+      <option value="profondo">Sempre profondo (più lento)</option>
+    </select>
+    <p class="note">Senza internet Uriel usa il cervello nel telefono e i manuali offline.</p>
     <label for="immcarte">Immagini dei tarocchi</label>
     <select id="immcarte"><option value="mio">Le mie carte: le tue foto o le tessere del tuo mazzo</option><option value="rws">Mazzo Rider-Waite classico</option></select>
     <label for="motorevoce">Voce di Uriel</label>

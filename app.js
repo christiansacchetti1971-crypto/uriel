@@ -154,7 +154,7 @@ const MOTORI = [
    (si crea su https://aistudio.google.com/apikey). Senza rete Uriel usa il
    cervello scaricato nel telefono. */
 /* ogni modello ha la sua quota gratuita: se uno finisce, si passa al successivo */
-const GEMINI_MODELLI = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const GEMINI_MODELLI = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.7-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 const ISTRUZIONI_RICERCA = "Hai a disposizione la ricerca Google: usala per notizie, prezzi, orari, fatti recenti e ogni volta che non sei sicuro. Cerca in modo ampio, con più ricerche e in più lingue. Quando la persona chiede fonti estere o il punto di vista di altri paesi, o quando l'argomento riguarda Cina, Russia, India o il mondo, cerca anche in cinese, russo, hindi e inglese, includendo fonti di quei paesi (per esempio Baidu Baike, Xinhua, Global Times per la Cina; Yandex, TASS, RIA Novosti per la Russia; The Hindu, Times of India, Dainik Bhaskar per l'India) e confrontale con quelle italiane ed europee. Traduci sempre tutto in italiano e di' in breve da quale fonte e da quale paese viene ogni informazione.";
 
 /* ===================================================================== */
@@ -183,6 +183,9 @@ if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.
 /* velocità calma 0,94; la regola qui sopra rimetteva 0,85 a chi installava Uriel da capo (non tocco i valori scelti a mano).
    11 dicembre, Christian: con tono 0,97 la voce è metallica. Torno al tono naturale 1 (come dopo la correzione
    "voce non più metallica"). Un tono scelto a mano diverso da 0,97 non lo tocco. */
+/* 11 dicembre, Christian: "voglio Luca, maschile, profonda e lenta, niente alternative". La voce è quella
+   dell'iPhone (Luca, nell'app 1.2); Piper non è più la voce principale. */
+if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.motoreVoce === "piper") cfg.motoreVoce = "telefono"; }
 if (cfg.voce7 !== true) { cfg.voce7 = true; if (cfg.pitch === 1 && cfg.rate === 0.85) cfg.rate = 0.94; if (cfg.pitch < 0.95) cfg.pitch = 0.95; }
 if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.pitch === 0.97) cfg.pitch = 1; }
 /* prima un limite al minuto di Google spegneva la voce di Gemini per tutto il giorno: tolgo quel blocco una volta */
@@ -303,9 +306,12 @@ function voceScelta() {
   const uomo = x => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(x.name);
   const luca = x => /luca/i.test(x.name + " " + idVoce(x));
   /* prima Luca (migliorata/premium prima della base), poi le altre voci maschili */
-  const ord = [...loc].sort((a, b) => (luca(b) - luca(a)) || (uomo(b) - uomo(a)) || (qualita(b) - qualita(a)));
+  /* MAI VOCI FEMMINILI: in automatico scelgo solo tra le voci maschili. Safari sull'iPhone spesso
+     ha solo Alice: in quel caso nessuna voce (null) e chi parla decide se usare Piper o tacere. */
+  const ord = loc.filter(uomo).sort((a, b) => (luca(b) - luca(a)) || (qualita(b) - qualita(a)));
   const v = ord[0] || null;
   if (v && cfg.voceFissa !== idVoce(v)) { cfg.voceFissa = idVoce(v); salva(); }
+  if (!v && voceCache && !eMaschile(voceCache)) voceCache = null;
   return (voceCache = v);
 }
 /* ---------- VOCE DI GEMINI: sempre la stessa voce, scelta da noi e non dal telefono ----------
@@ -422,13 +428,14 @@ async function prossimaPiper() {
     lm("voce Piper non partita: " + String(e && e.message || e).slice(0, 80));
     piperErrore = String(e && e.message || e).slice(0, 120);
     /* mai voci femminili: ripiego sulla voce del telefono solo se è maschile */
-    if (usaVoceNativa()) { hint.textContent = "La voce Piper non è partita: per ora parlo con " + voceNativa.nome + " dell'iPhone."; codaVoce.unshift(blocco.testo); prossimaNativa(); return; }
+    if (usaVoceNativa()) { hint.textContent = "La voce Piper non è partita: per ora parlo con " + (voceNativa ? voceNativa.nome : "Luca") + " dell'iPhone."; codaVoce.unshift(blocco.testo); prossimaNativa(); return; }
     const v = voceScelta();
     if (v && eMaschile(v)) {
       hint.textContent = "La voce Piper non è partita" + (navigator.onLine ? "" : " (la prima volta serve internet)") + ": per ora parlo con " + v.name + ".";
       cfg.motoreVoce = "telefono"; codaVoce.unshift(blocco.testo); prossimaFrase(); cfg.motoreVoce = "piper"; return;
     }
     hint.textContent = "La voce Piper non è partita e non c'è una voce maschile nel telefono: resto in silenzio. " + piperErrore;
+    document.body.classList.add("testo");
     codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
@@ -595,7 +602,9 @@ function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo
   try {
     if (synth.paused) synth.resume();
     /* niente cancel() qui: su iOS una frase pronunciata subito dopo cancel() viene scartata */
-    const u = new SpeechSynthesisUtterance(daSbloccare || " "); regolaVoce(u, voceScelta()); u.volume = daSbloccare ? 1 : 0;
+    const vp = voceScelta();
+    /* senza voce maschile la frase rimasta in sospeso non la leggo (uscirebbe con Alice): sblocco solo, in silenzio */
+    const u = new SpeechSynthesisUtterance(vp && daSbloccare ? daSbloccare : " "); regolaVoce(u, vp); u.volume = vp && daSbloccare ? 1 : 0;
     daSbloccare = ""; synth.speak(u); primeVoce.ok = true;
   } catch (e) {}
 }
@@ -603,26 +612,44 @@ function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo
    Nell'app 1.2 la "voce del telefono" non passa da Safari (che dà solo Alice e voci di base) ma dall'iPhone stesso,
    con Luca migliorato se è scaricato: sempre la stessa, maschile, gratis, senza internet e senza limiti.
    Vale anche come riserva quando la voce di Gemini non risponde. In Safari e nell'app 1.1 non cambia niente. */
-let voceNativa = null;
+let voceNativa = null, nativaSenzaMaschile = false, tentativiNativa = 0;
 function chiediVoceNativa() {
   try {
-    if (!window.urielNativoVoceDisponibile || !window.urielNativoVoce) return;
-    window.urielNativoVoce().then(r => { voceNativa = (r && r.voce) || null; lm("voce dell'iPhone: " + (voceNativa ? voceNativa.nome + (voceNativa.qualita ? " " + voceNativa.qualita : "") : "nessuna voce maschile")); }).catch(() => {});
+    if (!window.urielNativoVoceDisponibile || !window.urielNativoVoce || voceNativa) return;
+    const n = ++tentativiNativa;
+    /* se l'iPhone non risponde entro 2 secondi riprovo (fino a 4 volte): prima una risposta persa lasciava Alice */
+    const t = setTimeout(() => { if (!voceNativa && n === tentativiNativa && tentativiNativa < 4) { lm("voce dell'iPhone: nessuna risposta, riprovo"); chiediVoceNativa(); } }, 2000);
+    window.urielNativoVoce().then(r => {
+      clearTimeout(t);
+      voceNativa = (r && r.voce) || null; nativaSenzaMaschile = !voceNativa;
+      lm("voce dell'iPhone: " + (voceNativa ? voceNativa.nome + (voceNativa.qualita ? " " + voceNativa.qualita : "") : "nessuna voce maschile: scarica Luca in Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano"));
+    }).catch(() => {});
   } catch (e) {}
 }
-function usaVoceNativa() { return !!(window.urielNativoVoceDisponibile && window.urielNativoParla && voceNativa); }
+/* app 1.2: la voce dell'iPhone si usa anche se non ha ancora detto quale voce ha: sceglie lei Luca (mai Alice) */
+function usaVoceNativa() { return !!(window.urielNativoVoceDisponibile && window.urielNativoParla && !nativaSenzaMaschile); }
 function prossimaNativa() {
   parlando = true; luce(true);
   const frase = codaVoce.shift();
-  const velocita = Math.max(0.3, Math.min(0.6, 0.5 * (cfg.rate || 1) + 0.04));   /* per l'iPhone 0,5 è la velocità normale */
+  /* per l'iPhone 0,5 è la velocità normale: un po' sotto, per una voce calma e lenta. Tono quasi naturale:
+     sotto 0,92 Luca diventa metallico, la profondità la dà Luca migliorata e il ritmo lento */
+  const velocita = Math.max(0.3, Math.min(0.6, 0.5 * (cfg.rate || 1)));
+  const tono = Math.max(0.92, Math.min(1.05, cfg.pitch || 1));
   let finito = false;
   const avanti = () => { if (finito) return; finito = true; clearTimeout(guardia); if (!fermaVoce) prossimaFrase(); };
   const guardia = setTimeout(() => { lm("voce dell'iPhone non ha finito in tempo: vado avanti"); avanti(); }, Math.max(12000, frase.length * 180));
-  const inizio = () => { if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce dell'iPhone " + voceNativa.nome + " parte dopo " + secDa(tDomanda)); } };
+  const nome = voceNativa ? voceNativa.nome : "Luca";
+  const inizio = () => { if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce dell'iPhone " + nome + " parte dopo " + secDa(tDomanda)); } };
   try {
-    window.urielNativoParla(frase, { velocita, tono: 1, voce: voceNativa.id, inizio }).then(avanti)
-      .catch(e => { finito = true; clearTimeout(guardia); lm("voce dell'iPhone non partita: " + String(e && e.message || e).slice(0, 60)); voceNativa = null; codaVoce.unshift(frase); if (!fermaVoce) prossimaFrase(); });
-  } catch (e) { finito = true; clearTimeout(guardia); voceNativa = null; codaVoce.unshift(frase); prossimaFrase(); }
+    window.urielNativoParla(frase, { velocita, tono, voce: voceNativa ? voceNativa.id : undefined, inizio }).then(avanti)
+      .catch(e => {
+        finito = true; clearTimeout(guardia);
+        const msg = String(e && e.message || e);
+        lm("voce dell'iPhone non partita: " + msg.slice(0, 60));
+        if (/nessuna-voce-maschile/.test(msg)) { nativaSenzaMaschile = true; hint.textContent = "Manca la voce Luca: scaricala in Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano › Luca (migliorata)."; }
+        voceNativa = null; codaVoce.unshift(frase); if (!fermaVoce) prossimaFrase();
+      });
+  } catch (e) { finito = true; clearTimeout(guardia); nativaSenzaMaschile = true; voceNativa = null; codaVoce.unshift(frase); prossimaFrase(); }
 }
 function diciFrase(t) {
   if (!cfg.speak || (!synth && !usaVoceGemini() && !usaVocePiper() && !usaVoceNativa()) || !t.trim()) return;
@@ -645,10 +672,20 @@ function prossimaFrase() {
     try { synth.addEventListener("voiceschanged", vai); } catch (e) {}
     setTimeout(vai, 2000); return;
   }
+  const v = soloStaVolta ? voceRiserva(voceScelta()) : voceScelta();
+  if (!v) {
+    /* nessuna voce maschile nel telefono: senza voce scelta iOS userebbe Alice (femminile). Provo Piper,
+       se non ha appena fallito; altrimenti resto in silenzio e la risposta resta scritta. */
+    if (!piperErrore && !usaVocePiper() && (window.AudioContext || window.webkitAudioContext)) { lm("nessuna voce maschile nel telefono: provo Piper"); prossimaPiper(); return; }
+    lm("nessuna voce maschile nel telefono: resto in silenzio");
+    hint.textContent = "Nel telefono non c'è una voce maschile e Piper non è partito: la risposta è scritta qui sotto, non la leggo con una voce femminile.";
+    document.body.classList.add("testo");   /* solo per questa volta: mostro il testo sotto la nuvola */
+    codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
+  }
   parlando = true; luce(true);
   const frase = codaVoce.shift();
   const u = new SpeechSynthesisUtterance(frase);
-  const v = soloStaVolta ? voceRiserva(voceScelta()) : voceScelta(); regolaVoce(u, v); u.volume = 1;
+  regolaVoce(u, v); u.volume = 1;
   try { if (synth.paused) synth.resume(); } catch (e) {}
   let fatto = false, partita = false;
   const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
@@ -697,7 +734,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const logMicro = [], t0Micro = Date.now();
 function lm(x) { logMicro.push(((Date.now() - t0Micro) / 1000).toFixed(1) + "s " + x); if (logMicro.length > 25) logMicro.shift(); }
 let rec = null, ascolto = false, conv = false, finale = "", parziale = "", silenzio = null, nienteSentito = 0;
-const SILENZIO_MS = 1300;
+const SILENZIO_MS = 1000;   /* era 1,3 s: risposta più pronta quando hai finito di parlare */
 
 function preparaAscolto() {
   if (!SR) return;
@@ -960,11 +997,25 @@ function istruzioni(extra, online, ricerca = true) {
   return s;
 }
 
+/* ---------- RAGIONAMENTO ONLINE: veloce per le domande semplici, profondo per quelle difficili ----------
+   Gemini 3.8 Flash è il Flash più intelligente. Per chiacchiere e domande brevi pensa poco (risposta in pochi
+   secondi); per domande che chiedono di ragionare (perché, confronta, spiegami, calcola, consigliami, una
+   stesa di tarocchi…) pensa a fondo ("high"). Nelle impostazioni si può fissare sempre veloce o sempre profondo. */
+const RX_COMPLESSA = /(^|[^a-zà-ù])(perch[eé]|come mai|spiega\w*|ragiona\w*|pensaci|riflett\w*|analizz\w*|confront\w*|differenz\w*|pro e contro|vantagg\w*|svantagg\w*|calcol\w*|quant[oi] (fa|viene|serve|servono)|dimostr\w*|strategi\w*|pian\w* (per|di)|organizz\w*|consigli\w*|conviene|cosa (succede|succederebbe) se|valut\w*|approfond\w*|nel dettaglio|in dettaglio|passo passo|risolv\w*|problema|interpreta\w*|significat\w*|cosa ne pensi|secondo te|decid\w*|scegli\w*|meglio .* o )(?![a-zà-ù])/i;
+function domandaComplessa(testo) {
+  if (cfg.ragionamento === "veloce") return false;
+  if (cfg.ragionamento === "profondo") return true;
+  const t = (testo || "").trim();
+  if (t.split(/\s+/).length <= 4) return false;          /* "ciao", "come stai", "grazie": sempre veloce */
+  return t.length > 160 || RX_COMPLESSA.test(t) || (t.match(/\?/g) || []).length >= 2;
+}
+const ISTRUZIONI_PROFONDE = "QUESTA DOMANDA CHIEDE DI RAGIONARE: prima pensa con calma dentro di te, considera le possibilità, controlla i passaggi e i numeri, e solo dopo rispondi. Nella risposta vai al punto: prima la conclusione in una frase, poi le ragioni principali in modo chiaro e ordinato, senza elenchi e senza simboli perché la risposta viene letta ad alta voce. Se mancano informazioni importanti, dillo e fai una sola domanda.";
+
 /* Chiede a Gemini e restituisce il testo man mano (onText) e le fonti trovate. */
 /* diagnosi visibile nelle impostazioni: cosa è successo nell'ultima risposta */
 const diag = { cervello: "", fine: "", caratteri: 0, errore: "", ora: "" };
 let ricercaFinita = "";
-async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricerca = true) {
+async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricerca = true, profondo = false) {
   const contents = [];
   for (const m of storia) {
     const role = m.role === "assistant" ? "model" : "user";
@@ -974,17 +1025,18 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
   while (contents.length && contents[0].role !== "user") contents.shift();
   let errore = "altro"; const inizioGemini = Date.now();
   for (const modello of GEMINI_MODELLI) {
-    if (errore === "lento" && Date.now() - inizioGemini > 20000) break;   /* Google non risponde: meglio dirlo subito che restare muti */
+    if (errore === "lento" && Date.now() - inizioGemini > (profondo ? 40000 : 20000)) break;   /* Google non risponde: meglio dirlo subito che restare muti */
     for (const conRicerca of ricerca && ricercaFinita !== oggiISO() ? [true, false] : [false]) {
       const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: Math.max(maxTok, 8192), temperature: 0.7 } };  /* i modelli Gemini "pensano" e il pensiero consuma questo limite: se è basso la risposta si interrompe dopo poche parole */
       /* RAPIDITÀ: i Gemini 3 di serie "pensano" a lungo prima di parlare (anche 30 secondi). Per una conversazione a voce basta poco. */
-      if (/^gemini-3/.test(modello)) body.generationConfig.thinkingConfig = { thinkingLevel: "low" };
+      if (/^gemini-3/.test(modello)) body.generationConfig.thinkingConfig = { thinkingLevel: profondo ? "medium" : "low" };
       if (conRicerca) body.tools = [{ google_search: {} }];
       /* se entro 15 secondi non arriva niente, lascio perdere questo tentativo e passo al successivo (senza ricerca o altro modello) */
       const ctrl = new AbortController(); let scaduto = false;
       const avanti = () => ctrl.abort();
       if (signal) { if (signal.aborted) ctrl.abort(); else signal.addEventListener("abort", avanti, { once: true }); }
-      let timer = setTimeout(() => { scaduto = true; ctrl.abort(); }, errore === "lento" ? 8000 : 15000);
+      /* ragionamento profondo: Gemini pensa prima di scrivere, quindi aspetto di più la prima parola */
+      let timer = setTimeout(() => { scaduto = true; ctrl.abort(); }, profondo ? (errore === "lento" ? 15000 : 30000) : (errore === "lento" ? 8000 : 15000));
       const pulisciTimer = () => { clearTimeout(timer); if (signal) signal.removeEventListener("abort", avanti); };
       let r;
       try {
@@ -1037,7 +1089,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
         throw e;
       }
       pulisciTimer();
-      diag.cervello = modello + (conRicerca ? " con ricerca" : ""); diag.fine = fine || "?"; diag.caratteri = testo.length;
+      diag.cervello = modello + (profondo ? " (ragionamento profondo)" : "") + (conRicerca ? " con ricerca" : ""); diag.fine = fine || "?"; diag.caratteri = testo.length;
       if (testo.trim()) return { testo, fonti: [...fonti.values()] };
       errore = "vuoto"; break;
     }
@@ -2308,7 +2360,7 @@ async function chiedi(testo) {
         let m = resto.match(/^[\s\S]*?[.!?…:;](\s|$)/);
         /* RAPIDITÀ con la voce di Gemini: Google prepara l'audio di un pezzo intero prima di farlo sentire, quindi
            se la prima frase è lunga la taglio alla prima virgola (dopo almeno 20 caratteri): parte prima, il resto si prepara mentre parla */
-        if (!iniziato && cfg.motoreVoce === "gemini") { const c = resto.match(/^[\s\S]{20,}?,(\s)/); if (c && (!m || (m[0].length > 70 && c[0].length < m[0].length))) m = c; }
+        if (!iniziato) { const c = resto.match(/^[\s\S]{20,}?,(\s)/); if (c && (!m || (m[0].length > 70 && c[0].length < m[0].length))) m = c; }
         if (m && m[0].trim().length > 1) { if (!iniziato) { iniziato = true; go("speak", ""); } diciFrase(m[0]); detto += m[0].length; }
       }
   };
@@ -2319,7 +2371,9 @@ async function chiedi(testo) {
       try {
         /* RAPIDITÀ: la ricerca Google fa aspettare anche 20-30 secondi; la uso solo quando la domanda chiede dati aggiornati */
         const conGoogle = !stesa && (RX_CERCA.test(testo) || RX_METEO.test(testo) || RX_NOTIZIE.test(testo) || RX_ESTERO.test(testo) || RX_ATTUALE.test(testo));
-        const g = await chiediGemini(istruzioni(extra, true, conGoogle), storia, t => { tutto = t; mostra(); }, ctrlGemini.signal, stesa ? (stesa.pos.length >= 10 ? 2600 : 1600) : 900, conGoogle);
+        const profondo = !!stesa || domandaComplessa(testo);
+        if (profondo) { lm("ragionamento profondo"); if (!tutto) hint.textContent = "Ci ragiono un momento…"; }
+        const g = await chiediGemini(istruzioni(extra + (profondo ? (extra ? "\n\n" : "") + ISTRUZIONI_PROFONDE : ""), true, conGoogle), storia, t => { if (hint.textContent === "Ci ragiono un momento…") hint.textContent = ""; tutto = t; mostra(); }, ctrlGemini.signal, stesa ? (stesa.pos.length >= 10 ? 2600 : 1600) : (profondo ? 1600 : 900), conGoogle, profondo);
         tutto = g.testo; usato = true;
         fonti.push(...g.fonti.slice(0, 5));
       } catch (e) {
@@ -2461,7 +2515,7 @@ function riempiVoci() {
   const cur = voceScelta();
   for (const v of [...vs].sort((a, b) => a.name.localeCompare(b.name) || qualita(b) - qualita(a))) {
     const o = document.createElement("option"); o.value = idVoce(v);
-    o.textContent = nomeQualita(v) + (v.localService ? "" : " (online)") + (!cfg.voice && cfg.voceFissa === idVoce(v) ? " — in uso" : "");
+    o.textContent = nomeQualita(v) + (eMaschile(v) ? "" : " (femminile: mai in automatico)") + (v.localService ? "" : " (online)") + (!cfg.voice && cfg.voceFissa === idVoce(v) ? " — in uso" : "");
     if (cfg.voice && cur && idVoce(cur) === idVoce(v)) o.selected = true; sel.appendChild(o);
   }
   /* voce scelta ma elenco non ancora caricato: la tengo comunque come scelta */
@@ -2471,7 +2525,7 @@ if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch 
 function apriP() {
   $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || ""; $("ytkey").value = cfg.ytkey || "";
   $("modovad").checked = !!cfg.modoVad; $("whisperst").textContent = whisper || localStorage.getItem("uriel.whisper") ? "Whisper è già nel telefono." : "Whisper non è ancora scaricato.";
-  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("pitch").value = cfg.pitch; riempiVociGemini(); $("immcarte").value = cfg.immaginiCarte === "rws" ? "rws" : "mio"; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web;
+  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("pitch").value = cfg.pitch; riempiVociGemini(); $("immcarte").value = cfg.immaginiCarte === "rws" ? "rws" : "mio"; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web; $("ragionamento").value = ["veloce", "profondo"].includes(cfg.ragionamento) ? cfg.ragionamento : "auto";
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
@@ -2496,7 +2550,7 @@ $("whisperdl").addEventListener("click", async () => {
 $("save").addEventListener("click", () => { sbloccaLettore(); setTimeout(preparaPiper, 500);   /* tocco senza microfono: sblocco qui il lettore della voce di Gemini */
   const nuovo = $("model").value;
   ytChiaveRotta = false;
-  Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, piperProf: +$("piperprof").value, piperPausa: +$("piperpausa").value, piperRiverbero: $("piperrv").checked, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, modoVad: $("modovad").checked, web: $("web").checked });
+  Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, piperProf: +$("piperprof").value, piperPausa: +$("piperpausa").value, piperRiverbero: $("piperrv").checked, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, modoVad: $("modovad").checked, web: $("web").checked, ragionamento: $("ragionamento").value });
   salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);
@@ -2543,10 +2597,11 @@ let ultimoErroreTts = "";
 function versioneVisibile() { let v = VERSIONE_APP; if (!v) try { v = localStorage.getItem("uriel.versione") || ""; } catch (e) {} return (v || "?").replace("uriel-", ""); }
 function statoVoce() {
   const tel = voceScelta();
-  if (usaVoceNativa() && !usaVoceGemini() && !usaVocePiper()) return "voce dell'iPhone " + voceNativa.nome + (voceNativa.qualita && voceNativa.qualita !== "base" ? " " + voceNativa.qualita : "") + " (app)";
+  if (usaVoceNativa() && !usaVoceGemini() && !usaVocePiper()) return "voce dell'iPhone " + (voceNativa ? voceNativa.nome + (voceNativa.qualita && voceNativa.qualita !== "base" ? " " + voceNativa.qualita : "") : "Luca (in attesa di conferma dall'iPhone)") + " (app)";
+  if (usaVocePiper()) return "voce Piper Riccardo " + (piperPronto ? "(pronta)" : piperErrore ? "(non partita: " + piperErrore + ")" : "(non ancora caricata: la prima volta scarica circa 60 MB)") + "; riserva: " + (usaVoceNativa() ? "voce dell'iPhone " + (voceNativa ? voceNativa.nome : "Luca") : tel ? nomeQualita(tel) : "nessuna voce maschile, resta in silenzio");
   if (usaVoceGemini()) return "voce di Gemini " + (cfg.voceGemini || "Charon") + (cfg.ttsModello ? " (" + cfg.ttsModello + ")" : "");
   const perche = cfg.motoreVoce === "telefono" ? "scelta nelle impostazioni" : !cfg.gkey ? "manca la chiave di Gemini" : !navigator.onLine ? "senza internet" : cfg.ttsFinita === oggiISO() ? "voce di Gemini finita per oggi" : Date.now() <= ttsSospesaFino ? "voce di Gemini in pausa per un errore" : "";
-  return "voce del telefono " + (tel ? nomeQualita(tel) : "predefinita") + (perche ? " (" + perche + ")" : "");
+  return "voce del telefono " + (tel ? nomeQualita(tel) : "nessuna voce maschile, " + (piperErrore ? "resta in silenzio" : "usa Piper")) + (perche ? " (" + perche + ")" : "");
 }
 
 /* APP INSTALLATA (SideInstaller): all'apertura Uriel dice "Ciao Christian" e si mette subito in ascolto, senza tocco.
