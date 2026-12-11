@@ -141,6 +141,10 @@ per l'uso offline. Una foto scattata dalla scheda ha la precedenza. Il Rider-Wai
 
 ## Voce
 
+App Uriel 1.2 (installa.html): la "voce del telefono" la dice direttamente l'iPhone con Luca (migliorato, se è
+scaricato in Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano), non Safari che dà solo Alice.
+È sempre la stessa, maschile, gratis, senza internet e senza limiti, e fa da riserva quando Gemini non risponde.
+
 Nell'app installata (SideInstaller), quando la apri, o la riapri dopo almeno 3 minuti in sottofondo, Uriel dice
 "Ciao Christian" e si mette subito in ascolto, senza tocco. Da Safari serve sempre il primo tocco (regola di Apple).
 

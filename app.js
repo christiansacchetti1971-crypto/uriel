@@ -422,6 +422,7 @@ async function prossimaPiper() {
     lm("voce Piper non partita: " + String(e && e.message || e).slice(0, 80));
     piperErrore = String(e && e.message || e).slice(0, 120);
     /* mai voci femminili: ripiego sulla voce del telefono solo se è maschile */
+    if (usaVoceNativa()) { hint.textContent = "La voce Piper non è partita: per ora parlo con " + voceNativa.nome + " dell'iPhone."; codaVoce.unshift(blocco.testo); prossimaNativa(); return; }
     const v = voceScelta();
     if (v && eMaschile(v)) {
       hint.textContent = "La voce Piper non è partita" + (navigator.onLine ? "" : " (la prima volta serve internet)") + ": per ora parlo con " + v.name + ".";
@@ -598,8 +599,33 @@ function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo
     daSbloccare = ""; synth.speak(u); primeVoce.ok = true;
   } catch (e) {}
 }
+/* ---------- APP URIEL 1.2: LA VOCE LA DICE L'IPHONE (AVSpeechSynthesizer) ----------
+   Nell'app 1.2 la "voce del telefono" non passa da Safari (che dà solo Alice e voci di base) ma dall'iPhone stesso,
+   con Luca migliorato se è scaricato: sempre la stessa, maschile, gratis, senza internet e senza limiti.
+   Vale anche come riserva quando la voce di Gemini non risponde. In Safari e nell'app 1.1 non cambia niente. */
+let voceNativa = null;
+function chiediVoceNativa() {
+  try {
+    if (!window.urielNativoVoceDisponibile || !window.urielNativoVoce) return;
+    window.urielNativoVoce().then(r => { voceNativa = (r && r.voce) || null; lm("voce dell'iPhone: " + (voceNativa ? voceNativa.nome + (voceNativa.qualita ? " " + voceNativa.qualita : "") : "nessuna voce maschile")); }).catch(() => {});
+  } catch (e) {}
+}
+function usaVoceNativa() { return !!(window.urielNativoVoceDisponibile && window.urielNativoParla && voceNativa); }
+function prossimaNativa() {
+  parlando = true; luce(true);
+  const frase = codaVoce.shift();
+  const velocita = Math.max(0.3, Math.min(0.6, 0.5 * (cfg.rate || 1) + 0.04));   /* per l'iPhone 0,5 è la velocità normale */
+  let finito = false;
+  const avanti = () => { if (finito) return; finito = true; clearTimeout(guardia); if (!fermaVoce) prossimaFrase(); };
+  const guardia = setTimeout(() => { lm("voce dell'iPhone non ha finito in tempo: vado avanti"); avanti(); }, Math.max(12000, frase.length * 180));
+  const inizio = () => { if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce dell'iPhone " + voceNativa.nome + " parte dopo " + secDa(tDomanda)); } };
+  try {
+    window.urielNativoParla(frase, { velocita, tono: 1, voce: voceNativa.id, inizio }).then(avanti)
+      .catch(e => { finito = true; clearTimeout(guardia); lm("voce dell'iPhone non partita: " + String(e && e.message || e).slice(0, 60)); voceNativa = null; codaVoce.unshift(frase); if (!fermaVoce) prossimaFrase(); });
+  } catch (e) { finito = true; clearTimeout(guardia); voceNativa = null; codaVoce.unshift(frase); prossimaFrase(); }
+}
 function diciFrase(t) {
-  if (!cfg.speak || (!synth && !usaVoceGemini() && !usaVocePiper()) || !t.trim()) return;
+  if (!cfg.speak || (!synth && !usaVoceGemini() && !usaVocePiper() && !usaVoceNativa()) || !t.trim()) return;
   if (ascolto && rec) { try { rec.abort(); } catch (e) {} }   /* mai parlare con il microfono aperto */
   modoAudio("playback");
   codaVoce.push(t.trim()); fermaVoce = false;
@@ -610,6 +636,7 @@ function prossimaFrase() {
   if (usaVocePiper()) { prossimaPiper(); return; }
   if (usaVoceGemini()) { prossimaGemini(); return; }
   if (!codaVoce.length) { prossimoAudio = null; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
+  if (usaVoceNativa()) { prossimaNativa(); return; }   /* app 1.2: la voce del telefono è il Luca vero dell'iPhone */
   /* le voci del telefono arrivano un attimo dopo l'avvio: se non ci sono ancora,
      aspetto (al massimo 2 secondi) invece di partire con una voce qualsiasi */
   if (!voci().length && !attesaVoci) {
@@ -660,7 +687,7 @@ function prossimaFrase() {
 }
 function attendiVoce() { return new Promise(r => { if (!parlando && !codaVoce.length) r(); else voceFinita = r; }); }
 let ultimoCancel = 0;
-function zittisci() { try { if (lettore && inLettore) { lettore.onended = lettore.onerror = null; lettore.pause(); inLettore = false; } } catch (e) {} genLettore++; fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
+function zittisci() { try { if (window.urielNativoZitto && usaVoceNativa()) window.urielNativoZitto(); } catch (e) {} try { if (lettore && inLettore) { lettore.onended = lettore.onerror = null; lettore.pause(); inLettore = false; } } catch (e) {} genLettore++; fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
 let mt = null;
 function luce(on) { clearInterval(mt); face.style.filter = ""; if (on) mt = setInterval(() => { face.style.filter = `brightness(${1 + Math.random() * .14})`; }, 180); }
 
@@ -2516,6 +2543,7 @@ let ultimoErroreTts = "";
 function versioneVisibile() { let v = VERSIONE_APP; if (!v) try { v = localStorage.getItem("uriel.versione") || ""; } catch (e) {} return (v || "?").replace("uriel-", ""); }
 function statoVoce() {
   const tel = voceScelta();
+  if (usaVoceNativa() && !usaVoceGemini() && !usaVocePiper()) return "voce dell'iPhone " + voceNativa.nome + (voceNativa.qualita && voceNativa.qualita !== "base" ? " " + voceNativa.qualita : "") + " (app)";
   if (usaVoceGemini()) return "voce di Gemini " + (cfg.voceGemini || "Charon") + (cfg.ttsModello ? " (" + cfg.ttsModello + ")" : "");
   const perche = cfg.motoreVoce === "telefono" ? "scelta nelle impostazioni" : !cfg.gkey ? "manca la chiave di Gemini" : !navigator.onLine ? "senza internet" : cfg.ttsFinita === oggiISO() ? "voce di Gemini finita per oggi" : Date.now() <= ttsSospesaFino ? "voce di Gemini in pausa per un errore" : "";
   return "voce del telefono " + (tel ? nomeQualita(tel) : "predefinita") + (perche ? " (" + perche + ")" : "");
@@ -2525,6 +2553,8 @@ function statoVoce() {
    Si può solo nell'app, perché lì il microfono lo gestisce l'app e non Safari (Safari vuole sempre un tocco). */
 function salutaEAscolta() {
   if (!window.urielNativo || !rec || !pronto() || busy || ascolto || !(phase === "sleep" || phase === "idle")) return;
+  /* app 1.2: aspetto un attimo che l'iPhone dica quale voce ha, così anche il saluto è con Luca */
+  if (window.urielNativoVoceDisponibile && !voceNativa && !salutaEAscolta.atteso) { salutaEAscolta.atteso = true; chiediVoceNativa(); setTimeout(salutaEAscolta, 1500); return; }
   lm("apertura: saluto e ascolto senza tocco");
   conv = cfg.hands; nienteSentito = 0;
   const ascolta = () => { if (!ascolto && !busy && (phase === "speak" || phase === "idle" || phase === "sleep")) { if (!avviaAscolto()) go("idle", "Tocca la nuvola per parlare."); } };
@@ -2544,6 +2574,7 @@ document.addEventListener("visibilitychange", () => {
   controllaVersione();
   setTimeout(() => { if (!hint.textContent || /Tocca la nuvola/.test(hint.textContent)) { const h = hint.textContent; hint.textContent = "Uriel versione " + versioneVisibile() + " · " + statoVoce(); setTimeout(() => { if (/^Uriel versione/.test(hint.textContent)) hint.textContent = h; }, 9000); } }, 2500);
   if ("serviceWorker" in navigator) { try { await navigator.serviceWorker.register("sw.js"); } catch (e) {} }
+  chiediVoceNativa(); setTimeout(chiediVoceNativa, 1200);   /* app 1.2: quale voce maschile ha l'iPhone */
   preparaAscolto();
   caricaConoscenze();
   if (cfg.gkey) prontoGemini();
