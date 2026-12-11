@@ -1626,11 +1626,17 @@ function posizione(precisa = true) {
   });
 }
 const distanzaM = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(x)); };
+/* i servizi delle mappe a volte non rispondono (poco segnale in montagna): non aspetto all'infinito */
+async function jsonEntro(url, opz = {}, ms = 9000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { ...opz, signal: c.signal }); if (!r.ok) throw { codice: "servizio", stato: r.status }; return await r.json(); }
+  finally { clearTimeout(t); }
+}
 const km = m => m < 1000 ? Math.round(m / 10) * 10 + " metri" : (m / 1000).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + " km";
 
 async function luogoDi(lat, lon) {
   try {
-    const j = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=it&lat=${lat}&lon=${lon}`)).json();
+    const j = await jsonEntro(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=it&lat=${lat}&lon=${lon}`, {}, 8000);
     const a = j.address || {};
     const posto = a.road || a.path || a.footway || a.hamlet || a.locality || "";
     const paese = a.village || a.town || a.city || a.municipality || a.hamlet || "";
@@ -1639,7 +1645,7 @@ async function luogoDi(lat, lon) {
 }
 async function altitudine(p) {
   if (p.coords.altitude != null && p.coords.altitudeAccuracy != null && p.coords.altitudeAccuracy < 40) return Math.round(p.coords.altitude);
-  try { const j = await (await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}`)).json(); return Math.round(j.elevation?.[0]); } catch (e) { return p.coords.altitude != null ? Math.round(p.coords.altitude) : null; }
+  try { const j = await jsonEntro(`https://api.open-meteo.com/v1/elevation?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}`, {}, 6000); const e = Math.round(j.elevation?.[0]); if (!isNaN(e)) return e; throw 0; } catch (e) { return p.coords.altitude != null ? Math.round(p.coords.altitude) : null; }
 }
 async function doveSono() {
   const p = await posizione();
@@ -1648,16 +1654,14 @@ async function doveSono() {
   const [l, alt] = await Promise.all([navigator.onLine ? luogoDi(la, lo) : null, altitudine(p)]);
   const coord = `${la.toFixed(5)}, ${lo.toFixed(5)}`;
   const quota = alt != null && !isNaN(alt) ? `, a circa ${alt} metri di altitudine` : "";
-  if (!l) return { dici: `Sei alle coordinate ${coord}${quota}. Senza internet non so dirti il nome del posto, ma la mappa delle zone già viste funziona.`, mostra: coord };
+  if (!l) return { dici: `Sei alle coordinate ${coord}${quota}. ` + (navigator.onLine ? "Ora non riesco ad avere il nome del posto: il servizio non risponde." : "Senza internet non so dirti il nome del posto, ma la mappa delle zone già viste funziona."), mostra: coord };
   const dove = [l.posto, l.paese].filter(Boolean).join(", a ") || l.completo.split(",").slice(0, 2).join(",");
   return { dici: `Sei ${l.posto ? "in " : "a "}${dove}${l.provincia ? ", " + l.provincia.replace(/^Provincia (di |del |della )?/i, "provincia di ") : ""}${quota}.`, mostra: l.completo + "\n" + coord + quota };
 }
 
 async function sentieriVicini(lat, lon, raggio = 4000) {
   const q = `[out:json][timeout:25];relation["route"="hiking"](around:${raggio},${lat},${lon});out tags center;`;
-  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) });
-  if (!r.ok) throw { codice: "overpass" };
-  const j = await r.json();
+  const j = await jsonEntro("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) }, 30000);
   return (j.elements || []).map(e => {
     const t = e.tags || {};
     const cai = /\bcai\b|club alpino/i.test((t.operator || "") + " " + (t.network || "") + " " + (t.name || ""));
@@ -1668,8 +1672,7 @@ async function sentieriVicini(lat, lon, raggio = 4000) {
 }
 async function disegnaSentiero(id) {
   await apriMappa();
-  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(`[out:json][timeout:25];relation(${id});out geom;`) });
-  const j = await r.json(); const rel = j.elements?.[0]; if (!rel) return;
+  const j = await jsonEntro("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(`[out:json][timeout:25];relation(${id});out geom;`) }, 30000); const rel = j.elements?.[0]; if (!rel) return;
   const linee = (rel.members || []).filter(m => m.type === "way" && m.geometry).map(m => m.geometry.map(g => [g.lat, g.lon]));
   if (disegnoSentiero) disegnoSentiero.remove();
   disegnoSentiero = L.polyline(linee, { color: "#e3342f", weight: 5, opacity: .85 }).addTo(mappa);
@@ -1759,6 +1762,8 @@ async function registra(on) {
   if (!on && registro) {
     const r = registro; registro = null; $("mp-reg").textContent = "● Registra"; $("mp-reg").classList.remove("rec");
     const min = Math.round((Date.now() - r.inizio) / 60000);
+    /* se la mappa è già chiusa spengo anche il GPS, che restava acceso solo per la registrazione */
+    if (mappaBox.hidden) fermaGps();
     if (r.punti.length < 2) { r.linea.remove(); return "Ho fermato la registrazione, ma non ho raccolto abbastanza punti."; }
     const testoGpx = gpx(r);
     const doc = { id: nuovoId(), tipo: "idea", titolo: r.nome, testo: `${r.nome}: ${km(r.dist)} in ${min} minuti${r.salita ? ", dislivello in salita " + Math.round(r.salita) + " metri" : ""}.`, gpx: testoGpx, data: Date.now() };
