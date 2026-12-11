@@ -436,17 +436,17 @@ async function sintetizza(testo, signal) {
   const h = { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey };
   const modelli = cfg.ttsModello ? [cfg.ttsModello, ...MODELLI_TTS.filter(m => m !== cfg.ttsModello)] : MODELLI_TTS;
   for (const m of modelli) {
-    /* formato nuovo (interactions) */
-    let r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", { method: "POST", signal, headers: h, body: JSON.stringify({
+    /* formato nuovo (interactions); se l'ultima volta ha funzionato il classico, salto questa richiesta (meno attesa) */
+    let r = cfg.ttsFormato === "classico" && m === cfg.ttsModello ? { ok: false, status: 0, saltato: true } : await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", { method: "POST", signal, headers: h, body: JSON.stringify({
       model: m, input: [{ type: "user_input", content: [{ type: "text", text: testo, annotations: [{ type: "speech_metadata", style: STILE_VOCE }] }] }],
       response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: voce }] } }) });
     if (r.status === 429) { ultimoErroreTts = "limite raggiunto (429)"; throw { codice: "limite" }; }
     if (r.status === 401 || r.status === 403) { ultimoErroreTts = "chiave non accettata (" + r.status + ")"; throw { codice: "chiave" }; }
-    if (!r.ok) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
+    if (!r.ok && !r.saltato) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
     if (r.ok) {
       const j = await r.json();
       const a = (j.steps || []).filter(x => x.type === "model_output").flatMap(x => x.content || []).filter(c => c.type === "audio").pop() || j.output_audio;
-      if (a && a.data) { if (cfg.ttsModello !== m) { cfg.ttsModello = m; salva(); } return { b64: a.data, mime: a.mime_type || a.mimeType || "audio/wav" }; }
+      if (a && a.data) { if (cfg.ttsModello !== m || cfg.ttsFormato !== "nuovo") { cfg.ttsModello = m; cfg.ttsFormato = "nuovo"; salva(); } return { b64: a.data, mime: a.mime_type || a.mimeType || "audio/wav" }; }
     }
     /* formato classico (generateContent) */
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal, headers: h, body: JSON.stringify({
@@ -456,7 +456,7 @@ async function sintetizza(testo, signal) {
     if (!r.ok) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
     if (r.ok) {
       const j = await r.json(); const p = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data); const d = p && (p.inlineData || p.inline_data);
-      if (d && d.data) { if (cfg.ttsModello !== m) { cfg.ttsModello = m; salva(); } return { b64: d.data, mime: d.mimeType || d.mime_type || "audio/L16;rate=24000" }; }
+      if (d && d.data) { if (cfg.ttsModello !== m || cfg.ttsFormato !== "classico") { cfg.ttsModello = m; cfg.ttsFormato = "classico"; salva(); } return { b64: d.data, mime: d.mimeType || d.mime_type || "audio/L16;rate=24000" }; }
     }
   }
   throw { codice: "tts" };
@@ -471,11 +471,16 @@ function bufferAudio(b64, mime) {
   for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
   return Promise.resolve(buf);
 }
-function bloccoTts() { const t = codaVoce.splice(0).join(" "); if (!ctrlTts) ctrlTts = new AbortController(); return { testo: t, p: sintetizza(t, ctrlTts.signal) }; }
+/* primo pezzo di una risposta: solo la prima frase, così l'audio arriva prima; i pezzi dopo (preparati mentre
+   parla) uniscono più frasi, fino a circa 300 caratteri */
+function bloccoTts(primo) {
+  let t = codaVoce.shift() || "";
+  if (!primo) while (codaVoce.length && t.length + codaVoce[0].length < 300) t += " " + codaVoce.shift();
+  if (!ctrlTts) ctrlTts = new AbortController(); return { testo: t, p: sintetizza(t, ctrlTts.signal) }; }
 async function prossimaGemini() {
   parlando = true; luce(true);
   const ctx = contestoAudio();
-  const blocco = prossimoAudio || bloccoTts(); prossimoAudio = null;
+  const blocco = prossimoAudio || bloccoTts(!primaVoceDetta); prossimoAudio = null;
   let buf;
   let wavGemini = null;
   let a0 = null;
@@ -509,7 +514,7 @@ async function prossimaGemini() {
   }
   if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce di Gemini " + (cfg.voceGemini || "Charon") + " parte dopo " + secDa(tDomanda)); }
   /* mentre parla, preparo già il pezzo successivo */
-  const prepara = () => { if (!prossimoAudio && codaVoce.length && !fermaVoce && (sorgente || inLettore)) prossimoAudio = bloccoTts(); };
+  const prepara = () => { if (!prossimoAudio && codaVoce.length && !fermaVoce && (sorgente || inLettore)) prossimoAudio = bloccoTts(false); };
   setTimeout(prepara, 400); setTimeout(prepara, Math.max(800, (wavGemini ? wavGemini.durata : buf.duration) * 500));
 }
 let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, daSbloccare = "";
@@ -2221,7 +2226,10 @@ async function chiedi(testo) {
       /* parla frase per frase mentre la risposta arriva: niente attese */
       if (cfg.speak) {
         const resto = vis.slice(detto);
-        const m = resto.match(/^[\s\S]*?[.!?…:;](\s|$)/);
+        let m = resto.match(/^[\s\S]*?[.!?…:;](\s|$)/);
+        /* RAPIDITÀ con la voce di Gemini: Google prepara l'audio di un pezzo intero prima di farlo sentire, quindi
+           se la prima frase è lunga la taglio alla prima virgola (dopo almeno 20 caratteri): parte prima, il resto si prepara mentre parla */
+        if (!iniziato && cfg.motoreVoce === "gemini") { const c = resto.match(/^[\s\S]{20,}?,(\s)/); if (c && (!m || (m[0].length > 70 && c[0].length < m[0].length))) m = c; }
         if (m && m[0].trim().length > 1) { if (!iniziato) { iniziato = true; go("speak", ""); } diciFrase(m[0]); detto += m[0].length; }
       }
   };
