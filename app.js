@@ -456,7 +456,7 @@ async function prossimaDiego() {
     if (fermaVoce) { parlando = false; luce(false); return; }
     if (pezzoDiego) { codaVoce.unshift(pezzoDiego.testo); pezzoDiego = null; }
     lm("voce Diego non risponde: " + String(e && e.message || e).slice(0, 80));
-    hint.textContent = "La voce Diego non risponde (" + String(e && e.name === "AbortError" ? "troppo lenta" : (e && e.message || e)).slice(0, 80) + "): per un minuto parlo con la voce del telefono.";
+    hint.textContent = "La voce Diego non risponde (" + String(e && e.name === "AbortError" ? "troppo lenta" : (e && e.message || e)).slice(0, 80) + "): per un minuto parlo con la voce Piper.";
     diegoSospesoFino = Date.now() + 60000; codaVoce.unshift(blocco.testo); prossimaFrase(); return;
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
@@ -482,7 +482,7 @@ async function prossimaDiego() {
    lenta, quindi più grave e solenne. Riverbero leggero facoltativo. */
 const PIPER_LIB = "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm";
 const PIPER_VOCE = "it_IT-riccardo-x_low";
-let piper = null, piperPronto = false, piperErrore = "", riverbero = null;
+let piper = null, piperPronto = false, piperErrore = "", riverbero = null, veniDaGemini = false;
 function usaVocePiper() { return (cfg.motoreVoce === "piper" || (cfg.motoreVoce === "gemini" && !usaVoceGemini())) && !!(window.AudioContext || window.webkitAudioContext); }
 async function caricaPiper() {
   if (!piper) piper = await import(PIPER_LIB);
@@ -510,11 +510,11 @@ function impulsoRiverbero(ctx) {
 let pezzoPiper = null;
 /* Piper scelto: lo carico subito in sottofondo (la prima volta scarica la voce), così la prima risposta non aspetta */
 function preparaPiper() { if ((cfg.motoreVoce === "piper" || cfg.motoreVoce === "gemini") && !piperPronto && !preparaPiper.via) { preparaPiper.via = true; sintetizzaPiper("Ciao.").then(() => lm("voce Piper pronta"), e => { preparaPiper.via = false; lm("voce Piper non pronta: " + String(e && e.message || e).slice(0, 60)); }); } }
-function bloccoPiper() { const t = codaVoce.shift(); return { testo: t, p: sintetizzaPiper(t) }; }
+function bloccoPiper(giaGemini) { const t = codaVoce.shift(); const b = { testo: t, p: sintetizzaPiper(t), giaGemini: !!giaGemini }; b.p.catch(() => {}); return b; }
 async function prossimaPiper() {
   parlando = true; luce(true);
   const ctx = contestoAudio();
-  const blocco = pezzoPiper || bloccoPiper(); pezzoPiper = null;
+  const blocco = pezzoPiper || bloccoPiper(veniDaGemini); pezzoPiper = null; veniDaGemini = false;
   let pz;
   try { pz = await blocco.p; piperErrore = ""; }
   catch (e) {
@@ -522,7 +522,8 @@ async function prossimaPiper() {
     lm("voce Piper non partita: " + String(e && e.message || e).slice(0, 80));
     piperErrore = String(e && e.message || e).slice(0, 120);
     /* niente voce del telefono (metallica): se Gemini può, provo Gemini; altrimenti la risposta resta scritta */
-    if (cfg.motoreVoce === "gemini" && usaGemini() && navigator.onLine) { ttsSospesaFino = 0; codaVoce.unshift(blocco.testo); prossimaGemini(); return; }
+    /* una volta sola per frase: prima, se anche Gemini falliva, Gemini e Piper si rimandavano la frase all'infinito e Uriel restava muto */
+    if (cfg.motoreVoce === "gemini" && usaGemini() && navigator.onLine && cfg.ttsFinita !== oggiISO() && !blocco.giaGemini) { ttsSospesaFino = 0; codaVoce.unshift(blocco.testo); prossimaGemini(); return; }
     if (cfg.motoreVoce === "gemini" || cfg.motoreVoce === "piper") {
       hint.textContent = "La voce Piper non è partita" + (navigator.onLine ? "" : " (la prima volta serve internet)") + ": la risposta è scritta qui sotto. " + piperErrore;
       document.body.classList.add("testo"); codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
@@ -646,14 +647,14 @@ async function prossimaGemini() {
   try { const a = await Promise.race([blocco.p, new Promise((_, ko) => setTimeout(() => ko({ codice: "lenta" }), 9000))]); a0 = a; try { wavGemini = wavDaGemini(a.b64, a.mime); } catch (e) { buf = await bufferAudio(a.b64, a.mime); } ttsFalliti = 0; }
   catch (e) {
     if (fermaVoce || (e && e.name === "AbortError")) { parlando = false; luce(false); return; }
-    if (e && e.codice === "limite" && e.giorno) { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce del telefono."; }
-    else if (e && e.codice === "limite") { const sec = Math.min(300, Math.max(45, e.sec || 60)); ttsSospesaFino = Date.now() + sec * 1000; hint.textContent = "Troppe frasi di fila per la voce di Gemini: per " + Math.round(sec) + " secondi parlo con la voce del telefono, poi torna Gemini."; }
+    if (e && e.codice === "limite" && e.giorno) { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con la voce Piper."; }
+    else if (e && e.codice === "limite") { const sec = Math.min(300, Math.max(45, e.sec || 60)); ttsSospesaFino = Date.now() + sec * 1000; hint.textContent = "Troppe frasi di fila per la voce di Gemini: per " + Math.round(sec) + " secondi parlo con la voce Piper, poi torna Gemini."; }
     else { if (e && e.codice === "chiave") ttsSospesaFino = Date.now() + 60 * 60000; else if (++ttsFalliti >= 2) { ttsSospesaFino = Date.now() + 10 * 60000; ttsFalliti = 0; }
-      hint.textContent = "La voce di Gemini non risponde" + (ultimoErroreTts ? " (" + ultimoErroreTts + ")" : "") + ": parlo con la voce del telefono."; }
+      hint.textContent = "La voce di Gemini non risponde" + (ultimoErroreTts ? " (" + ultimoErroreTts + ")" : "") + ": per ora parlo con la voce Piper."; }
     lm("voce di Gemini non risponde: " + ((e && e.codice === "lenta") ? "nessun audio in 9 secondi" : (ultimoErroreTts || (e && e.codice) || "errore")));
     /* il resto di questa risposta lo dice subito la voce del telefono (prima riprovava Gemini a ogni frase e restava muto) */
     ttsSospesaFino = Math.max(ttsSospesaFino, Date.now() + (e && e.codice === "lenta" ? 120000 : 30000));
-    codaVoce.unshift(blocco.testo); prossimaFrase(); return;   /* questo pezzo lo dice la voce (maschile) del telefono */
+    codaVoce.unshift(blocco.testo); veniDaGemini = true; prossimaFrase(); return;   /* questo pezzo lo dice Piper (o Diego, se c'è) */
   }
   if (fermaVoce) { parlando = false; luce(false); return; }
   let suonato = false;
