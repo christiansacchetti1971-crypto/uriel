@@ -97,7 +97,9 @@ Il pulsante con lo scudo in alto apre i manuali, consultabili e cercabili anche 
 
 Fonti: manuali dell'esercito USA FM 21-76 e FM 3-05.70 (pubblico dominio), Protezione Civile e
 campagna Io non rischio, guide FEMA e CDC, CAI e Soccorso Alpino. Se Uriel non ha un cervello
-disponibile (niente internet e nessun modello scaricato), risponde leggendo la sezione del manuale.
+disponibile (niente internet e nessun modello scaricato), i comandi che non ne hanno bisogno funzionano
+lo stesso ("dove sono?", "apri la mappa", "registra il percorso", "apri il manuale", "annota un'idea",
+"leggimi le mie idee", numerologia); per le altre domande risponde leggendo la sezione del manuale più adatta.
 Per aggiungere sezioni: modifica i file in conoscenze/ con lo stesso formato.
 
 ## YouTube

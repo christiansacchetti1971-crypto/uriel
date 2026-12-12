@@ -230,7 +230,15 @@ addEventListener("online", aggiornaRete); addEventListener("offline", aggiornaRe
 
 /* ---------- conoscenze locali (cartella conoscenze/) ---------- */
 let sezioni = [];
-const STOP = new Set("il lo la i gli le un uno una di a da in con su per tra fra e o ma se che chi cosa come dove quando quale quali perché perche non mi ti si ci vi ne è e' sono sei del della dei delle degli al alla ai alle dal dalla nel nella nei sul sulla mio mia tuo tua suo sua questo questa quello quella ho hai ha abbiamo me te lui lei noi voi loro uriel dimmi spiegami parlami puoi vorrei".split(" "));
+const STOP = new Set("il lo la i gli le un uno una di a da in con su per tra fra e o ma se che chi cosa come dove quando quale quali perché perche non mi ti si ci vi ne è e' sono sei del della dei delle degli al alla ai alle dal dalla nel nella nei sul sulla mio mia tuo tua suo sua questo questa quello quella ho hai ha abbiamo me te lui lei noi voi loro uriel dimmi spiegami parlami puoi vorrei ciao stai sto sta ore oggi raccontami racconta qualcosa bello bella grazie fammi fai".split(" "));
+/* stessa parola, o stessa radice per parole lunghe: bruciato ~ bruciatura (prime 5 lettere);
+   con una parola di 5 lettere bastano le prime 4, così zecca ~ zecche, vespa ~ vespe, punto ~ punture */
+function simili(x, w) {
+  if (x === w) return true;
+  const n = Math.min(x.length, w.length); if (n < 5) return false;
+  const k = n === 5 ? 4 : 5;
+  return x.slice(0, k) === w.slice(0, k);
+}
 function parole(t) {
   return (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
 }
@@ -251,7 +259,7 @@ function cercaLocale(domanda) {
   const qs = [...new Set(parole(domanda))];
   if (!qs.length || !sezioni.length) return [];
   /* stessa parola, o stessa radice (prime 5 lettere) per parole lunghe: bruciato ~ bruciatura */
-  const sim = (x, w) => x === w || (w.length >= 5 && x.length >= 5 && x.slice(0, 5) === w.slice(0, 5));
+  const sim = simili;
   const N = sezioni.length;
   const idf = Object.fromEntries(qs.map(w => [w, Math.log(1 + N / (1 + sezioni.filter(s => s.t.some(x => sim(x, w)) || s.b.some(x => sim(x, w))).length))]));
   const ris = sezioni.map(s => {
@@ -2133,7 +2141,7 @@ $("mp-reg").addEventListener("click", async () => { $("mp-info").textContent = a
 const mpanel = $("mpanel");
 function cercaManuale(q) {
   const qs = [...new Set(parole(q))]; if (!qs.length) return [];
-  const sim = (x, w) => x === w || (w.length >= 5 && x.length >= 5 && x.slice(0, 5) === w.slice(0, 5));
+  const sim = simili;
   return sezioni.map(s => { let sc = 0; for (const w of qs) sc += (s.t.some(x => sim(x, w)) ? 4 : 0) + Math.min(s.b.filter(x => sim(x, w)).length, 3); return { s, sc }; })
     .filter(x => x.sc >= 3).sort((a, b) => b.sc - a.sc).slice(0, 12).map(x => x.s);
 }
@@ -2362,9 +2370,33 @@ async function chiedi(testo) {
   testo = (testo || "").trim();
   if (!testo || busy) return;
   if (!pronto()) {
-    /* senza cervello (né Gemini né modello scaricato) Uriel legge direttamente i manuali offline */
-    const man = cercaLocale(testo);
+    /* senza cervello (né Gemini né modello scaricato), per esempio in montagna senza rete:
+       prima i comandi che funzionano da soli nel telefono (dove sono, mappa, registra, manuali, idee, numerologia, mazzo),
+       poi la lettura diretta dei manuali offline */
+    busy = true; send.disabled = true; zittisci();
+    let q = null;
+    try {
+      q = numerologiaVoce(testo) || await mazzoVoce(testo) ||
+        ((RX_IDEA.test(testo) || RX_LEGGI.test(testo) || (attesaSi && attesaSi.azione === "idea")) ? await scrittura(testo, false) : null) ||
+        await mappeVoce(testo);
+    } catch (e) { console.warn("Comando senza cervello non riuscito", e); q = null; }
+    if (q) {
+      said.textContent = "Tu: " + testo; reply.textContent = q.mostra || q.dici; src.textContent = "";
+      if (cfg.speak) { primeVoce(); go("speak", ""); for (const f of frasi(q.dici)) diciFrase(f); }
+      if (q.dopo) q.dopo();
+      if (q.apri) q.apri();
+      hist.push({ role: "user", content: testo }, { role: "assistant", content: q.dici }); salvaStoria();
+      await fineTurno(); return;
+    }
+    busy = false; send.disabled = false;
+    const man = cercaLocale(testo).filter(s0 => s0.carta == null || carteNelTesto(testo).length > 0);
     if (man.length) { mostraSezioneVoce(man[0], testo); return; }
+    if (!navigator.onLine) {
+      said.textContent = "Tu: " + testo; src.textContent = "";
+      reply.textContent = "Senza internet e senza il cervello scaricato nel telefono non so rispondere a questa domanda. Posso aprirti i manuali, dirti dove sei, mostrarti la mappa o annotare un'idea.";
+      if (cfg.speak) { primeVoce(); diciFrase(reply.textContent); }
+      return;
+    }
     apriSetup(); return;
   }
   const online = usaGemini();
