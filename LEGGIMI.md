@@ -185,3 +185,12 @@ viene sostituita con la carta estratta dello stesso grado. Nel prompt non si nom
 - Voce del telefono: tono naturale 1 e velocità 0,94 (con tono 0,97 Christian la sente metallica, 11 dicembre).
 - Letture: il modello scrive CARTA 1:, CARTA 2:… e l'app le sostituisce con "posizione, nome della carta.",
   così ogni carta è nominata prima della sua descrizione.
+
+## Voce stabile (versione 74, 12 dicembre)
+
+Nell'app 1.2 Uriel non resta più muto: se la voce scelta (Gemini, Piper o Diego) non parte, è lenta o finisce la quota,
+la frase la dice Luca dell'iPhone e Luca resta per 2 minuti, così la risposta non salta da una voce all'altra.
+Piper aspetta al massimo 8 secondi (12 se è già scaricato) e intanto si prepara in sottofondo. La voce di Gemini manda
+pezzi più lunghi dopo il primo, perché il piano gratuito di Google dà solo 3 richieste al minuto per modello.
+Una frase di Luca interrotta dall'iPhone viene ripetuta una volta; dopo 3 errori di fila la risposta resta scritta.
+Il microfono si riapre solo quando Luca ha davvero finito di parlare.
