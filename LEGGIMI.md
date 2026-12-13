@@ -186,7 +186,15 @@ viene sostituita con la carta estratta dello stesso grado. Nel prompt non si nom
 - Letture: il modello scrive CARTA 1:, CARTA 2:… e l'app le sostituisce con "posizione, nome della carta.",
   così ogni carta è nominata prima della sua descrizione.
 
-## Voce stabile (versione 74, 12 dicembre)
+## Accessibilità
+
+- Aprendo Quaderno, Manuali, Il mio mazzo, YouTube o Impostazioni, il fuoco va al titolo del pannello
+  (VoiceOver dice subito dove sei); chiudendo torna al pulsante che l'aveva aperto (mai alla casella di testo,
+  per non far uscire la tastiera).
+- Con una tastiera collegata, Esc chiude la finestra in primo piano (stampa, mappa o pannello) e la barra
+  spaziatrice apre il microfono solo quando non c'è nessuna finestra aperta.
+
+## Voce stabile (versione 75, 12 dicembre)
 
 Nell'app 1.2 Uriel non resta più muto: se la voce scelta (Gemini, Piper o Diego) non parte, è lenta o finisce la quota,
 la frase la dice Luca dell'iPhone e Luca resta per 2 minuti, così la risposta non salta da una voce all'altra.

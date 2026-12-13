@@ -1117,7 +1117,7 @@ document.addEventListener("visibilitychange", () => {
   else modoAudio("playback");
 });
 addEventListener("keydown", e => {
-  if (e.code !== "Space" || e.repeat || $("panel").classList.contains("open")) return;
+  if (e.code !== "Space" || e.repeat || document.querySelector(".panel.open, .setup.open") || !$("stampa").hidden || !$("mappe").hidden) return;
   const t = e.target; if (t && /TEXTAREA|INPUT|SELECT|BUTTON/.test(t.tagName)) return;
   e.preventDefault(); tocco();
 });
@@ -2737,7 +2737,30 @@ function apriP() {
 function chiudiP() { panel.classList.remove("open"); }
 $("gear").addEventListener("click", apriP); $("close").addEventListener("click", chiudiP);
 panel.addEventListener("click", e => { if (e.target === panel) chiudiP(); });
-addEventListener("keydown", e => { if (e.key === "Escape") chiudiP(); });
+/* accessibilità: Esc chiude la finestra in primo piano (stampa, mappa o pannello);
+   aprendo un pannello il fuoco va al suo titolo (VoiceOver legge dove si è), chiudendolo torna al pulsante che l'ha aperto */
+const chiusure = [[panel, chiudiP], [qpanel, chiudiQuaderno], [mpanel, chiudiManuali], [ypanel, chiudiYouTube], [tpanel, chiudiMazzo]];
+addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!stampaBox.hidden) { chiudiStampa(); return; }
+  if (!mappaBox.hidden) { chiudiMappa(); return; }
+  const aperti = chiusure.filter(([p]) => p.classList.contains("open"));
+  if (aperti.length) aperti[aperti.length - 1][1]();
+});
+for (const [p] of chiusure) {
+  const tit = p.querySelector("h2"); if (tit) tit.tabIndex = -1;
+  let prima = null, era = p.classList.contains("open");
+  new MutationObserver(() => {
+    const ora = p.classList.contains("open"); if (ora === era) return; era = ora;
+    const att = document.activeElement;
+    if (ora) { prima = att && att !== document.body && !p.contains(att) ? att : null; if (tit) try { tit.focus({ preventScroll: true }); } catch (e) {} }
+    else {
+      /* niente fuoco sulla casella di testo: sull'iPhone farebbe uscire la tastiera */
+      if (prima && prima.isConnected && !/TEXTAREA|INPUT|SELECT/.test(prima.tagName) && (!att || att === document.body || p.contains(att))) try { prima.focus({ preventScroll: true }); } catch (e) {}
+      prima = null;
+    }
+  }).observe(p, { attributes: true, attributeFilter: ["class"] });
+}
 $("test").addEventListener("click", () => { primeVoce(); sbloccaLettore(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.diegoUrl = $("diegourl").value.trim(); diegoSospesoFino = 0; setTimeout(controllaWorkerDiego, 6000); cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
 $("whisperdl").addEventListener("click", async () => {
   if (!navigator.onLine) { $("whisperst").textContent = "Serve internet per scaricarlo."; return; }
