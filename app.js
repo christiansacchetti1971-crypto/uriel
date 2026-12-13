@@ -703,6 +703,9 @@ function regolaVoce(u, v) {
    quando stiamo ascoltando e quando stiamo parlando (Safari 17 e successivi).
    In modalità "riproduzione" la voce si sente anche con l'interruttore su silenzioso. */
 function modoAudio(tipo) {
+  /* nell'app l'audio (microfono e voce) lo governa l'iPhone: se la pagina cambia il modo audio, il riconoscimento dell'app
+     resta "aperto" ma non riceve più il suono (13 dicembre: registro fermo ad "aperto", nessuna parola sentita) */
+  if (window.urielNativo) return;
   if (vadAttivo && tipo === "playback") tipo = "play-and-record";   /* il microfono resta aperto per poter interrompere */
   try { if (navigator.audioSession && navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) {}
 }
@@ -967,15 +970,37 @@ async function permessoMicrofono() {
     return true;   /* altri errori: proviamo comunque con il riconoscimento vocale */
   }
 }
+/* APP 1.2, MICROFONO CHE "NON SENTE" (13 dicembre): il ponte dell'app non dice a quale ascolto appartiene un evento.
+   Se un ascolto nuovo partiva prima che l'iPhone avesse chiuso il vecchio, la "fine" del vecchio arrivava dopo e chiudeva
+   il nuovo solo per Uriel: l'iPhone continuava ad ascoltare (pallino arancione) ma le parole non arrivavano più e lo
+   schermo diceva "Tocca la nuvola". Ora un ascolto nuovo parte solo quando l'iPhone ha chiuso davvero il precedente. */
+let nativoAperto = false, nativoDopo = null, nativoAttesa = null;
+if (window.urielNativo && typeof window.__urielNativo === "function") {
+  const ponte = window.__urielNativo;
+  window.__urielNativo = (ev, d) => {
+    if (ev === "end") nativoAperto = false;
+    ponte(ev, d);
+    if (ev === "end" && nativoDopo) { const f = nativoDopo; nativoDopo = null; clearTimeout(nativoAttesa); setTimeout(f, 150); }
+  };
+}
 function avviaAscolto(riprova = true) {
   if (!rec) return false;
+  if (window.urielNativo && nativoAperto) {
+    /* l'iPhone ha ancora aperto l'ascolto di prima: lo chiudo e riparto appena conferma (al massimo 2 secondi) */
+    lm("l'iPhone ascolta ancora: chiudo e riparto");
+    try { rec.abort(); } catch (e) {}
+    nativoDopo = () => { nativoAperto = false; if (!ascolto && !busy && !parlando) { if (!avviaAscolto(false)) go("idle", "Tocca la nuvola per parlare."); } };
+    clearTimeout(nativoAttesa); nativoAttesa = setTimeout(() => { const f = nativoDopo; nativoDopo = null; if (f) { lm("l'iPhone non conferma la chiusura: riparto lo stesso"); try { rec._on = false; } catch (e) {} f(); } }, 2000);
+    return true;
+  }
   modoAudio("play-and-record");
-  try { rec._sentito = 0; rec._ultimo = ""; rec.start(); lm("avvio ascolto"); return true; }
+  try { rec._sentito = 0; rec._ultimo = ""; rec.start(); if (window.urielNativo) nativoAperto = true; lm("avvio ascolto"); return true; }
   catch (e) {
     lm("avvio fallito " + (e && e.name) + (riprova ? ": rifaccio il microfono e riprovo" : ""));
     if (!riprova) return false;
     /* 13 dicembre: "a volte parte, a volte no". Il riconoscimento rimasto appeso dal giro prima rifiutava di ripartire
        e Uriel smetteva di ascoltare. Ora butto quello vecchio, ne preparo uno nuovo e riprovo una volta. */
+    if (window.urielNativo) { nativoAperto = true; ascolto = false; return avviaAscolto(false); }   /* chiude e riparte quando l'iPhone conferma */
     try { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; rec.abort(); } catch (e2) {}
     ascolto = false; preparaAscolto();
     setTimeout(() => { if (!ascolto && !busy && !parlando) { if (!avviaAscolto(false)) go("idle", "Tocca la nuvola per parlare."); } }, 400);
@@ -2742,7 +2767,7 @@ function apriP() {
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
   riempiVoci(); $("savenote").textContent = "";
   const vi = voci();
-  $("info").textContent = "Versione: " + versioneVisibile() + ". Voce in uso: " + statoVoce() + ". Voci italiane nel telefono: " + (vi.length ? vi.map(nomeQualita).join(", ") : "nessuna") + ". Tono " + cfg.pitch + ", velocità " + cfg.rate + ". Conversazione naturale: " + (cfg.modoVad ? "attiva" : "spenta") + ". Ultima risposta (" + (diag.ora || "nessuna") + "): cervello " + (diag.cervello || "?") + ", fine " + (diag.fine || "?") + ", " + diag.caratteri + " caratteri" + (diag.errore ? ", errore " + diag.errore : "") + "." + (ultimoErroreTts ? " Ultimo errore della voce di Gemini: " + ultimoErroreTts + "." : "") + " Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ". REGISTRO MICROFONO: " + (logMicro.length ? logMicro.join(" · ") : "vuoto") + ".";
+  $("info").textContent = "Versione: " + versioneVisibile() + ". Aperto da: " + (window.urielNativoVoceDisponibile ? "app Uriel 1.2" : window.urielNativo ? "app Uriel 1.1 (senza Luca)" : (navigator.standalone ? "icona di Safari" : "Safari")) + ". Voce in uso: " + statoVoce() + ". Voci italiane nel telefono: " + (vi.length ? vi.map(nomeQualita).join(", ") : "nessuna") + ". Tono " + cfg.pitch + ", velocità " + cfg.rate + ". Conversazione naturale: " + (cfg.modoVad ? "attiva" : "spenta") + ". Ultima risposta (" + (diag.ora || "nessuna") + "): cervello " + (diag.cervello || "?") + ", fine " + (diag.fine || "?") + ", " + diag.caratteri + " caratteri" + (diag.errore ? ", errore " + diag.errore : "") + "." + (ultimoErroreTts ? " Ultimo errore della voce di Gemini: " + ultimoErroreTts + "." : "") + " Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ". REGISTRO MICROFONO: " + (logMicro.length ? logMicro.join(" · ") : "vuoto") + ".";
   panel.classList.add("open");
 }
 function chiudiP() { panel.classList.remove("open"); }
