@@ -202,3 +202,12 @@ Piper aspetta al massimo 8 secondi (12 se è già scaricato) e intanto si prepar
 pezzi più lunghi dopo il primo, perché il piano gratuito di Google dà solo 3 richieste al minuto per modello.
 Una frase di Luca interrotta dall'iPhone viene ripetuta una volta; dopo 3 errori di fila la risposta resta scritta.
 Il microfono si riapre solo quando Luca ha davvero finito di parlare.
+
+## Una voce sola, ascolto affidabile (versione 76, 13 dicembre)
+
+- La voce predefinita torna quella del telefono (Luca nell'app 1.2): niente internet, niente quote di Google, sempre la stessa.
+  All'aggiornamento le impostazioni di voce e microfono tornano pulite una volta. Gemini, Piper e Diego restano sceglibili.
+- Se una voce scelta non parte, parla la voce del telefono per 2 minuti invece di restare muto o saltare tra voci.
+  Se nel telefono non c'è una voce maschile, usa la voce italiana predefinita piuttosto che il silenzio.
+- Microfono: se il riconoscimento del giro prima è rimasto appeso, Uriel ne prepara uno nuovo e riprova da solo.
+  L'attesa di fine frase è 1,4 secondi, così una breve pausa non manda la domanda a metà.
