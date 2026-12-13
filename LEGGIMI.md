@@ -185,3 +185,11 @@ viene sostituita con la carta estratta dello stesso grado. Nel prompt non si nom
 - Voce del telefono: tono naturale 1 e velocità 0,94 (con tono 0,97 Christian la sente metallica, 11 dicembre).
 - Letture: il modello scrive CARTA 1:, CARTA 2:… e l'app le sostituisce con "posizione, nome della carta.",
   così ogni carta è nominata prima della sua descrizione.
+
+## Accessibilità
+
+- Aprendo Quaderno, Manuali, Il mio mazzo, YouTube o Impostazioni, il fuoco va al titolo del pannello
+  (VoiceOver dice subito dove sei); chiudendo torna al pulsante che l'aveva aperto (mai alla casella di testo,
+  per non far uscire la tastiera).
+- Con una tastiera collegata, Esc chiude la finestra in primo piano (stampa, mappa o pannello) e la barra
+  spaziatrice apre il microfono solo quando non c'è nessuna finestra aperta.
