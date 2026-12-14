@@ -164,46 +164,12 @@ const stage = $("stage"), reply = $("reply"), said = $("said"), status = $("stat
 const q = $("q"), send = $("send"), face = $("face");
 const KEY = "uriel.app.v1", HKEY = "uriel.app.storia";
 
-let cfg = { spec: CARATTERE_BASE, me: "", model: "", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 1, motoreVoce: "telefono", piperProf: 0.86, piperPausa: 350, piperRiverbero: true, modoVad: false, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
+let cfg = { spec: CARATTERE_BASE, me: "", model: "", rate: 0.94, pitch: 1, modoVad: false, speak: true, hands: true, web: true, gkey: "", searx: "", testo: false };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-/* chi aveva le vecchie impostazioni passa alla voce profonda e calma */
-/* voce come stabilito stamattina: voce del telefono con tono normale (su iPhone un tono diverso da 1
-   la rende metallica). La voce di Gemini resta una scelta nelle impostazioni. */
-if (cfg.voce3 !== true) { cfg.voce3 = true; cfg.pitch = 1; if (cfg.rate === 0.88) cfg.rate = 1; cfg.motoreVoce = "telefono"; }
-/* "leggermente più profonda": tono appena più basso e ritmo un po' più calmo, senza scendere sotto 0,96 */
-if (cfg.voce4 !== true) { cfg.voce4 = true; if (!cfg.pitch || cfg.pitch === 1) cfg.pitch = 0.97; if (!cfg.rate || cfg.rate === 1) cfg.rate = 0.94; }
-/* voce dell'arcangelo (richiesta di Christian del 10 dicembre): voce locale dell'iPhone,
-   Luca migliorata se c'è, tono 0,78, velocità 0,85, volume pieno */
-/* tono 0,78 sull'iPhone rende la voce metallica: torno al tono naturale, la profondità la dà Luca migliorata e il ritmo lento */
-if (cfg.voce6 !== true) { cfg.voce6 = true; if (cfg.voce5 === true && cfg.pitch <= 0.8) cfg.pitch = 1; if (cfg.motoreVoce === "piper") cfg.motoreVoce = "telefono"; }
-/* microfono come prima: si spegne da solo quando hai finito di parlare (la conversazione naturale sempre aperta resta facoltativa) */
-if (cfg.micClassico !== true) { cfg.micClassico = true; cfg.modoVad = false; }
-if (cfg.maniLibere2 !== true) { cfg.maniLibere2 = true; cfg.hands = true; }   /* dopo la risposta torna ad ascoltarti da solo */
-if (cfg.voce5 !== true) { cfg.voce5 = true; cfg.pitch = 1; cfg.rate = 0.85; cfg.motoreVoce = "telefono"; cfg.voice = ""; cfg.voceFissa = ""; }
-/* velocità calma 0,94; la regola qui sopra rimetteva 0,85 a chi installava Uriel da capo (non tocco i valori scelti a mano).
-   11 dicembre, Christian: con tono 0,97 la voce è metallica. Torno al tono naturale 1 (come dopo la correzione
-   "voce non più metallica"). Un tono scelto a mano diverso da 0,97 non lo tocco. */
-/* 11 dicembre, Christian: "voglio Luca, maschile, profonda e lenta, niente alternative". La voce è quella
-   dell'iPhone (Luca, nell'app 1.2); Piper non è più la voce principale. */
-if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.motoreVoce === "piper") cfg.motoreVoce = "telefono"; }
-if (cfg.voce7 !== true) { cfg.voce7 = true; if (cfg.pitch === 1 && cfg.rate === 0.85) cfg.rate = 0.94; if (cfg.pitch < 0.95) cfg.pitch = 0.95; }
-if (cfg.voce8 !== true) { cfg.voce8 = true; if (cfg.pitch === 0.97) cfg.pitch = 1; }
-/* 11 dicembre pomeriggio, Christian: Diego nell'app non si sente. Voce predefinita: Luca dell'iPhone,
-   tono naturale e ritmo calmo. Diego e le altre restano sceglibili nelle impostazioni. */
-/* 11 dicembre, test audio di Christian: suonano bene solo Gemini e Piper, tutte le altre sono metalliche.
-   Quindi: Gemini con internet, Piper senza internet o quando Gemini non risponde. Mai la voce del telefono. */
-if (cfg.voce10 !== true) { cfg.voce10 = true; cfg.voce9 = true; cfg.motoreVoce = cfg.gkey ? "gemini" : "piper"; salva(); }
-if (cfg.voce9 !== true) { cfg.voce9 = true; cfg.motoreVoce = "telefono"; cfg.pitch = 1; cfg.voice = ""; cfg.vociRotte = []; if (!cfg.rate || cfg.rate > 1 || cfg.rate < 0.85) cfg.rate = 0.94; salva(); }
-/* prima un limite al minuto di Google spegneva la voce di Gemini per tutto il giorno: tolgo quel blocco una volta */
-/* 13 dicembre, Christian: "non risponde, non esce voce". La voce predefinita torna quella del telefono (Luca
-   nell'app 1.2): non dipende da internet né dalle quote gratuite di Google (3 frasi al minuto). Gemini, Piper e Diego
-   restano sceglibili in Impostazioni › Voce di Uriel, e se non partono parla comunque la voce del telefono. */
-/* e le impostazioni della voce e del microfono tornano tutte pulite, una volta: niente più scelte vecchie che si contraddicono */
-/* 13 dicembre sera, Christian: "la voce non importa, basta che funzioni". Una voce sola, quella che il telefono ha
-   (Alice nell'app 1.1, Luca nell'app 1.2): niente Piper, niente Gemini, niente cambi. */
-if (cfg.voce12 !== true) { cfg.voce12 = true; cfg.motoreVoce = "telefono"; salva(); }
-if (cfg.voce11 !== true) { Object.assign(cfg, { voce11: true, voce12: true, motoreVoce: "telefono", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 1, modoVad: false, hands: true, speak: true, ttsFinita: "" }); salva(); }
-if (cfg.ttsLimite2 !== true) { cfg.ttsLimite2 = true; cfg.ttsFinita = ""; salva(); }
+/* microfono: si spegne da solo quando hai finito di parlare; dopo la risposta torna ad ascoltarti */
+if (cfg.maniLibere2 !== true) { cfg.maniLibere2 = true; cfg.hands = true; }
+/* 14 dicembre, voce rifatta da capo: una voce sola, niente scelte vecchie (Gemini, Diego, Piper, toni) che si contraddicono */
+if (cfg.voce13 !== true) { Object.assign(cfg, { voce13: true, modoVad: false, speak: true, hands: true, pitch: 1 }); if (!(cfg.rate >= 0.7 && cfg.rate <= 1.3)) cfg.rate = 0.94; salva(); }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
 /* aggiorno la frase sui tarocchi anche nel carattere salvato */
@@ -294,677 +260,212 @@ async function cercaOnline(domanda) {
   return { testo: ok.map(r => "[" + r.fonte + "]\n" + r.testo).join("\n\n"), fonte: ok.map(r => r.fonte).join(" · ") };
 }
 
-/* ---------- voce in uscita (sintesi del telefono, funziona offline) ---------- */
-const synth = window.speechSynthesis || null;
-function voci() { try { return synth ? synth.getVoices().filter(v => /^it/i.test(v.lang)) : []; } catch (e) { return []; } }
-/* ogni voce ha un identificativo unico (voiceURI): su iPhone lo stesso nome può esistere
-   in qualità diverse (base, migliorata, premium), quindi il nome da solo non basta */
-const idVoce = v => v.voiceURI || v.name;
-const qualita = v => /premium/i.test(idVoce(v) + v.name) ? 3 : /enhanced|migliorat|neural|natural/i.test(idVoce(v) + v.name) ? 2 : 1;
-const nomeQualita = v => v.name + ({ 3: " (premium)", 2: " (migliorata)", 1: "" })[qualita(v)];
-let voceCache = null;
-const eMaschile = v => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(v.name + " " + idVoce(v));
-/* voce di riserva per una frase che non parte: mai la voce predefinita (spesso femminile),
-   ma un'altra voce maschile; se non c'è, di nuovo la stessa */
-function voceRiserva(v) {
-  const altre = voci().filter(x => eMaschile(x) && (!v || idVoce(x) !== idVoce(v))).sort((a, b) => (vociPartite.has(idVoce(b)) - vociPartite.has(idVoce(a))) || (qualita(b) - qualita(a)));
-  return altre[0] || v;
-}
-/* VOCE STABILE: se Christian ne ha scelta una nelle impostazioni, si usa sempre quella e
-   non viene mai cambiata da sola. Altrimenti la prima volta Uriel sceglie la voce più
-   profonda disponibile e la "fissa" (cfg.voceFissa) per tutte le volte successive. */
-function voceScelta() {
-  const vs = voci();
-  if (!vs.length) return voceCache;            /* elenco momentaneamente vuoto: tengo quella di prima */
-  const trova = id => id && vs.find(v => idVoce(v) === id || v.name === id);
-  const scelta = trova(cfg.voice);
-  if (scelta) return (voceCache = scelta);
-  const rotte = cfg.vociRotte || [];
-  const fissa = !rotte.includes(cfg.voceFissa) && trova(cfg.voceFissa);
-  if (fissa) return (voceCache = fissa);
-  /* niente voci "Eloquence" e voci buffe di iOS: suonano robotiche */
-  const robot = /eloquence|eddy|flo|grandma|grandpa|nonna|nonno|reed|rocko|sandy|shelley|bells|boing|bubbles|bad news|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|bahh|cellos|fred|junior|kathy|ralph/i;
-  const loc = vs.filter(v => v.localService !== false && !robot.test(v.name) && !rotte.includes(idVoce(v)));
-  const uomo = x => /luca|diego|cosimo|paolo|giorgio|male|maschil/i.test(x.name);
-  const luca = x => /luca/i.test(x.name + " " + idVoce(x));
-  /* prima Luca (migliorata/premium prima della base), poi le altre voci maschili */
-  /* MAI VOCI FEMMINILI: in automatico scelgo solo tra le voci maschili. Safari sull'iPhone spesso
-     ha solo Alice: in quel caso nessuna voce (null) e chi parla decide se usare Piper o tacere. */
-  const ord = loc.filter(uomo).sort((a, b) => (luca(b) - luca(a)) || (qualita(b) - qualita(a)));
-  const v = ord[0] || null;
-  if (v && cfg.voceFissa !== idVoce(v)) { cfg.voceFissa = idVoce(v); salva(); }
-  if (!v && voceCache && !eMaschile(voceCache)) voceCache = null;
-  return (voceCache = v);
-}
-/* ---------- VOCE DI GEMINI: sempre la stessa voce, scelta da noi e non dal telefono ----------
-   Con internet e la chiave di Gemini, Uriel parla con una voce fissa di Gemini (predefinita
-   Charon, maschile e profonda). Senza internet, o se la voce di Gemini non risponde, usa la
-   voce del telefono, ma solo tra le voci maschili. */
-const VOCI_GEMINI = { Charon: "Charon: profonda e pacata (consigliata)", Iapetus: "Iapetus: chiara e calma", Umbriel: "Umbriel: tranquilla", Orus: "Orus: decisa", Algenib: "Algenib: roca e scura", Enceladus: "Enceladus: soffiata, sussurrata", Rasalgethi: "Rasalgethi: narrante", Sadaltager: "Sadaltager: saggia" };
-const MODELLI_TTS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
-const STILE_VOCE = "Voce maschile profonda, calda e calma; ritmo lento e rilassato; tono luminoso, gentile e rassicurante, come un angelo che parla piano a una persona cara.";
-let actx = null, sorgente = null, ctrlTts = null, prossimoAudio = null, ttsSospesaFino = 0, ttsFalliti = 0;
+/* ===================== VOCE E ASCOLTO (riscritti da capo il 14 dicembre) =====================
+   Prima c'erano cinque voci in cascata (Gemini, Diego, Piper, Safari, iPhone) con timer e riserve che si
+   inseguivano, e la pagina e l'app si contendevano l'audio dell'iPhone: dopo il microfono Uriel restava muto.
+   Ora c'è UN solo modo di parlare e UN solo modo di ascoltare, scelto all'avvio:
+   - app Uriel con voce nuova (window.UrielVoceNativa): fa tutto l'iPhone, microfono e voce, un turno alla volta.
+     La pagina chiede "parla", "ascolta", "zitto" e aspetta gli eventi. Non tocca mai l'audio.
+   - app Uriel 1.2 (vecchia): voce dell'iPhone (urielNativoParla) e ascolto dell'app.
+   - Safari: voce e riconoscimento del browser. */
+const NATIVO = window.UrielVoceNativa && window.UrielVoceNativa.versione >= 2 ? window.UrielVoceNativa : null;
+const VECCHIA_APP = !NATIVO && typeof window.urielNativoParla === "function";
+const synth = !NATIVO && !VECCHIA_APP ? (window.speechSynthesis || null) : null;
 const oggiISO = () => new Date().toISOString().slice(0, 10);
-function contestoAudio() {
-  const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
-  if (!actx) actx = new C();
-  /* su iPhone, dopo il microfono, lo stato può essere "interrupted" e non solo "suspended" */
-  if (actx.state !== "running" && actx.state !== "closed") actx.resume().catch(() => {});
-  return actx;
-}
-/* VOCE DI GEMINI SU IPHONE: dopo che il microfono ha ascoltato, iOS lascia l'AudioContext "interrotto" e senza
-   un tocco non lo riattiva: la voce di Gemini partiva solo con "Prova la voce" e mai da sola dopo una risposta.
-   La suono quindi con un elemento <audio> sbloccato a ogni tocco, che iOS lascia suonare anche dopo. */
-let lettore = null, inLettore = false, genLettore = 0;
-const WAV_MUTO = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
-function sbloccaLettore() {
-  try {
-    if (!lettore) { lettore = new Audio(); lettore.setAttribute("playsinline", ""); lettore.preload = "auto"; }
-    if (inLettore) return;
-    lettore.src = WAV_MUTO; const p = lettore.play(); if (p && p.catch) p.catch(() => {});
-  } catch (e) {}
-}
-/* audio di Gemini in un file WAV: se arriva grezzo (PCM a 16 bit) gli metto l'intestazione */
-function wavDaGemini(b64, mime) {
-  const bin = atob(b64), u8 = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  if (u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) {
-    const dv0 = new DataView(u8.buffer); const bps = dv0.getUint32(28, true) || 48000;
-    return { blob: new Blob([u8], { type: "audio/wav" }), durata: Math.max(0, u8.length - 44) / bps };
-  }
-  const rate = +((mime || "").match(/rate=(\d+)/) || [])[1] || 24000, n = u8.length & ~1;
-  const h = new ArrayBuffer(44), dv = new DataView(h), w = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
-  w(0, "RIFF"); dv.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n, true);
-  return { blob: new Blob([h, u8.subarray(0, n)], { type: "audio/wav" }), durata: n / 2 / rate };
-}
-/* suona con l'elemento <audio>; false se iOS non lo lascia partire */
-function suonaLettore(blob, durata, finito, velocita = 1, errore = null) {
-  return new Promise(ok => {
-    if (!lettore) { lettore = new Audio(); lettore.setAttribute("playsinline", ""); }
-    /* Piper: suonata un po' più lenta diventa più grave (senza correggere il tono) */
-    try { lettore.preservesPitch = lettore.webkitPreservesPitch = lettore.mozPreservesPitch = velocita === 1; lettore.defaultPlaybackRate = velocita; } catch (e) {}
-    const url = URL.createObjectURL(blob); let chiuso = false, guardia = null; const gen = ++genLettore;
-    const fine = () => { if (chiuso) return; if (gen !== genLettore) { chiuso = true; clearTimeout(guardia); URL.revokeObjectURL(url); return; } chiuso = true; clearTimeout(guardia); inLettore = false; lettore.onended = lettore.onerror = null; URL.revokeObjectURL(url); finito(); };
-    lettore.onended = fine;
-    lettore.onerror = () => { if (!inLettore) return; if (errore && !chiuso && gen === genLettore) { const f = finito; finito = () => {}; fine(); errore(); finito = f; return; } fine(); };
-    lettore.src = url; inLettore = true; try { lettore.playbackRate = velocita; } catch (e) {}
-    let deciso = false;
-    const partito = () => { if (deciso) return; deciso = true; clearTimeout(attesa); guardia = setTimeout(fine, durata * 1000 + 4000); ok(true); };   /* se iOS non avvisa la fine, vado avanti lo stesso */
-    const fallito = () => { if (deciso) return; deciso = true; clearTimeout(attesa); chiuso = true; inLettore = false; lettore.onended = lettore.onerror = null; try { lettore.pause(); } catch (e) {} URL.revokeObjectURL(url); ok(false); };
-    /* su iPhone play() a volte non risponde mai né sì né no: dopo 2,5 secondi lo considero bloccato */
-    const attesa = setTimeout(fallito, 2500);
-    lettore.onplaying = () => { lettore.onplaying = null; partito(); };
-    const p = lettore.play();
-    if (p && p.then) p.then(partito, fallito);
-  });
-}
-function usaVoceGemini() {
-  return cfg.motoreVoce === "gemini" && usaGemini() && cfg.ttsFinita !== oggiISO() && Date.now() > ttsSospesaFino && !!(window.AudioContext || window.webkitAudioContext);
-}
-/* ---------- VOCE DIEGO (Microsoft, neurale, maschile italiana) ----------
-   Passa da un piccolo Worker gratuito di Cloudflare (diego-worker.js, guida in diego.html).
-   Serve internet; senza, o se non risponde, la frase la dice la voce del telefono. */
-let diegoSospesoFino = 0, pezzoDiego = null;
-/* controlla che sul Worker di Cloudflare ci sia il codice nuovo (quello vecchio parla con voce femminile) */
-async function controllaWorkerDiego() {
-  if ((cfg.motoreVoce !== "diego" && cfg.motoreVoce !== "gemini") || !/^https:\/\//.test(cfg.diegoUrl || "") || !navigator.onLine) return;
-  try {
-    const t = await (await fetch(cfg.diegoUrl.replace(/\/+$/, "") + "/", { cache: "no-store" })).text();
-    if (!/versione 2/.test(t)) hint.textContent = "Il Worker di Diego su Cloudflare ha ancora il codice vecchio (voce femminile): apri diego.html, copia il codice e incollalo nel Worker con Deploy.";
-  } catch (e) { hint.textContent = "Il Worker di Diego non risponde: controlla l'indirizzo nelle impostazioni."; }
-}
-setTimeout(() => { try { controllaWorkerDiego(); } catch (e) {} }, 4000);
-/* Diego: voce scelta, oppure riserva di Gemini quando Gemini ha finito la sua quota */
-function usaVoceDiego() { return (cfg.motoreVoce === "diego" || (cfg.motoreVoce === "gemini" && !usaVoceGemini() && !usaVoceNativa())) && /^https:\/\//.test(cfg.diegoUrl || "") && navigator.onLine && Date.now() > diegoSospesoFino; }
-async function sintetizzaDiego(testo) {
-  /* Diego è già una voce naturale: tono mai alterato (sennò diventa strana), velocità solo un filo */
-  const r = Math.max(-12, Math.min(8, Math.round(((+cfg.rate || 1) - 1) * 100))), p = 0;
-  const u = cfg.diegoUrl.replace(/\/+$/, "") + "/?t=" + encodeURIComponent(pulisciPerDiego(testo)) + "&r=" + r + "&p=" + p;
-  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    const res = await fetch(u, { signal: ctrl.signal });
-    if (!res.ok) throw new Error((await res.text()).slice(0, 120) || ("errore " + res.status));
-    const blob = await res.blob(); if (!blob.size) throw new Error("audio vuoto");
-    return { testo, blob: new Blob([blob], { type: "audio/mpeg" }), durata: blob.size * 8 / 48000 };
-  } finally { clearTimeout(t); }
-}
-/* secondo modo di suonare Diego: AudioContext (se l'elemento <audio> non parte o dà errore) */
-async function suonaDiegoAudioContext(blob) {
-  const ctx = contestoAudio(); if (!ctx) return false;
-  if (ctx.state !== "running") { try { await Promise.race([ctx.resume(), new Promise(ok => setTimeout(ok, 1500))]); } catch (e) {} }
-  if (ctx.state !== "running") return false;
-  try {
-    const ab = await blob.arrayBuffer();
-    const buf = await new Promise((ok, ko) => ctx.decodeAudioData(ab, ok, ko));
-    sorgente = ctx.createBufferSource(); sorgente.buffer = buf; sorgente.connect(ctx.destination);
-    sorgente.onended = () => { sorgente = null; if (!fermaVoce) prossimaFrase(); };
-    sorgente.start(); return true;
-  } catch (e) { lm("voce Diego: audio non leggibile (" + String(e && e.message || e).slice(0, 60) + ")"); return false; }
-}
-/* toglie quello che una voce non deve leggere: asterischi, cancelletti, link, emoji */
-function pulisciPerDiego(t) {
-  return String(t).replace(/https?:\/\/\S+/g, "").replace(/[*_#`~>|\[\]{}]/g, " ")
-    .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/\s+/g, " ").trim() || "…";
-}
-function bloccoDiego(primo) {
-  let t = codaVoce.shift() || "";
-  /* il primo pezzo corto, così Diego parte prima */
-  if (primo && t.length > 160) { const i = Math.max(t.lastIndexOf(", ", 140), t.lastIndexOf(" ", 140)); if (i > 40) { codaVoce.unshift(t.slice(i + 1).trim()); t = t.slice(0, i + 1).trim(); } }
-  if (!primo) while (codaVoce.length && t.length + codaVoce[0].length < 400) t += " " + codaVoce.shift();
-  const b = { testo: t, p: sintetizzaDiego(t) }; b.p.catch(() => {}); return b;
-}
-async function prossimaDiego() {
-  parlando = true; luce(true);
-  const blocco = pezzoDiego || bloccoDiego(!primaVoceDetta); pezzoDiego = null;
-  if (codaVoce.length) pezzoDiego = bloccoDiego(false);   /* preparo subito anche il pezzo dopo, mentre aspetto */
-  let a;
-  try { a = await blocco.p; }
-  catch (e) {
-    if (fermaVoce) { parlando = false; luce(false); return; }
-    if (pezzoDiego) { codaVoce.unshift(pezzoDiego.testo); pezzoDiego = null; }
-    lm("voce Diego non risponde: " + String(e && e.message || e).slice(0, 80));
-    hint.textContent = "La voce Diego non risponde (" + String(e && e.name === "AbortError" ? "troppo lenta" : (e && e.message || e)).slice(0, 80) + "): per un minuto parlo con " + nomeRiserva() + ".";
-    diegoSospesoFino = Date.now() + 60000; codaVoce.unshift(blocco.testo); prossimaFrase(); return;
-  }
-  if (fermaVoce) { parlando = false; luce(false); return; }
-  hint.textContent = "Voce Diego: audio ricevuto (" + Math.round(a.blob.size / 1024) + " KB), lo suono…";
-  let suonato = await suonaLettore(a.blob, a.durata, () => { if (!fermaVoce) prossimaFrase(); }, 1,
-    () => { lm("voce Diego: il lettore audio non la suona, provo l'altro modo"); suonaDiegoAudioContext(a.blob); });
-  if (fermaVoce) { parlando = false; luce(false); return; }
-  if (!suonato) suonato = await suonaDiegoAudioContext(a.blob);
-  if (fermaVoce) { parlando = false; luce(false); return; }
-  if (!suonato) {
-    lm("voce Diego bloccata dal telefono");
-    if (usaVoceNativa()) { diegoSospesoFino = Date.now() + 60000; codaVoce.unshift(blocco.testo); soccorsoNativo("Diego bloccata dal telefono"); return; }
-    hint.textContent = "Il telefono ha bloccato la voce: tocca la nuvola e te lo dico.";
-    daSbloccare = [blocco.testo, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
-  }
-  if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce Diego parte dopo " + secDa(tDomanda)); }
-  if (!pezzoDiego && codaVoce.length) pezzoDiego = bloccoDiego(false);   /* preparo già il pezzo dopo */
-}
-/* ---------- VOCE NEURALE PIPER: open source, gira tutta nel telefono ----------
-   Motore Piper TTS Web (ONNX Runtime Web + WebAssembly). L'unica voce italiana
-   maschile di Piper è "Riccardo". La prima volta scarica il motore e la voce
-   (circa 60 MB in tutto, meglio con il Wi-Fi); poi restano nel telefono e
-   funziona anche senza internet. Profondità: la voce viene suonata un po' più
-   lenta, quindi più grave e solenne. Riverbero leggero facoltativo. */
-const PIPER_LIB = "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm";
-const PIPER_VOCE = "it_IT-riccardo-x_low";
-let piper = null, piperPronto = false, piperErrore = "", riverbero = null, veniDaGemini = false;
-function usaVocePiper() { return (cfg.motoreVoce === "piper" || (cfg.motoreVoce === "gemini" && !usaVoceGemini())) && !!(window.AudioContext || window.webkitAudioContext) && !(usaVoceNativa() && (Date.now() < piperFallitaFino || (cfg.motoreVoce === "gemini" && !piperPronto && (preparaPiper(), true)))); }
-let piperFallitaFino = 0;
-/* nome della voce che prende il posto di quella scelta, per gli avvisi */
-function nomeRiserva() { return usaVoceNativa() && !piperPronto ? "Luca dell'iPhone" : "la voce Piper"; }
-async function caricaPiper() {
-  if (!piper) piper = await import(PIPER_LIB);
-  return piper;
-}
-async function sintetizzaPiper(testo) {
-  const lib = await caricaPiper();
-  const primaVolta = !piperPronto;
-  const wav = await lib.predict({ text: testo, voiceId: PIPER_VOCE }, primaVolta ? (p => {
-    const perc = p && p.total ? Math.round(p.loaded * 100 / p.total) : 0;
-    if (perc) hint.textContent = "Scarico la voce di Uriel: " + perc + "% (solo la prima volta)";
-  }) : undefined);
-  if (primaVolta) { piperPronto = true; if (/Scarico la voce/.test(hint.textContent)) hint.textContent = ""; }
-  /* restituisco il file WAV (si suona con l'elemento <audio>, che su iPhone funziona anche dopo il microfono) e la sua durata */
-  const ab = await wav.arrayBuffer(), dv = new DataView(ab);
-  const bps = ab.byteLength > 44 ? dv.getUint32(28, true) || 32000 : 32000;
-  return { wav: new Blob([ab], { type: "audio/wav" }), ab, durata: Math.max(0, ab.byteLength - 44) / bps };
-}
-function impulsoRiverbero(ctx) {
-  if (riverbero && riverbero.context === ctx) return riverbero;
-  const sec = 2.2, n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
-  riverbero = ctx.createConvolver(); riverbero.buffer = b; return riverbero;
-}
-let pezzoPiper = null;
-/* Piper scelto: lo carico subito in sottofondo (la prima volta scarica la voce), così la prima risposta non aspetta */
-setTimeout(() => { try { preparaPiper(); } catch (e) {} }, 6000);
-function preparaPiper() { if ((cfg.motoreVoce === "piper" || cfg.motoreVoce === "gemini") && !piperPronto && !preparaPiper.via) { preparaPiper.via = true; sintetizzaPiper("Ciao.").then(() => lm("voce Piper pronta"), e => { preparaPiper.via = false; lm("voce Piper non pronta: " + String(e && e.message || e).slice(0, 60)); }); } }
-function bloccoPiper(giaGemini) { const t = codaVoce.shift(); const b = { testo: t, p: sintetizzaPiper(t), giaGemini: !!giaGemini }; b.p.catch(() => {}); return b; }
-async function prossimaPiper() {
-  parlando = true; luce(true);
-  const ctx = contestoAudio();
-  const blocco = pezzoPiper || bloccoPiper(veniDaGemini); pezzoPiper = null; veniDaGemini = false;
-  let pz;
-  /* VOCE STABILE (12 dicembre): Piper non può più far aspettare all'infinito. La prima volta scarica circa 60 MB e prima
-     Uriel restava muto finché non finiva (o per sempre, se lo scaricamento si piantava). Ora: al massimo 8 secondi
-     (12 se è già pronto), poi la frase la dice Luca dell'iPhone e Piper continua a prepararsi in sottofondo. */
-  try { pz = await Promise.race([blocco.p, new Promise((_, ko) => setTimeout(() => ko(new Error(piperPronto ? "troppo lenta" : "si sta ancora scaricando")), piperPronto ? 12000 : 8000))]); piperErrore = ""; }
-  catch (e) {
-    if (fermaVoce) { parlando = false; luce(false); return; }
-    lm("voce Piper non partita: " + String(e && e.message || e).slice(0, 80));
-    piperErrore = String(e && e.message || e).slice(0, 120);
-    if (!piperPronto) { piperFallitaFino = Date.now() + 90000; preparaPiper(); }   /* intanto continua a scaricarsi */
-    else piperFallitaFino = Date.now() + 30000;
-    /* mai muto: nell'app c'è sempre Luca dell'iPhone, che non dipende da internet né da quote */
-    if (usaVoceNativa()) { if (pezzoPiper) { codaVoce.unshift(pezzoPiper.testo); pezzoPiper = null; } codaVoce.unshift(blocco.testo); soccorsoNativo("Piper " + piperErrore); return; }
-    /* niente voce del telefono (metallica): se Gemini può, provo Gemini; altrimenti la risposta resta scritta */
-    /* una volta sola per frase: prima, se anche Gemini falliva, Gemini e Piper si rimandavano la frase all'infinito e Uriel restava muto */
-    if (cfg.motoreVoce === "gemini" && usaGemini() && navigator.onLine && cfg.ttsFinita !== oggiISO() && !blocco.giaGemini) { ttsSospesaFino = 0; codaVoce.unshift(blocco.testo); prossimaGemini(); return; }
-    /* 13 dicembre: mai più muto. Prima, con Gemini o Piper scelti, qui la risposta restava solo scritta.
-       Ora per 2 minuti parla la voce del telefono (Luca se c'è), così la risposta non salta da una voce all'altra. */
-    if (pezzoPiper) { codaVoce.unshift(pezzoPiper.testo); pezzoPiper = null; }
-    hint.textContent = "La voce Piper non è partita" + (navigator.onLine ? "" : " (la prima volta serve internet)") + ": per ora parlo con la voce del telefono.";
-    telefonoFino = Date.now() + 120000; codaVoce.unshift(blocco.testo); prossimaFrase(); return;
-  }
-  if (fermaVoce) { parlando = false; luce(false); return; }
-  const prof = Math.min(1, Math.max(0.7, cfg.piperProf || 0.86));
-  const dopo = () => setTimeout(() => { if (!fermaVoce) prossimaFrase(); }, Math.max(0, +cfg.piperPausa || 0));
-  /* prima strada: elemento <audio> (su iPhone l'AudioContext dopo il microfono resta "interrotto" e la voce taceva) */
-  const suonato = await suonaLettore(pz.wav, pz.durata / prof, dopo, prof);
-  if (fermaVoce) { parlando = false; luce(false); return; }
-  if (suonato) {
-    if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce Piper parte dopo " + secDa(tDomanda)); }
-    if (!pezzoPiper && codaVoce.length) pezzoPiper = bloccoPiper();
-    return;
-  }
-  /* seconda strada: AudioContext, con il riverbero */
-  if (ctx && ctx.state !== "running") { try { await Promise.race([ctx.resume(), new Promise(ok => setTimeout(ok, 1500))]); } catch (e) {} }
-  let buf = null;
-  if (ctx && ctx.state === "running") { try { buf = await new Promise((ok, ko) => ctx.decodeAudioData(pz.ab.slice(0), ok, ko)); } catch (e) {} }
-  if (!buf) {
-    lm("voce Piper bloccata dal telefono (audio " + (ctx ? ctx.state : "assente") + ")");
-    if (usaVoceNativa()) { piperFallitaFino = Date.now() + 30000; codaVoce.unshift(pz.testo || blocco.testo); soccorsoNativo("Piper bloccata dal telefono"); return; }
-    hint.textContent = "Il telefono ha bloccato la voce: tocca la nuvola e te lo dico.";
-    daSbloccare = [pz.testo || blocco.testo, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
-  }
-  sorgente = ctx.createBufferSource(); sorgente.buffer = buf;
-  sorgente.playbackRate.value = Math.min(1, Math.max(0.7, cfg.piperProf || 0.86));
-  const secco = ctx.createGain(); secco.gain.value = 1;
-  sorgente.connect(secco); secco.connect(ctx.destination);
-  if (cfg.piperRiverbero) { const umido = ctx.createGain(); umido.gain.value = 0.22; const rv = impulsoRiverbero(ctx); sorgente.connect(rv); rv.connect(umido); umido.connect(ctx.destination); }
-  sorgente.onended = () => { sorgente = null; dopo(); };
-  sorgente.start();
-  if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce Piper parte dopo " + secDa(tDomanda)); }
-  if (!pezzoPiper && codaVoce.length) pezzoPiper = bloccoPiper();   /* preparo già la frase dopo */
-}
 
-/* LIMITI DI GOOGLE: un 429 spesso è solo il limite al minuto (troppe frasi di fila), non quello del giorno.
-   Prima ogni 429 spegneva la voce di Gemini fino a domani e si passava alla voce metallica del telefono.
-   Ora: limite al minuto -> provo gli altri modelli (ognuno ha la sua quota) e al massimo faccio una pausa breve. */
-async function leggiLimite(r, m) {
-  let msg = "", sec = 0;
-  try { const j = await r.clone().json(); msg = j.error?.message || ""; const rd = (j.error?.details || []).find(d => d.retryDelay); if (rd) sec = parseFloat(rd.retryDelay) || 0; } catch (e) {}
-  const giorno = /per[ _-]?day|daily|giornalier/i.test(msg);
-  if (giorno) segnaEsaurito(m);
-  ultimoErroreTts = m + ": limite " + (giorno ? "del giorno" : "al minuto") + " (429)";
-  return { giorno, sec };
-}
-/* modelli della voce già finiti oggi (si saltano fino a domani) e modelli che Google non conosce (si saltano fino alla
-   prossima apertura): così ogni frase va subito a un modello che funziona invece di riprovare quelli esauriti */
-const ttsInesistenti = new Set();
-const ttsEsauritiOggi = () => cfg.ttsEsauriti && cfg.ttsEsauriti.giorno === oggiISO() ? cfg.ttsEsauriti.modelli : [];
-function segnaEsaurito(m) { const l = ttsEsauritiOggi(); if (!l.includes(m)) { cfg.ttsEsauriti = { giorno: oggiISO(), modelli: [...l, m] }; salva(); } }
-async function sintetizza(testo, signal) {
-  const limiti = [];
-  const voce = cfg.voceGemini || "Charon";
-  const h = { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey };
-  const tutti = cfg.ttsModello ? [cfg.ttsModello, ...MODELLI_TTS.filter(m => m !== cfg.ttsModello)] : MODELLI_TTS;
-  const modelli = tutti.filter(m => !ttsEsauritiOggi().includes(m) && !ttsInesistenti.has(m));
-  if (!modelli.length) { ultimoErroreTts = "tutti i modelli della voce hanno finito le frasi gratuite di oggi"; throw { codice: "limite", giorno: true, sec: 0 }; }
-  for (const m of modelli) {
-    /* formato nuovo (interactions); se l'ultima volta ha funzionato il classico, salto questa richiesta (meno attesa) */
-    let r = cfg.ttsFormato === "classico" && m === cfg.ttsModello ? { ok: false, status: 0, saltato: true } : await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", { method: "POST", signal, headers: h, body: JSON.stringify({
-      model: m, input: [{ type: "user_input", content: [{ type: "text", text: testo, annotations: [{ type: "speech_metadata", style: STILE_VOCE }] }] }],
-      response_format: { type: "audio" }, generation_config: { speech_config: [{ voice: voce }] } }) });
-    if (r.status === 429) { limiti.push(await leggiLimite(r, m)); continue; }   /* quota di questo modello finita: provo il prossimo */
-    if (r.status === 401 || r.status === 403) { ultimoErroreTts = "chiave non accettata (" + r.status + ")"; throw { codice: "chiave" }; }
-    if (!r.ok && !r.saltato) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
-    if (r.ok) {
-      const j = await r.json();
-      const a = (j.steps || []).filter(x => x.type === "model_output").flatMap(x => x.content || []).filter(c => c.type === "audio").pop() || j.output_audio;
-      if (a && a.data) { if (cfg.ttsModello !== m || cfg.ttsFormato !== "nuovo") { cfg.ttsModello = m; cfg.ttsFormato = "nuovo"; salva(); } return { b64: a.data, mime: a.mime_type || a.mimeType || "audio/wav" }; }
-    }
-    /* formato classico (generateContent) */
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", signal, headers: h, body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: "Leggi con voce maschile profonda, calma e rilassante, come un angelo: " + testo }] }],
-      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voce } } } } }) });
-    if (r.status === 429) { limiti.push(await leggiLimite(r, m)); continue; }
-    if (r.status === 404) ttsInesistenti.add(m);   /* Google non conosce questo modello */
-    if (!r.ok) { try { ultimoErroreTts = m + ": " + r.status + " " + ((await r.clone().json()).error?.message || "").slice(0, 120); } catch (e) { ultimoErroreTts = m + ": " + r.status; } }
-    if (r.ok) {
-      const j = await r.json(); const p = (j.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data); const d = p && (p.inlineData || p.inline_data);
-      if (d && d.data) { if (cfg.ttsModello !== m || cfg.ttsFormato !== "classico") { cfg.ttsModello = m; cfg.ttsFormato = "classico"; salva(); } return { b64: d.data, mime: d.mimeType || d.mime_type || "audio/L16;rate=24000" }; }
-    }
-  }
-  if (limiti.length) throw { codice: "limite", giorno: limiti.every(l => l.giorno), sec: Math.max(0, ...limiti.map(l => l.sec)) };
-  throw { codice: "tts" };
-}
-function bufferAudio(b64, mime) {
-  const bin = atob(b64), u8 = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  if (u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) /* WAV */
-    return new Promise((ok, ko) => actx.decodeAudioData(u8.buffer, ok, ko));
-  const rate = +((mime || "").match(/rate=(\d+)/) || [])[1] || 24000, n = u8.length >> 1, dv = new DataView(u8.buffer);
-  const buf = actx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
-  return Promise.resolve(buf);
-}
-/* primo pezzo di una risposta: solo la prima frase, così l'audio arriva prima; i pezzi dopo (preparati mentre
-   parla) uniscono più frasi, fino a circa 300 caratteri */
-function bloccoTts(primo) {
-  let t = codaVoce.shift() || "";
-  /* il piano gratuito di Google dà solo 3 richieste al minuto per ogni modello della voce: con pezzi piccoli la quota
-     finiva a metà risposta e la voce si interrompeva. Dopo il primo pezzo (corto, per partire subito) mando pezzi grandi. */
-  if (!primo) while (codaVoce.length && t.length + codaVoce[0].length < 1000) t += " " + codaVoce.shift();
-  if (!ctrlTts) ctrlTts = new AbortController(); return { testo: t, p: sintetizza(t, ctrlTts.signal) }; }
-async function prossimaGemini() {
-  parlando = true; luce(true);
-  const ctx = contestoAudio();
-  const blocco = prossimoAudio || bloccoTts(!primaVoceDetta); prossimoAudio = null;
-  let buf;
-  let wavGemini = null;
-  let a0 = null;
-  /* se Google non manda l'audio entro 9 secondi, questa frase la dice la voce del telefono: mai restare muti */
-  try { const a = await Promise.race([blocco.p, new Promise((_, ko) => setTimeout(() => ko({ codice: "lenta" }), primaVoceDetta ? 20000 : 9000))]);   /* i pezzi dopo il primo sono più lunghi: Google ci mette di più */ a0 = a; try { wavGemini = wavDaGemini(a.b64, a.mime); } catch (e) { buf = await bufferAudio(a.b64, a.mime); } ttsFalliti = 0; }
-  catch (e) {
-    if (fermaVoce || (e && e.name === "AbortError")) { parlando = false; luce(false); return; }
-    if (e && e.codice === "limite" && e.giorno) { cfg.ttsFinita = oggiISO(); salva(); hint.textContent = "La voce di Gemini è finita per oggi: fino a domani parlo con " + nomeRiserva() + "."; }
-    else if (e && e.codice === "limite") { const sec = Math.min(300, Math.max(45, e.sec || 60)); ttsSospesaFino = Date.now() + sec * 1000; hint.textContent = "Troppe frasi di fila per la voce di Gemini: per " + Math.round(sec) + " secondi parlo con " + nomeRiserva() + ", poi torna Gemini."; }
-    else { if (e && e.codice === "chiave") ttsSospesaFino = Date.now() + 60 * 60000; else if (++ttsFalliti >= 2) { ttsSospesaFino = Date.now() + 10 * 60000; ttsFalliti = 0; }
-      hint.textContent = "La voce di Gemini non risponde" + (ultimoErroreTts ? " (" + ultimoErroreTts + ")" : "") + ": per ora parlo con " + nomeRiserva() + "."; }
-    lm("voce di Gemini non risponde: " + ((e && e.codice === "lenta") ? "nessun audio in 9 secondi" : (ultimoErroreTts || (e && e.codice) || "errore")));
-    /* il resto di questa risposta lo dice subito la voce del telefono (prima riprovava Gemini a ogni frase e restava muto) */
-    ttsSospesaFino = Math.max(ttsSospesaFino, Date.now() + (e && e.codice === "lenta" ? 120000 : 30000));
-    codaVoce.unshift(blocco.testo); veniDaGemini = true; prossimaFrase(); return;   /* questo pezzo lo dice Piper (o Diego, se c'è) */
-  }
-  if (fermaVoce) { parlando = false; luce(false); return; }
-  let suonato = false;
-  if (wavGemini) suonato = await suonaLettore(wavGemini.blob, wavGemini.durata, () => { if (!fermaVoce) prossimaFrase(); });
-  if (fermaVoce) { parlando = false; luce(false); return; }
-  if (!suonato) {
-    /* l'elemento <audio> non è partito: provo l'AudioContext, se il telefono lo lascia ripartire */
-    if (ctx && ctx.state !== "running") { try { await Promise.race([ctx.resume(), new Promise(ok => setTimeout(ok, 1500))]); } catch (e) {} }
-    if (!ctx || ctx.state !== "running") {
-      lm("voce di Gemini bloccata dal telefono (audio " + (ctx ? ctx.state : "assente") + "): questa frase con la voce del telefono");
-      ttsSospesaFino = Date.now() + 30000; codaVoce.unshift(blocco.testo); prossimaFrase(); return;
-    }
-    if (!buf) { try { buf = await bufferAudio(a0.b64, a0.mime); } catch (e) { ttsSospesaFino = Date.now() + 30000; codaVoce.unshift(blocco.testo); prossimaFrase(); return; } }
-    sorgente = ctx.createBufferSource(); sorgente.buffer = buf; sorgente.connect(ctx.destination);
-    sorgente.onended = () => { sorgente = null; prossimaFrase(); };
-    sorgente.start();
-  }
-  if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce di Gemini " + (cfg.voceGemini || "Charon") + " parte dopo " + secDa(tDomanda)); }
-  /* mentre parla, preparo già il pezzo successivo */
-  const prepara = () => { if (!prossimoAudio && codaVoce.length && !fermaVoce && (sorgente || inLettore)) prossimoAudio = bloccoTts(false); };
-  setTimeout(prepara, 400); setTimeout(prepara, Math.max(800, (wavGemini ? wavGemini.durata : buf.duration) * 500));
-}
-let codaVoce = [], parlando = false, fermaVoce = false, voceFinita = null, daSbloccare = "";
-let ultimaRisorsa = false, soloStaVolta = false, riprovata = false, falliVoce = 0, ultimaFallita = "", attesaVoci = false;
-const vociPartite = new Set();   /* voci che in questa sessione hanno già parlato */
-/* tono e velocità: profondo, calmo, rilassante */
-function regolaVoce(u, v) {
-  if (v) u.voice = v; u.lang = v ? v.lang : "it-IT";
-  u.rate = cfg.rate || 1; u.pitch = cfg.pitch || 1;
-}
-
-/* iOS: dopo che il microfono ha ascoltato, l'audio resta in modalità "chiamata"
-   e la voce di Uriel esce bassissima o non esce. Qui diciamo al telefono
-   quando stiamo ascoltando e quando stiamo parlando (Safari 17 e successivi).
-   In modalità "riproduzione" la voce si sente anche con l'interruttore su silenzioso. */
-function modoAudio(tipo) {
-  /* nell'app l'audio (microfono e voce) lo governa l'iPhone: se la pagina cambia il modo audio, il riconoscimento dell'app
-     resta "aperto" ma non riceve più il suono (13 dicembre: registro fermo ad "aperto", nessuna parola sentita) */
-  /* ...ma prima di parlare il modo "riproduzione" serve: il microfono dell'app lascia l'iPhone in modo "registrazione"
-     e la voce non esce (14 dicembre: la risposta compariva scritta ma Uriel restava muto). Quindi nell'app tocco solo
-     il modo per parlare, mai quello per ascoltare. */
-  if (window.urielNativo && tipo !== "playback") tipo = "auto";   /* per ascoltare lascio decidere all'app ("auto") */
-  if (vadAttivo && tipo === "playback") tipo = "play-and-record";   /* il microfono resta aperto per poter interrompere */
-  try { if (navigator.audioSession && navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) {}
-}
-function primeVoce() { /* iOS: la voce va "sbloccata" da un tocco; lo rifacciamo a ogni tocco perché iOS la riblocca quando l'app va in sottofondo */
-  try { const c = contestoAudio(); if (c) { const b = c.createBuffer(1, 1, 22050), s0 = c.createBufferSource(); s0.buffer = b; s0.connect(c.destination); s0.start(); } } catch (e) {}
-  /* NIENTE suono di sblocco qui: questo tocco apre anche il microfono, e un audio che parte nello stesso momento
-     prende il posto del microfono sull'iPhone (non sentiva niente, si riapriva più volte e non rispondeva). */
-  if (!synth || parlando) return;
-  if (usaVoceNativa()) { daSbloccare = ""; return; }   /* app 1.2: la voce è quella dell'iPhone, non serve sbloccare quella di Safari */
-  try {
-    if (synth.paused) synth.resume();
-    /* niente cancel() qui: su iOS una frase pronunciata subito dopo cancel() viene scartata */
-    const vp = voceScelta();
-    /* senza voce maschile la frase rimasta in sospeso non la leggo (uscirebbe con Alice): sblocco solo, in silenzio */
-    const u = new SpeechSynthesisUtterance(vp && daSbloccare ? daSbloccare : " "); regolaVoce(u, vp); u.volume = vp && daSbloccare ? 1 : 0;
-    daSbloccare = ""; synth.speak(u); primeVoce.ok = true;
-  } catch (e) {}
-}
-/* ---------- APP URIEL 1.2: LA VOCE LA DICE L'IPHONE (AVSpeechSynthesizer) ----------
-   Nell'app 1.2 la "voce del telefono" non passa da Safari (che dà solo Alice e voci di base) ma dall'iPhone stesso,
-   con Luca migliorato se è scaricato: sempre la stessa, maschile, gratis, senza internet e senza limiti.
-   Vale anche come riserva quando la voce di Gemini non risponde. In Safari e nell'app 1.1 non cambia niente. */
-let voceNativa = null, nativaSenzaMaschile = false, tentativiNativa = 0;
-function chiediVoceNativa() {
-  try {
-    if (!window.urielNativoVoceDisponibile || !window.urielNativoVoce || voceNativa) return;
-    const n = ++tentativiNativa;
-    /* se l'iPhone non risponde entro 2 secondi riprovo (fino a 4 volte): prima una risposta persa lasciava Alice */
-    const t = setTimeout(() => { if (!voceNativa && n === tentativiNativa && tentativiNativa < 4) { lm("voce dell'iPhone: nessuna risposta, riprovo"); chiediVoceNativa(); } }, 2000);
-    window.urielNativoVoce().then(r => {
-      clearTimeout(t);
-      voceNativa = (r && r.voce) || null; nativaSenzaMaschile = !voceNativa; try { scriviStatoLuca(); if (panel.classList.contains("open")) riempiVoci(); } catch (e) {}
-      lm("voce dell'iPhone: " + (voceNativa ? voceNativa.nome + (voceNativa.qualita ? " " + voceNativa.qualita : "") : "nessuna voce maschile: scarica Luca in Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano"));
-    }).catch(() => {});
-  } catch (e) {}
-}
-/* app 1.2: la voce dell'iPhone si usa anche se non ha ancora detto quale voce ha: sceglie lei Luca (mai Alice) */
-function usaVoceNativa() { return !!(window.urielNativoVoceDisponibile && window.urielNativoParla && !nativaSenzaMaschile); }
-/* VOCE STABILE (12 dicembre): quando la voce scelta (Gemini, Piper, Diego) non parte, la frase la dice Luca dell'iPhone
-   invece di restare muti. Luca resta per 2 minuti, così la risposta non salta da una voce all'altra. */
-let nativaFino = 0, falliNativa = 0, fraseRipetuta = null, telefonoFino = 0;
-function rimettiInCoda() {
-  /* i pezzi già preparati per le altre voci tornano in testa alla coda, nell'ordine giusto */
-  const pronti = [prossimoAudio, pezzoPiper, pezzoDiego].filter(Boolean).map(b => b.testo).filter(Boolean);
-  prossimoAudio = null; pezzoPiper = null; pezzoDiego = null;
-  if (pronti.length) codaVoce.unshift(...pronti);
-}
-function soccorsoNativo(motivo) {
-  lm("voce di riserva: Luca dell'iPhone (" + String(motivo || "").slice(0, 60) + ")");
-  nativaFino = Date.now() + 120000; rimettiInCoda();
-  if (!fermaVoce && codaVoce.length) prossimaNativa(); else prossimaFrase();
-}
-function prossimaNativa() {
-  parlando = true; luce(true);
-  const frase = codaVoce.shift();
-  if (!frase || !frase.trim()) { prossimaFrase(); return; }
-  /* per l'iPhone 0,5 è la velocità normale: un po' sotto, per una voce calma e lenta. Tono quasi naturale:
-     sotto 0,92 Luca diventa metallico, la profondità la dà Luca migliorata e il ritmo lento */
-  const velocita = Math.max(0.3, Math.min(0.6, 0.5 * (cfg.rate || 1)));
-  const tono = Math.max(0.92, Math.min(1.05, cfg.pitch || 1));
-  let finito = false, partita = false, guardia = null, attese = 0;
-  const avanti = ok => {
-    if (finito) return; finito = true; clearTimeout(guardia); falliNativa = 0;
-    /* frase interrotta senza che l'abbia fermata Christian (es. l'iPhone ha preso l'audio): la ripeto una volta, non la perdo */
-    if (ok === false && !fermaVoce && fraseRipetuta !== frase) { lm("voce dell'iPhone interrotta: ripeto la frase"); fraseRipetuta = frase; codaVoce.unshift(frase); setTimeout(() => { if (!fermaVoce) prossimaFrase(); }, 250); return; }
-    if (!fermaVoce) prossimaFrase();
-  };
-  /* guardia: se l'iPhone non dice mai "finito", vado avanti lo stesso, ma solo quando ha davvero smesso di parlare
-     (prima la guardia scattava mentre Luca parlava ancora, il microfono si riapriva e gli tagliava la voce) */
-  const controlla = () => {
-    if (finito) return;
-    if (window.urielNativoParlando && attese++ < 20) { guardia = setTimeout(controlla, 1500); return; }
-    lm("voce dell'iPhone non ha finito in tempo: vado avanti"); window.urielNativoParlando = false; avanti(true);
-  };
-  guardia = setTimeout(controlla, 15000);
-  const nome = voceNativa ? voceNativa.nome : "Luca";
-  const inizio = () => {
-    partita = true; clearTimeout(guardia); guardia = setTimeout(controlla, Math.max(8000, frase.length * 150 + 4000));
-    if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce dell'iPhone " + nome + " parte dopo " + secDa(tDomanda)); }
-  };
-  const fallita = msg => {
-    if (finito) return; finito = true; clearTimeout(guardia);
-    lm("voce dell'iPhone non partita: " + String(msg).slice(0, 60));
-    if (/nessuna-voce-maschile/.test(msg)) { nativaSenzaMaschile = true; hint.textContent = "Manca la voce Luca: scaricala in Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano › Luca (migliorata)."; }
-    voceNativa = null;
-    /* al massimo 3 tentativi di fila: prima un errore continuo faceva girare Uriel a vuoto senza mai parlare */
-    if (++falliNativa >= 3 || nativaSenzaMaschile) {
-      falliNativa = 0; nativaFino = 0;
-      hint.textContent = hint.textContent || "La voce dell'iPhone non parte: la risposta è scritta qui sotto.";
-      document.body.classList.add("testo"); codaVoce = []; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return;
-    }
-    codaVoce.unshift(frase); setTimeout(() => { if (!fermaVoce) prossimaFrase(); }, 400);
-  };
-  try {
-    window.urielNativoParla(frase, { velocita, tono, voce: voceNativa ? voceNativa.id : undefined, inizio }).then(avanti)
-      .catch(e => fallita(String(e && e.message || e)));
-  } catch (e) { fallita(String(e && e.message || e)); }
-}
-function diciFrase(t) {
-  if (!cfg.speak || (!synth && !usaVoceDiego() && !usaVoceGemini() && !usaVocePiper() && !usaVoceNativa()) || !t.trim()) return;
-  if (ascolto && rec) { try { rec.abort(); } catch (e) {} }   /* mai parlare con il microfono aperto */
-  modoAudio("playback");
-  codaVoce.push(t.trim()); fermaVoce = false;
-  if (!parlando) { parlando = true; setTimeout(prossimaFrase, ultimoCancel && Date.now() - ultimoCancel < 400 ? 400 : 60); }
-}
-function prossimaFrase() {
-  if (fermaVoce || (!codaVoce.length && !prossimoAudio && !pezzoPiper && !pezzoDiego)) { parlando = false; fineVoce = Date.now(); luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
-  /* app 1.2, dopo un guasto della voce scelta: per un po' parla Luca dell'iPhone, senza saltare da una voce all'altra a ogni frase */
-  if (usaVoceNativa() && Date.now() < nativaFino) { rimettiInCoda(); if (codaVoce.length) { prossimaNativa(); return; } }
-  const riserva = Date.now() < telefonoFino;   /* dopo un guasto di Piper: voce del telefono per un po' */
-  if (riserva) rimettiInCoda();
-  if (!riserva && (usaVoceDiego() || pezzoDiego)) { prossimaDiego(); return; }
-  if (!riserva && usaVoceGemini()) { prossimaGemini(); return; }
-  if (!riserva && usaVocePiper()) { prossimaPiper(); return; }
-  if (!codaVoce.length) { prossimoAudio = null; parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } return; }
-  if (usaVoceNativa()) { prossimaNativa(); return; }   /* app 1.2: la voce del telefono è il Luca vero dell'iPhone */
-  /* le voci del telefono arrivano un attimo dopo l'avvio: se non ci sono ancora,
-     aspetto (al massimo 2 secondi) invece di partire con una voce qualsiasi */
-  if (!voci().length && !attesaVoci) {
-    attesaVoci = true; parlando = true;
-    let via = false; const vai = () => { if (via) return; via = true; try { synth.removeEventListener("voiceschanged", vai); } catch (e) {} prossimaFrase(); };
-    try { synth.addEventListener("voiceschanged", vai); } catch (e) {}
-    setTimeout(vai, 2000); return;
-  }
-  let v = soloStaVolta ? voceRiserva(voceScelta()) : voceScelta();
-  if (!v && !ultimaRisorsa) {
-    /* nessuna voce maschile nel telefono: senza voce scelta iOS userebbe Alice (femminile). Provo Piper,
-       se non ha appena fallito; altrimenti resto in silenzio e la risposta resta scritta. */
-    /* 13 dicembre: meglio una voce qualsiasi che il silenzio (Christian: "non risponde, non esce voce").
-       Uso la voce italiana predefinita del telefono e dico come avere Luca. */
-    lm("nessuna voce maschile nel telefono: uso la voce italiana predefinita per non restare muto");
-    ultimaRisorsa = true;
-  }
-  if (!v) v = voci()[0] || null;
-  parlando = true; luce(true);
-  const frase = codaVoce.shift();
-  const u = new SpeechSynthesisUtterance(frase);
-  regolaVoce(u, v); u.volume = 1;
-  try { if (synth.paused) synth.resume(); } catch (e) {}
-  let fatto = false, partita = false;
-  const fine = () => { if (!fatto) { fatto = true; clearTimeout(g); clearTimeout(w); prossimaFrase(); } };
-  const g = setTimeout(fine, Math.max(8000, frase.length * 160));
-  /* Controllo: se la voce non parte, prima aspetto (le voci migliori dell'iPhone la prima volta
-     ci mettono qualche secondo a caricarsi), poi riprovo con la STESSA voce; solo se tace ancora
-     dico questa frase con la voce di base. La voce scelta non viene mai cambiata da sola. */
-  const attesa = v && !vociPartite.has(idVoce(v)) ? 7000 : 4000;
-  const w = setTimeout(() => {
-    if (partita || fatto) return;
-    /* iPhone a volte parla senza avvisare che ha cominciato: se sta parlando, va bene così */
-    try { if (synth.speaking && !synth.paused) { partita = true; return; } } catch (e) {}
-    fatto = true; clearTimeout(g);
-    try { synth.cancel(); } catch (e) {}
-    /* la voce dell'iPhone a volte resta "incastrata": la sblocco (pausa, ripresa, riprovo il modo riproduzione) e riprovo */
-    if (!riprovata) { riprovata = true; try { synth.pause(); synth.resume(); } catch (e) {} modoAudio("playback"); codaVoce.unshift(frase); setTimeout(prossimaFrase, 600); return; }
-    if (v && !soloStaVolta) { riprovata = false; soloStaVolta = true; ultimaFallita = idVoce(v); codaVoce.unshift(frase); setTimeout(prossimaFrase, 400); return; }
-    soloStaVolta = false; riprovata = false; falliVoce = 0;
-    daSbloccare = [frase, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false);
-    hint.textContent = "Il telefono ha bloccato la voce: tocca la nuvola e te lo dico.";
-    if (voceFinita) { const f = voceFinita; voceFinita = null; f(); }
-  }, attesa);
-  u.onstart = () => {
-    partita = true; riprovata = false; hint.textContent = hint.textContent.startsWith("Il telefono ha bloccato") ? "" : hint.textContent;
-    if (v) vociPartite.add(idVoce(v));
-    if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce parte (" + (v ? nomeQualita(v) : "predefinita") + ", tono " + u.pitch + ") dopo " + secDa(tDomanda)); }
-    if (soloStaVolta) {
-      soloStaVolta = false;
-      if (cfg.voice && (cfg.voice === ultimaFallita || (voceCache && idVoce(voceCache) === ultimaFallita))) {
-        /* voce scelta a mano: non la tolgo mai, dico solo come sistemarla */
-        hint.textContent = "La voce scelta non parte: controlla che sia scaricata in Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano.";
-      } else if (++falliVoce >= 3) { falliVoce = 0; cfg.vociRotte = [...new Set([...(cfg.vociRotte || []), ultimaFallita])]; if (cfg.voceFissa === ultimaFallita) cfg.voceFissa = ""; salva(); }
-    } else if (v) falliVoce = 0;
-  };
-  u.onend = fine; u.onerror = e => { if (e && e.error === "not-allowed") { partita = false; return; } fine(); };
-  synth.speak(u);
-}
-function attendiVoce() {
-  return new Promise(r => { if (!parlando && !codaVoce.length) r(); else voceFinita = r; }).then(async () => {
-    /* app 1.2: il microfono si riapre solo quando Luca ha smesso davvero di parlare (al massimo 15 secondi in più) */
-    const t0 = Date.now();
-    while (window.urielNativoParlando && !fermaVoce && Date.now() - t0 < 15000) await new Promise(ok => setTimeout(ok, 200));
-  });
-}
-let ultimoCancel = 0;
-function zittisci() { try { if (window.urielNativoZitto && usaVoceNativa()) window.urielNativoZitto(); } catch (e) {} try { if (lettore && inLettore) { lettore.onended = lettore.onerror = null; lettore.pause(); inLettore = false; } } catch (e) {} genLettore++; fermaVoce = true; codaVoce = []; prossimoAudio = null; pezzoPiper = null; pezzoDiego = null; try { if (sorgente) { sorgente.onended = null; sorgente.stop(); } } catch (e) {} sorgente = null; if (ctrlTts) { try { ctrlTts.abort(); } catch (e) {} ctrlTts = null; } try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); ultimoCancel = Date.now(); } } catch (e) {} parlando = false; luce(false); if (voceFinita) { const f = voceFinita; voceFinita = null; f(); } }
+/* registro: si legge nelle impostazioni, serve a capire dove si blocca */
+const logMicro = [], t0Micro = Date.now();
+function lm(x) { logMicro.push(((Date.now() - t0Micro) / 1000).toFixed(1) + "s " + x); if (logMicro.length > 30) logMicro.shift(); }
 let mt = null;
 function luce(on) { clearInterval(mt); face.style.filter = ""; if (on) mt = setInterval(() => { face.style.filter = `brightness(${1 + Math.random() * .14})`; }, 180); }
 
-/* ---------- ascolto (riconoscimento vocale del telefono) ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-/* registro del microfono: si legge nelle impostazioni, serve a capire dove si blocca */
-const logMicro = [], t0Micro = Date.now();
-function lm(x) { logMicro.push(((Date.now() - t0Micro) / 1000).toFixed(1) + "s " + x); if (logMicro.length > 25) logMicro.shift(); }
-let rec = null, ascolto = false, conv = false, finale = "", parziale = "", silenzio = null, nienteSentito = 0;
-const SILENZIO_MS = 1400;   /* 13 dicembre: con 1 secondo una breve pausa a metà frase mandava la domanda a metà */
+/* quello che una voce non deve leggere: la riga RICORDA, link, asterischi, cancelletti, emoji */
+function daDire(t) {
+  return String(t || "").replace(/^\s*\**RICORDA\**\s*:.*$/gim, "").replace(/https?:\/\/\S+/g, "").replace(/[*_#`~>|\[\]{}]/g, " ")
+    .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/\s+/g, " ").trim();
+}
 
-function preparaAscolto() {
-  if (!SR) return;
-  rec = new SR(); rec.lang = "it-IT"; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
-  rec.onstart = () => { lm("aperto"); ascolto = true; finale = ""; parziale = ""; go("listen", "Ti ascolto…");
-    /* se non dici niente si chiude da solo, e in ogni caso non resta mai aperto più di 40 secondi */
-    clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, 7000);
-    clearTimeout(tettoAscolto); tettoAscolto = setTimeout(fermaAscolto, 40000); };
-  rec.onresult = e => {
-    let fin = "", tmp = "";
-    for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
-    finale = fin; parziale = tmp;
-    const t = (finale + " " + parziale).trim();
-    /* RITARDO: l'iPhone continua a mandare risultati anche quando hai finito di parlare (lo stesso testo ripetuto,
-       rumore dell'auto, radio). Prima ogni risultato faceva ripartire l'attesa e il microfono restava aperto fino
-       a 40 secondi. Ora l'attesa riparte solo se il testo è davvero cambiato. */
-    const chiave = t.toLowerCase().replace(/[^a-zà-ü0-9]+/g, " ").trim();   /* maiuscole e punteggiatura ritoccate non contano */
-    if (t && chiave !== rec._ultimo) { rec._ultimo = chiave; if (!rec._sentito) { rec._sentito = 1; lm("sento parole"); } said.textContent = "Tu: " + t; clearTimeout(silenzio); silenzio = setTimeout(fermaAscolto, SILENZIO_MS); }
-  };
-  rec.onerror = e => { lm("errore " + e.error);
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; micOk = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti. Attivali in Impostazioni › App › Safari › Microfono e in Impostazioni › Privacy › Riconoscimento vocale, oppure usa il microfono della tastiera."; }
-    else if (e.error === "no-speech") { /* gestito in onend */ }
-  };
-  rec.onend = () => { lm("chiuso dal telefono"); finisciAscolto(); };
+/* ---------- parlare ---------- */
+let parlando = false, fineVoce = 0, attesaFine = [], idFrase = 0, ultimaFinita = 0, ultimoEventoVoce = 0;
+let codaWeb = [], webInCorso = false, genWeb = 0;
+const daSbloccare = "";
+function codaFinita() {
+  const era = parlando; parlando = false; fineVoce = Date.now(); luce(false);
+  if (era) lm("voce finita");
+  const a = attesaFine; attesaFine = []; a.forEach(f => { try { f(); } catch (e) {} });
 }
-/* Safari su iPhone a volte non chiude il riconoscimento quando glielo chiedi e il microfono
-   resta bloccato (anche la dettatura della tastiera non parte). Qui lo chiudiamo per forza:
-   stop, poi abort, poi chiusura a mano se il telefono non risponde. */
-let tettoAscolto = null, forzaAscolto = null;
-function fermaAscolto() {
-  clearTimeout(silenzio); clearTimeout(forzaAscolto);
+function primaVoce() {
+  ultimoEventoVoce = Date.now();
+  if (!primaVoceDetta && tDomanda) { primaVoceDetta = true; lm("voce parte dopo " + secDa(tDomanda)); }
+}
+function diciFrase(t) {
+  if (!cfg.speak) return;
+  const s = daDire(t); if (!s) return;
+  if (ascolto) annullaAscolto();   /* mai parlare con il microfono aperto */
+  if (!parlando) { parlando = true; luce(true); ultimoEventoVoce = Date.now(); }
+  if (NATIVO) { idFrase++; NATIVO.parla(idFrase, s, cfg.rate || 0.94); return; }
+  codaWeb.push(s);
+  if (!webInCorso) prossimaWeb();
+}
+function attendiVoce() { return new Promise(r => { if (parlando) attesaFine.push(r); else r(); }); }
+function zittisci() {
+  if (NATIVO) { NATIVO.zitto(); ultimaFinita = idFrase; }
+  else {
+    codaWeb = []; genWeb++; webInCorso = false;
+    if (VECCHIA_APP) { try { window.urielNativoZitto && window.urielNativoZitto(); } catch (e) {} }
+    else { try { if (synth && (synth.speaking || synth.pending)) synth.cancel(); } catch (e) {} }
+  }
+  if (parlando) codaFinita();
+}
+/* app nuova: gli eventi della voce e dell'ascolto arrivano dall'iPhone */
+if (NATIVO) NATIVO.suEvento((ev, d) => {
+  if (ev === "iniziaFrase") primaVoce();
+  else if (ev === "fineFrase") { ultimoEventoVoce = Date.now(); if (d.id > ultimaFinita) ultimaFinita = d.id; }
+  else if (ev === "codaVuota") { if (ultimaFinita >= idFrase && parlando) codaFinita(); }
+  else if (ev === "ascoltoAperto") { if (d.turno === turnoAscolto && ascolto) apertoAscolto(); }
+  else if (ev === "parziale") { if (d.turno === turnoAscolto && ascolto) sentito(d.testo); }
+  else if (ev === "finale") { if (d.turno === turnoAscolto) chiusoAscolto(d.testo || "", false); }
+  else if (ev === "ascoltoAnnullato") { if (d.turno === turnoAscolto) chiusoAscolto("", true); }
+  else if (ev === "errore") {
+    lm("errore: " + d.errore);
+    if (/consentit/.test(d.errore || "")) { conv = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti: Impostazioni › Uriel › Microfono e Riconoscimento vocale."; }
+  }
+  else if (ev === "interrotto") { lm("audio interrotto dall'iPhone (telefonata, Siri…)"); conv = false; if (parlando) codaFinita(); }
+});
+/* rete di sicurezza: se l'iPhone non dà più notizie della voce per 40 secondi, non resto bloccato ad aspettare */
+setInterval(() => {
+  if (NATIVO && parlando && Date.now() - ultimoEventoVoce > 40000) { lm("l'iPhone non dà notizie della voce: vado avanti"); ultimaFinita = idFrase; codaFinita(); }
+}, 5000);
+
+/* Safari e app 1.2: una frase alla volta, con una guardia se il telefono non avvisa la fine */
+function prossimaWeb() {
+  const g = genWeb;
+  const s = codaWeb.shift();
+  if (!s) { webInCorso = false; codaFinita(); return; }
+  webInCorso = true;
+  let guardia = null;
+  const avanti = () => { if (g !== genWeb) return; clearTimeout(guardia); prossimaWeb(); };
+  guardia = setTimeout(() => { lm("la voce non avvisa la fine: vado avanti"); avanti(); }, 8000 + s.length * 120);
+  if (VECCHIA_APP) {
+    modoAudio("playback");
+    try { window.urielNativoParla(s, { velocita: Math.max(0.3, Math.min(0.6, 0.5 * (cfg.rate || 1))), tono: 1, inizio: primaVoce }).then(avanti, e => { lm("voce dell'iPhone: " + String(e && e.message || e).slice(0, 50)); avanti(); }); }
+    catch (e) { avanti(); }
+    return;
+  }
+  if (!synth) { avanti(); return; }
+  modoAudio("playback");
+  const u = new SpeechSynthesisUtterance(s), v = voceScelta();
+  if (v) u.voice = v; u.lang = v ? v.lang : "it-IT"; u.rate = cfg.rate || 1; u.pitch = 1; u.volume = 1;
+  u.onstart = primaVoce; u.onend = avanti; u.onerror = avanti;
+  try { if (synth.paused) synth.resume(); } catch (e) {}
+  synth.speak(u);
+}
+function voci() { try { return synth ? synth.getVoices().filter(v => /^it/i.test(v.lang)) : []; } catch (e) { return []; } }
+function voceScelta() {
+  const vs = voci(), migliore = v => /enhanced|premium|migliorat/i.test((v.voiceURI || "") + v.name);
+  return vs.find(v => /luca/i.test(v.name) && migliore(v)) || vs.find(v => /luca/i.test(v.name)) || vs.find(migliore) || vs.find(v => v.localService) || vs[0] || null;
+}
+/* Safari vuole un tocco per "sbloccare" la voce: una frase muta al primo tocco */
+function primeVoce() {
+  if (!synth || primeVoce.ok || parlando) return;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); primeVoce.ok = true; } catch (e) {}
+}
+function sbloccaLettore() {}
+/* solo Safari: dice all'iPhone se stiamo ascoltando o parlando. Nell'app nuova l'audio lo decide solo l'iPhone. */
+function modoAudio(tipo) {
+  if (NATIVO) return;
+  if (VECCHIA_APP && tipo !== "playback") tipo = "auto";
+  try { if (navigator.audioSession && navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) {}
+}
+
+/* ---------- ascoltare ---------- */
+const SR = NATIVO ? null : (window.SpeechRecognition || window.webkitSpeechRecognition || null);
+const SILENZIO_MS = 1400;   /* pausa che chiude la frase (con 1 secondo una pausa a metà frase la mandava a metà) */
+let ascolto = false, conv = false, nienteSentito = 0, turnoAscolto = 0, testoSentito = "", micOk = !!NATIVO;
+let tettoAscolto = null, forzaAscolto = null, sr = null;
+/* "rec" per il resto dell'app: esiste se si può ascoltare */
+const rec = NATIVO || SR ? { abort: () => annullaAscolto(), stop: () => fermaAscolto() } : null;
+function preparaAscolto() {}
+
+function avviaAscolto() {
+  if (!rec) return false;
+  const t = ++turnoAscolto; testoSentito = ""; ascolto = true;
+  clearTimeout(tettoAscolto); clearTimeout(forzaAscolto);
+  lm("avvio ascolto " + t);
+  /* rete di sicurezza: un ascolto non resta mai appeso */
+  tettoAscolto = setTimeout(() => {
+    if (!ascolto || t !== turnoAscolto) return;
+    lm("ascolto senza risposta: chiudo");
+    if (NATIVO) NATIVO.annullaAscolto(); else if (sr) { try { sr.abort(); } catch (e) {} }
+    chiusoAscolto(testoSentito, false);
+  }, 55000);
+  if (NATIVO) { go("listen", "Ti ascolto…"); NATIVO.ascolta(t, SILENZIO_MS / 1000); return true; }
+  return avviaSR(t);
+}
+function apertoAscolto() { lm("aperto"); go("listen", "Ti ascolto…"); }
+function sentito(t) { if (!t) return; if (!testoSentito) lm("sento parole"); testoSentito = t; said.textContent = "Tu: " + t; }
+function chiusoAscolto(testo, annullato) {
   if (!ascolto) return;
-  lm("chiedo di chiudere"); try { rec.stop(); } catch (e) {}
-  forzaAscolto = setTimeout(() => {
-    if (!ascolto) return;
-    lm("non chiude: forzo"); try { rec.abort(); } catch (e) {}
-    forzaAscolto = setTimeout(() => {
-      if (!ascolto) return;
-      lm("chiuso a mano"); try { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; } catch (e) {}   /* il vecchio non deve più rispondere */
-      finisciAscolto();
-      preparaAscolto();   /* il riconoscimento bloccato non si riusa: ne prepariamo uno nuovo */
-    }, 700);
-  }, 1200);
+  ascolto = false; clearTimeout(tettoAscolto); clearTimeout(forzaAscolto);
+  const t = String(testo || testoSentito || "").replace(/\s+/g, " ").trim(); testoSentito = "";
+  if (annullato) { lm("ascolto annullato"); return; }
+  lm(t ? "invio: " + t.slice(0, 30) : "niente sentito");
+  if (t) { nienteSentito = 0; said.textContent = "Tu: " + t; chiedi(t); return; }
+  if (conv && phase === "listen" && ++nienteSentito < 3) { avviaAscolto(); return; }
+  nienteSentito = 0; conv = false;
+  if (phase === "listen") go("idle", "Tocca la nuvola quando vuoi parlare.");
 }
-function finisciAscolto() {
-  {
-    ascolto = false; clearTimeout(silenzio); clearTimeout(tettoAscolto); clearTimeout(forzaAscolto); modoAudio("playback");
-    const t = (finale + " " + parziale).replace(/\s+/g, " ").trim(); finale = ""; parziale = "";
-    lm(t ? "invio: " + t.slice(0, 30) : "niente sentito"); if (t) { nienteSentito = 0; chiedi(t); return; }
-    if (conv && phase === "listen" && ++nienteSentito < 3) { avviaAscolto(); return; }
-    nienteSentito = 0; conv = false; if (phase === "listen") go("idle", "Tocca la nuvola quando vuoi parlare.");
+/* tocco mentre ascolta: "ho finito", si invia quello che ha sentito */
+function fermaAscolto() {
+  if (!ascolto) return;
+  const t = turnoAscolto; lm("chiedo di chiudere");
+  if (NATIVO) {
+    NATIVO.fermaAscolto();
+    clearTimeout(forzaAscolto);
+    forzaAscolto = setTimeout(() => { if (ascolto && t === turnoAscolto) { lm("l'iPhone non chiude: chiudo io"); NATIVO.annullaAscolto(); chiusoAscolto(testoSentito, false); } }, 1500);
+    return;
+  }
+  if (sr && sr._chiudi) sr._chiudi(); else chiusoAscolto(testoSentito, false);
+}
+/* chiude senza inviare (Uriel deve parlare, l'app va in sottofondo) */
+function annullaAscolto() {
+  if (!ascolto) return;
+  if (NATIVO) NATIVO.annullaAscolto();
+  else if (sr) { const r = sr; sr = null; try { r.onstart = r.onresult = r.onerror = r.onend = null; r.abort(); } catch (e) {} modoAudio("playback"); }
+  chiusoAscolto("", true);
+}
+/* Safari e app 1.2: riconoscimento del browser (o quello dell'app 1.2 con gli stessi nomi) */
+function avviaSR(t) {
+  if (sr) { const v = sr; sr = null; try { v.onstart = v.onresult = v.onerror = v.onend = null; v.abort(); } catch (e) {} }
+  modoAudio("play-and-record");
+  const r = new SR(); sr = r;
+  r.lang = "it-IT"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  let chiave = "", silenzio = null;
+  const chiudi = () => {
+    if (sr !== r) return;
+    clearTimeout(silenzio); try { r.stop(); } catch (e) {}
+    clearTimeout(forzaAscolto);
+    forzaAscolto = setTimeout(() => { if (sr === r) { lm("non chiude: forzo"); sr = null; try { r.onend = null; r.abort(); } catch (e) {} modoAudio("playback"); if (t === turnoAscolto) chiusoAscolto(testoSentito, false); } }, 1500);
   };
+  r._chiudi = chiudi;
+  r.onstart = () => { if (sr !== r) return; apertoAscolto(); clearTimeout(silenzio); silenzio = setTimeout(chiudi, 8000); };
+  r.onresult = e => {
+    if (sr !== r) return;
+    let s = ""; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript;
+    s = s.trim(); const k = s.toLowerCase().replace(/[^a-zà-ü0-9]+/g, "");
+    if (s && k !== chiave) { chiave = k; sentito(s); clearTimeout(silenzio); silenzio = setTimeout(chiudi, SILENZIO_MS); }
+  };
+  r.onerror = e => {
+    lm("errore " + e.error);
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { conv = false; micOk = false; hint.textContent = "Il microfono o il riconoscimento vocale non sono consentiti. Attivali in Impostazioni › App › Safari › Microfono e in Impostazioni › Privacy › Riconoscimento vocale, oppure usa il microfono della tastiera."; }
+  };
+  r.onend = () => { clearTimeout(silenzio); clearTimeout(forzaAscolto); if (sr !== r) return; sr = null; modoAudio("playback"); if (t === turnoAscolto) chiusoAscolto(testoSentito, false); };
+  try { r.start(); return true; }
+  catch (e) { lm("avvio fallito " + (e && e.name)); sr = null; ascolto = false; clearTimeout(tettoAscolto); return false; }
 }
-/* Il permesso del microfono si chiede una volta sola per apertura dell'app:
-   il primo tocco apre il microfono e lo richiude subito, così iOS se lo ricorda
-   per tutta la sessione e non lo richiede a ogni frase. */
-let micOk = false;
+/* Safari: il permesso del microfono si chiede una volta per apertura */
 async function permessoMicrofono() {
-  if (micOk || !navigator.mediaDevices?.getUserMedia) return true;
+  if (micOk || NATIVO || !navigator.mediaDevices?.getUserMedia) return true;
   try {
     modoAudio("play-and-record");
     const st = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -972,163 +473,18 @@ async function permessoMicrofono() {
     micOk = true; return true;
   } catch (e) {
     if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) { hint.textContent = "Il microfono non è consentito. Attivalo in Impostazioni › App › Safari › Microfono, poi riapri Uriel."; return false; }
-    return true;   /* altri errori: proviamo comunque con il riconoscimento vocale */
-  }
-}
-/* APP 1.2, MICROFONO CHE "NON SENTE" (13 dicembre): il ponte dell'app non dice a quale ascolto appartiene un evento.
-   Se un ascolto nuovo partiva prima che l'iPhone avesse chiuso il vecchio, la "fine" del vecchio arrivava dopo e chiudeva
-   il nuovo solo per Uriel: l'iPhone continuava ad ascoltare (pallino arancione) ma le parole non arrivavano più e lo
-   schermo diceva "Tocca la nuvola". Ora un ascolto nuovo parte solo quando l'iPhone ha chiuso davvero il precedente. */
-let nativoAperto = false, nativoDopo = null, nativoAttesa = null;
-if (window.urielNativo && typeof window.__urielNativo === "function") {
-  const ponte = window.__urielNativo;
-  window.__urielNativo = (ev, d) => {
-    if (ev === "end") nativoAperto = false;
-    ponte(ev, d);
-    if (ev === "end" && nativoDopo) { const f = nativoDopo; nativoDopo = null; clearTimeout(nativoAttesa); setTimeout(f, 150); }
-  };
-}
-function avviaAscolto(riprova = true) {
-  if (!rec) return false;
-  if (window.urielNativo && nativoAperto) {
-    /* l'iPhone ha ancora aperto l'ascolto di prima: lo chiudo e riparto appena conferma (al massimo 2 secondi) */
-    lm("l'iPhone ascolta ancora: chiudo e riparto");
-    try { rec.abort(); } catch (e) {}
-    nativoDopo = () => { nativoAperto = false; if (!ascolto && !busy && !parlando) { if (!avviaAscolto(false)) go("idle", "Tocca la nuvola per parlare."); } };
-    clearTimeout(nativoAttesa); nativoAttesa = setTimeout(() => { const f = nativoDopo; nativoDopo = null; if (f) { lm("l'iPhone non conferma la chiusura: riparto lo stesso"); try { rec._on = false; } catch (e) {} f(); } }, 2000);
-    return true;
-  }
-  modoAudio("play-and-record");
-  try { rec._sentito = 0; rec._ultimo = ""; rec.start(); if (window.urielNativo) nativoAperto = true; lm("avvio ascolto"); return true; }
-  catch (e) {
-    lm("avvio fallito " + (e && e.name) + (riprova ? ": rifaccio il microfono e riprovo" : ""));
-    if (!riprova) return false;
-    /* 13 dicembre: "a volte parte, a volte no". Il riconoscimento rimasto appeso dal giro prima rifiutava di ripartire
-       e Uriel smetteva di ascoltare. Ora butto quello vecchio, ne preparo uno nuovo e riprovo una volta. */
-    if (window.urielNativo) { nativoAperto = true; ascolto = false; return avviaAscolto(false); }   /* chiude e riparte quando l'iPhone conferma */
-    try { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; rec.abort(); } catch (e2) {}
-    ascolto = false; preparaAscolto();
-    setTimeout(() => { if (!ascolto && !busy && !parlando) { if (!avviaAscolto(false)) go("idle", "Tocca la nuvola per parlare."); } }, 400);
     return true;
   }
 }
-
-/* ---------- CONVERSAZIONE NATURALE A MANI LIBERE (Silero VAD) ----------
-   Il microfono si apre una volta sola, al primo tocco. Silero VAD (open source, gira nel
-   telefono) capisce da solo quando Christian inizia e finisce di parlare. La frase viene
-   trascritta da Gemini quando c'è internet (gratis, ottimo italiano) oppure da Whisper
-   dentro il telefono quando non c'è (va scaricato prima, una volta). Mentre Uriel parla,
-   se Christian parla sopra in modo deciso, Uriel si ferma e ascolta. La cancellazione
-   dell'eco del telefono, più una soglia alta mentre Uriel parla, evita che si ascolti da solo. */
-const VAD_ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
-const VAD_LIB = "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.31/dist/";
-const WHISPER_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
-const WHISPER_MODELLO = "onnx-community/whisper-base";
-let fineVoce = 0, vad = null, vadAttivo = false, vadCarico = null, parlaSopra = 0, inizioDuranteVoce = false, whisper = null, whisperCarico = null;
-function caricaScript(src) {
-  return new Promise((ok, ko) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error("non carico " + src)); document.head.appendChild(sc); });
-}
-async function preparaVad() {
-  if (vad) return vad;
-  if (vadCarico) return vadCarico;
-  vadCarico = (async () => {
-    await caricaScript(VAD_ORT + "ort.wasm.min.js");
-    await caricaScript(VAD_LIB + "bundle.min.js");
-    const v = await window.vad.MicVAD.new({
-      model: "v5", baseAssetPath: VAD_LIB, onnxWASMBasePath: VAD_ORT,
-      positiveSpeechThreshold: 0.5, negativeSpeechThreshold: 0.35, redemptionMs: 900, minSpeechMs: 350, preSpeechPadMs: 400,
-      getStream: () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }),
-      onFrameProcessed: pr => {
-        /* mentre Uriel parla il microfono non conta: sull'iPhone sentirebbe la sua stessa voce.
-           Per interromperlo si tocca la nuvola. */
-        if (phase === "listen" && !parlando) energiaVolto(pr.isSpeech);
-      },
-      onSpeechStart: () => { inizioDuranteVoce = parlando || busy || phase === "speak" || phase === "think" || Date.now() - fineVoce < 900; if (!inizioDuranteVoce) go("listen", "Ti ascolto…"); },
-      onSpeechEnd: audio => {
-        if (!vadAttivo) return;
-        if (inizioDuranteVoce || parlando || Date.now() - fineVoce < 900) return;   /* era la voce di Uriel o un rumore mentre parlava */
-        if (busy) return;
-        gestisciFrase(audio);
-      },
-    });
-    vad = v; return v;
-  })();
-  try { return await vadCarico; } finally { vadCarico = null; }
-}
-function energiaVolto(x) { try { face.style.filter = x > 0.5 ? `brightness(${1 + x * 0.12})` : ""; } catch (e) {} }
-function wavBase64(f32, rate = 16000) {
-  const n = f32.length, b = new ArrayBuffer(44 + n * 2), dv = new DataView(b);
-  const w = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
-  w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, f32[i])); dv.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true); }
-  const u8 = new Uint8Array(b); let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-async function trascriviGemini(audio) {
-  const body = { contents: [{ role: "user", parts: [{ inline_data: { mime_type: "audio/wav", data: wavBase64(audio) } }, { text: "Trascrivi esattamente in italiano quello che dice questa persona, con la punteggiatura. Rispondi solo con la trascrizione. Se non si capisce o è solo rumore, rispondi con una stringa vuota." }] }], generationConfig: { temperature: 0 } };
-  for (const m of ["gemini-3.5-flash-lite", ...GEMINI_MODELLI]) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.gkey }, body: JSON.stringify(body) });
-    if (r.status === 401 || r.status === 403) throw new Error("chiave");
-    if (!r.ok) continue;
-    const j = await r.json();
-    return ((j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("")).trim().replace(/^["«]|["»]$/g, "");
-  }
-  throw new Error("trascrizione");
-}
-async function preparaWhisper(avanzamento) {
-  if (whisper) return whisper;
-  if (whisperCarico) return whisperCarico;
-  whisperCarico = (async () => {
-    const T = await import(WHISPER_LIB);
-    const opz = { dtype: "q8", progress_callback: avanzamento };
-    try { whisper = await T.pipeline("automatic-speech-recognition", WHISPER_MODELLO, { ...opz, device: navigator.gpu ? "webgpu" : "wasm" }); }
-    catch (e) { whisper = await T.pipeline("automatic-speech-recognition", WHISPER_MODELLO, { ...opz, device: "wasm" }); }
-    try { localStorage.setItem("uriel.whisper", "1"); } catch (e) {}
-    return whisper;
-  })();
-  try { return await whisperCarico; } finally { whisperCarico = null; }
-}
-async function trascriviWhisper(audio) {
-  const w = await preparaWhisper();
-  const r = await w(audio, { language: "italian", task: "transcribe" });
-  return (r && r.text || "").trim();
-}
-async function gestisciFrase(audio) {
-  if (audio.length < 16000 * 0.35) return;
-  go("think", "Ti ho sentito…");
-  let testo = "";
-  try {
-    if (cfg.gkey && navigator.onLine) testo = await trascriviGemini(audio);
-    else if (whisper || localStorage.getItem("uriel.whisper")) testo = await trascriviWhisper(audio);
-    else { hint.textContent = "Senza internet per capirti a voce serve Whisper: scaricalo una volta dalle impostazioni."; go("listen", ""); return; }
-  } catch (e) {
-    if (String(e.message) === "chiave") hint.textContent = "La chiave di Gemini non funziona: controllala nelle impostazioni.";
-    else if (whisper || localStorage.getItem("uriel.whisper")) { try { testo = await trascriviWhisper(audio); } catch (e2) {} }
-  }
-  testo = (testo || "").replace(/\s+/g, " ").trim();
-  if (!testo || /^[.…\s]*$/.test(testo)) { go("listen", ""); return; }
-  said.textContent = "Tu: " + testo;
-  chiedi(testo);
-}
-async function avviaConversazione() {
-  go("listen", "Preparo il microfono…");
-  try {
-    modoAudio("play-and-record");
-    const v = await preparaVad();
-    v.start(); vadAttivo = true; parlaSopra = 0;
-    go("listen", "Ti ascolto…");
-    hint.textContent = "Parla quando vuoi · tocca la nuvola mentre parlo per interrompermi";
-    return true;
-  } catch (e) {
-    console.error(e); vadAttivo = false;
-    hint.textContent = "La conversazione naturale non è partita (" + String(e && e.message || e).slice(0, 80) + "): uso l'ascolto classico.";
-    return false;
-  }
-}
-function fermaConversazione() {
-  vadAttivo = false; try { vad && vad.pause(); } catch (e) {}
-  zittisci(); modoAudio("playback"); go("idle", ""); hint.textContent = "Conversazione chiusa. Tocca la nuvola per ricominciare.";
+/* la vecchia "conversazione naturale" (Silero VAD + Whisper) non c'è più: con l'app nuova l'iPhone capisce da solo
+   quando hai finito di parlare. Restano i nomi, spenti, per il resto del codice. */
+const vadAttivo = false;
+function avviaConversazione() { return Promise.resolve(false); }
+function fermaConversazione() {}
+function testoVoce() {
+  if (NATIVO) return "voce e microfono dell'app Uriel (iPhone)";
+  if (VECCHIA_APP) return "voce dell'iPhone (app Uriel 1.2, vecchia: aggiorna l'app)";
+  const v = voceScelta(); return "voce di Safari" + (v ? " (" + v.name + ")" : " (nessuna voce italiana)");
 }
 
 function tocco() { lm("tocco (fase " + phase + ", ascolto " + ascolto + ", conv " + conv + ", mani libere " + cfg.hands + ")");
@@ -2732,50 +2088,25 @@ $("usaG").addEventListener("click", () => {
 
 /* ---------- impostazioni ---------- */
 const panel = $("panel");
-function riempiVociGemini() {
-  const m = $("motorevoce"); m.value = ["gemini", "piper", "diego"].includes(cfg.motoreVoce) ? cfg.motoreVoce : "telefono";
-  $("diegourl").value = cfg.diegoUrl || ""; $("piperprof").value = cfg.piperProf || 0.86; $("piperpausa").value = cfg.piperPausa ?? 350; $("piperrv").checked = !!cfg.piperRiverbero;
-  const g = $("vocegemini"); g.textContent = "";
-  for (const [k, d] of Object.entries(VOCI_GEMINI)) { const o = document.createElement("option"); o.value = k; o.textContent = d; g.appendChild(o); }
-  g.value = cfg.voceGemini || "Charon";
-}
-/* LUCA SI VEDE: la voce dell'iPhone (app 1.2) non sta nell'elenco di Safari, quindi la mostro io in cima
-   e scrivo chiaramente se è attiva o perché non lo è. */
-function scriviStatoLuca() {
-  const el = $("statoluca"); if (!el) return;
-  if (usaVoceNativa()) el.textContent = voceNativa ? "✓ Uriel parla con " + voceNativa.nome + (voceNativa.qualita ? " (" + voceNativa.qualita + ")" : "") + " dell'iPhone." : "Chiedo all'iPhone la voce Luca…";
-  else if (window.urielNativoVoceDisponibile) el.textContent = "✗ L'iPhone dice che Luca non è scaricato: Impostazioni › Accessibilità › Contenuto letto › Voci › Italiano › Luca (migliorata).";
-  else el.textContent = "✗ Luca non è disponibile qui: Uriel è aperto " + (window.urielNativo ? "con un'app Uriel vecchia (serve la 1.2)" : "da Safari o dall'icona di Safari (serve l'app Uriel 1.2)") + ".";
-}
-function riempiVoci() {
-  const sel = $("voice"), vs = voci(); sel.textContent = "";
-  scriviStatoLuca();
-  if (usaVoceNativa()) {
-    const o = document.createElement("option"); o.value = ""; o.selected = true;
-    o.textContent = (voceNativa ? voceNativa.nome + (voceNativa.qualita ? " " + voceNativa.qualita : "") : "Luca") + " dell'iPhone — in uso";
-    sel.appendChild(o); sel.disabled = true; return;
+/* VOCE: una sola, quella dell'iPhone. Qui si vede quale e si legge il diario dell'audio. */
+function scriviStatoVoce() { const el = $("statovoce"); if (el) el.textContent = "In uso: " + statoVoce() + "."; }
+async function mostraDiagnosiVoce() {
+  const el = $("diagvoce"); if (!el) return;
+  let t = "REGISTRO DELLA PAGINA:\n" + (logMicro.length ? logMicro.join("\n") : "vuoto");
+  el.hidden = false;
+  if (NATIVO) {
+    el.textContent = "Chiedo all'iPhone…";
+    try { const d = await NATIVO.diagnosi(); t = "VOCE: " + (d.voce || "?") + "\nAUDIO: " + (d.stato || "?") + "\n\nDIARIO DELL'IPHONE:\n" + ((d.righe || []).slice(-40).join("\n") || "vuoto") + "\n\n" + t; } catch (e) {}
   }
-  sel.disabled = false;
-  { const o = document.createElement("option"); o.textContent = "Automatica: profonda, sempre la stessa"; o.value = ""; sel.appendChild(o); }
-  const cur = voceScelta();
-  for (const v of [...vs].sort((a, b) => a.name.localeCompare(b.name) || qualita(b) - qualita(a))) {
-    const o = document.createElement("option"); o.value = idVoce(v);
-    o.textContent = nomeQualita(v) + (eMaschile(v) ? "" : " (femminile: mai in automatico)") + (v.localService ? "" : " (online)") + (!cfg.voice && cfg.voceFissa === idVoce(v) ? " — in uso" : "");
-    if (cfg.voice && cur && idVoce(cur) === idVoce(v)) o.selected = true; sel.appendChild(o);
-  }
-  /* voce scelta ma elenco non ancora caricato: la tengo comunque come scelta */
-  if (cfg.voice && !vs.length) { const o = document.createElement("option"); o.value = cfg.voice; o.textContent = "Voce scelta (" + cfg.voice.split(".").pop() + ")"; o.selected = true; sel.appendChild(o); }
+  el.textContent = t;
 }
-if (synth) { try { synth.addEventListener("voiceschanged", riempiVoci); } catch (e) {} }
 function apriP() {
   $("gkey").value = cfg.gkey || ""; $("searx").value = cfg.searx || ""; $("ytkey").value = cfg.ytkey || "";
-  $("modovad").checked = !!cfg.modoVad; $("whisperst").textContent = whisper || localStorage.getItem("uriel.whisper") ? "Whisper è già nel telefono." : "Whisper non è ancora scaricato.";
-  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("pitch").value = cfg.pitch; riempiVociGemini(); $("immcarte").value = cfg.immaginiCarte === "rws" ? "rws" : "mio"; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web; $("ragionamento").value = ["veloce", "profondo"].includes(cfg.ragionamento) ? cfg.ragionamento : "auto";
+  $("spec").value = cfg.spec; $("me").value = cfg.me; $("rate").value = cfg.rate; $("immcarte").value = cfg.immaginiCarte === "rws" ? "rws" : "mio"; $("speak").checked = cfg.speak; $("testo").checked = !!cfg.testo; $("hands").checked = cfg.hands; $("web").checked = cfg.web; $("ragionamento").value = ["veloce", "profondo"].includes(cfg.ragionamento) ? cfg.ragionamento : "auto";
   if (webllm) riempiModelli($("model")); else { $("model").innerHTML = ""; }
   $("modelnote").textContent = "Cambiare cervello lo scarica di nuovo, se non l'hai già fatto.";
-  riempiVoci(); $("savenote").textContent = "";
-  const vi = voci();
-  $("info").textContent = "Versione: " + versioneVisibile() + ". Aperto da: " + (window.urielNativoVoceDisponibile ? "app Uriel 1.2" : window.urielNativo ? "app Uriel 1.1 (senza Luca)" : (navigator.standalone ? "icona di Safari" : "Safari")) + ". Voce in uso: " + statoVoce() + ". Voci italiane nel telefono: " + (vi.length ? vi.map(nomeQualita).join(", ") : "nessuna") + ". Tono " + cfg.pitch + ", velocità " + cfg.rate + ". Conversazione naturale: " + (cfg.modoVad ? "attiva" : "spenta") + ". Ultima risposta (" + (diag.ora || "nessuna") + "): cervello " + (diag.cervello || "?") + ", fine " + (diag.fine || "?") + ", " + diag.caratteri + " caratteri" + (diag.errore ? ", errore " + diag.errore : "") + "." + (ultimoErroreTts ? " Ultimo errore della voce di Gemini: " + ultimoErroreTts + "." : "") + " Archivio: " + sezioni.length + " sezioni di conoscenza. Riconoscimento vocale: " + (SR ? "presente" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". Voci italiane: " + voci().length + ". Controllo audio iPhone: " + (navigator.audioSession ? "presente" : "assente") + ". REGISTRO MICROFONO: " + (logMicro.length ? logMicro.join(" · ") : "vuoto") + ".";
+  scriviStatoVoce(); $("savenote").textContent = ""; $("diagvoce").hidden = true;
+  $("info").textContent = "Versione: " + versioneVisibile() + ". Aperto da: " + (NATIVO ? "app Uriel (voce nuova)" : VECCHIA_APP ? "app Uriel 1.2 (vecchia)" : window.urielNativo ? "app Uriel 1.1" : (navigator.standalone ? "icona di Safari" : "Safari")) + ". Voce in uso: " + statoVoce() + ". Velocità " + cfg.rate + ". Ultima risposta (" + (diag.ora || "nessuna") + "): cervello " + (diag.cervello || "?") + ", fine " + (diag.fine || "?") + ", " + diag.caratteri + " caratteri" + (diag.errore ? ", errore " + diag.errore : "") + "." + " Archivio: " + sezioni.length + " sezioni di conoscenza. Ascolto: " + (NATIVO ? "dell'app" : SR ? "del browser" : "assente") + ". Cervello nel telefono: " + (motoreAttivo ? motoreAttivo.id : "non scaricato") + ". Cervello online: " + (cfg.gkey ? "Gemini (gratuito)" : "nessuna chiave") + ". REGISTRO: " + (logMicro.length ? logMicro.join(" · ") : "vuoto") + ".";
   panel.classList.add("open");
 }
 function chiudiP() { panel.classList.remove("open"); }
@@ -2805,24 +2136,12 @@ for (const [p] of chiusure) {
     }
   }).observe(p, { attributes: true, attributeFilter: ["class"] });
 }
-$("test").addEventListener("click", () => { primeVoce(); sbloccaLettore(); cfg.voice = $("voice").value; cfg.rate = +$("rate").value; cfg.pitch = +$("pitch").value; cfg.motoreVoce = $("motorevoce").value; cfg.diegoUrl = $("diegourl").value.trim(); diegoSospesoFino = 0; setTimeout(controllaWorkerDiego, 6000); cfg.voceGemini = $("vocegemini").value; cfg.piperProf = +$("piperprof").value; cfg.piperPausa = +$("piperpausa").value; cfg.piperRiverbero = $("piperrv").checked; ttsSospesaFino = 0; const s = cfg.speak; cfg.speak = true; soloStaVolta = false; zittisci(); diciFrase("Ciao, sono Uriel. Questa è la mia voce."); cfg.speak = s; });
-$("whisperdl").addEventListener("click", async () => {
-  if (!navigator.onLine) { $("whisperst").textContent = "Serve internet per scaricarlo."; return; }
-  $("whisperdl").disabled = true; $("whisperst").textContent = "Scarico Whisper…";
-  try {
-    await preparaWhisper(p => { if (p && p.status === "progress" && p.total) $("whisperst").textContent = "Scarico Whisper: " + Math.round(p.loaded * 100 / p.total) + "% (" + (p.file || "") + ")"; });
-    $("whisperst").textContent = "Whisper è pronto nel telefono: ora ti capisco a voce anche senza internet.";
-  } catch (e) { $("whisperst").textContent = "Whisper non si è caricato su questo telefono: " + String(e && e.message || e).slice(0, 120); }
-  $("whisperdl").disabled = false;
-});
-$("save").addEventListener("click", () => { sbloccaLettore(); setTimeout(preparaPiper, 500);   /* tocco senza microfono: sblocco qui il lettore della voce di Gemini */
+$("test").addEventListener("click", () => { primeVoce(); cfg.rate = +$("rate").value; const sp = cfg.speak; cfg.speak = true; zittisci(); diciFrase("Ciao Christian, sono Uriel. Questa è la mia voce."); cfg.speak = sp; });
+$("testaudio").addEventListener("click", () => { mostraDiagnosiVoce(); });
+$("save").addEventListener("click", () => {
   const nuovo = $("model").value;
   ytChiaveRotta = false;
-  const diegoNuovo = $("diegourl").value.trim().replace(/\s+/g, "");
-  /* indirizzo di Diego appena incollato: passo subito alla voce Diego */
-  if (/^https:\/\//.test(diegoNuovo) && diegoNuovo !== (cfg.diegoUrl || "")) $("motorevoce").value = "diego";
-  cfg.diegoUrl = /^https:\/\//.test(diegoNuovo) ? diegoNuovo : ""; diegoSospesoFino = 0;
-  Object.assign(cfg, { immaginiCarte: $("immcarte").value, motoreVoce: $("motorevoce").value, voceGemini: $("vocegemini").value, piperProf: +$("piperprof").value, piperPausa: +$("piperpausa").value, piperRiverbero: $("piperrv").checked, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, voice: $("voice").value, rate: +$("rate").value, pitch: +$("pitch").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, modoVad: $("modovad").checked, web: $("web").checked, ragionamento: $("ragionamento").value });
+  Object.assign(cfg, { immaginiCarte: $("immcarte").value, ytkey: $("ytkey").value.trim(), gkey: $("gkey").value.trim(), searx: /^https:\/\//.test($("searx").value.trim()) ? $("searx").value.trim() : "", spec: $("spec").value.trim() || CARATTERE_BASE, me: $("me").value, rate: +$("rate").value, speak: $("speak").checked, testo: $("testo").checked, hands: $("hands").checked, web: $("web").checked, ragionamento: $("ragionamento").value });
   salva(); document.body.classList.toggle("testo", !!cfg.testo); $("savenote").textContent = "Salvato.";
   if (nuovo && webllm && nuovo !== (motoreAttivo && motoreAttivo.id) && (motoreAttivo || !cfg.gkey)) { chiudiP(); caricaModello(nuovo, true); $("setup").classList.add("open"); }
   else setTimeout(chiudiP, 500);
@@ -2867,24 +2186,13 @@ async function controllaVersione() {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") controllaVersione(); });
 $("aggiorna").addEventListener("click", () => aggiornaAdesso());
-let ultimoErroreTts = "";
 function versioneVisibile() { let v = VERSIONE_APP; if (!v) try { v = localStorage.getItem("uriel.versione") || ""; } catch (e) {} return (v || "?").replace("uriel-", ""); }
-function statoVoce() {
-  const tel = voceScelta();
-  if (usaVoceNativa() && !usaVoceGemini() && !usaVocePiper()) return "voce dell'iPhone " + (voceNativa ? voceNativa.nome + (voceNativa.qualita && voceNativa.qualita !== "base" ? " " + voceNativa.qualita : "") : "Luca (in attesa di conferma dall'iPhone)") + " (app)";
-  if (cfg.motoreVoce === "diego") return cfg.diegoUrl ? "voce Diego (Microsoft) " + (usaVoceDiego() ? "attiva" : navigator.onLine ? "in pausa dopo un errore, riprova tra un minuto" : "in pausa: senza internet") : "voce Diego scelta ma manca l'indirizzo del Worker";
-  if (usaVocePiper()) return "voce Piper Riccardo " + (piperPronto ? "(pronta)" : piperErrore ? "(non partita: " + piperErrore + ")" : "(non ancora caricata: la prima volta scarica circa 60 MB)") + "; riserva: " + (usaVoceNativa() ? "voce dell'iPhone " + (voceNativa ? voceNativa.nome : "Luca") : tel ? nomeQualita(tel) : "nessuna voce maschile, resta in silenzio");
-  if (usaVoceGemini()) return "voce di Gemini " + (cfg.voceGemini || "Charon") + (cfg.ttsModello ? " (" + cfg.ttsModello + ")" : "");
-  const perche = cfg.motoreVoce === "telefono" ? "scelta nelle impostazioni" : !cfg.gkey ? "manca la chiave di Gemini" : !navigator.onLine ? "senza internet" : cfg.ttsFinita === oggiISO() ? "voce di Gemini finita per oggi" : Date.now() <= ttsSospesaFino ? "voce di Gemini in pausa per un errore" : "";
-  return "voce del telefono " + (tel ? nomeQualita(tel) : "nessuna voce maschile, " + (piperErrore ? "resta in silenzio" : "usa Piper")) + (perche ? " (" + perche + ")" : "");
-}
+function statoVoce() { return testoVoce(); }
 
 /* APP INSTALLATA (SideInstaller): all'apertura Uriel dice "Ciao Christian" e si mette subito in ascolto, senza tocco.
    Si può solo nell'app, perché lì il microfono lo gestisce l'app e non Safari (Safari vuole sempre un tocco). */
 function salutaEAscolta() {
-  if (!window.urielNativo || !rec || !pronto() || busy || ascolto || !(phase === "sleep" || phase === "idle")) return;
-  /* app 1.2: aspetto un attimo che l'iPhone dica quale voce ha, così anche il saluto è con Luca */
-  if (window.urielNativoVoceDisponibile && !voceNativa && !salutaEAscolta.atteso) { salutaEAscolta.atteso = true; chiediVoceNativa(); setTimeout(salutaEAscolta, 1500); return; }
+  if (!(NATIVO || window.urielNativo) || !rec || !pronto() || busy || ascolto || !(phase === "sleep" || phase === "idle")) return;
   lm("apertura: saluto e ascolto senza tocco");
   conv = cfg.hands; nienteSentito = 0;
   const ascolta = () => { if (!ascolto && !busy && (phase === "speak" || phase === "idle" || phase === "sleep")) { if (!avviaAscolto()) go("idle", "Tocca la nuvola per parlare."); } };
@@ -2905,12 +2213,10 @@ document.addEventListener("visibilitychange", () => {
   controllaVersione();
   setTimeout(() => { if (!hint.textContent || /Tocca la nuvola/.test(hint.textContent)) { const h = hint.textContent; hint.textContent = "Uriel versione " + versioneVisibile() + " · " + statoVoce(); setTimeout(() => { if (/^Uriel versione/.test(hint.textContent)) hint.textContent = h; }, 9000); } }, 2500);
   if ("serviceWorker" in navigator) { try { await navigator.serviceWorker.register("sw.js"); } catch (e) {} }
-  chiediVoceNativa(); setTimeout(chiediVoceNativa, 1200);   /* app 1.2: quale voce maschile ha l'iPhone */
   preparaAscolto();
   caricaConoscenze();
   if (cfg.gkey) prontoGemini();
   setTimeout(salutaEAscolta, 1500);
-  setTimeout(preparaPiper, 4000);   /* le voci del telefono arrivano un attimo dopo l'avvio */
   if (!navigator.gpu) {
     if (cfg.gkey) return;
     apriSetup("Questo browser non supporta WebGPU, che serve a Uriel per pensare dentro il telefono. Su iPhone serve iOS 26 o più recente, aperto da Safari.");
@@ -2924,50 +2230,6 @@ document.addEventListener("visibilitychange", () => {
   else if (!cfg.gkey) apriSetup();
 })();
 
-/* ---------- TEST AUDIO COMPLETO: prova tutti i modi di parlare, uno dopo l'altro ----------
-   Ogni modo dice un numero diverso: chi ascolta dice quali numeri ha sentito, e si usa quello. */
-async function testAudioCompleto() {
-  zittisci(); fermaVoce = false; sbloccaLettore();
-  const righe = [], scrivi = t => { righe.push(t); hint.textContent = righe.join(" · "); };
-  const pausa = ms => new Promise(ok => setTimeout(ok, ms));
-  const conTempo = (p, ms) => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko(new Error("nessuna risposta")), ms))]);
-  scrivi("Test audio: ascolta i numeri");
-  /* 1: Luca dell'app iPhone */
-  try {
-    if (window.urielNativoParla) { await conTempo(window.urielNativoParla("Uno", { velocita: 0.47, tono: 1 }), 8000); scrivi("1 ok"); }
-    else scrivi("1 assente (app vecchia)");
-  } catch (e) { scrivi("1 errore " + String(e && e.message || e).slice(0, 30)); }
-  await pausa(700);
-  /* 2: voce del telefono dal browser */
-  try {
-    if (!synth) throw new Error("assente");
-    const v = voceScelta(); const u = new SpeechSynthesisUtterance("Due"); if (v) u.voice = v; u.lang = "it-IT"; u.volume = 1;
-    await conTempo(new Promise((ok, ko) => { u.onend = ok; u.onerror = e => ko(new Error(e.error || "errore")); synth.speak(u); }), 6000);
-    scrivi("2 ok (" + (v ? v.name : "nessuna voce maschile") + ")");
-  } catch (e) { try { synth && synth.cancel(); } catch (x) {} scrivi("2 " + String(e && e.message || e).slice(0, 30)); }
-  await pausa(700);
-  /* 3, 4, 5: Diego, in tre modi diversi */
-  if (!/^https:\/\//.test(cfg.diegoUrl || "")) { scrivi("3-5 manca indirizzo Diego"); return; }
-  const prendi = async t => { const r = await conTempo(fetch(cfg.diegoUrl.replace(/\/+$/, "") + "/?t=" + encodeURIComponent(t) + "&r=0&p=0"), 15000); if (!r.ok) throw new Error("Worker " + r.status); const b = await r.blob(); if (!b.size) throw new Error("vuoto"); return new Blob([b], { type: "audio/mpeg" }); };
-  const suonaSrc = src => conTempo(new Promise((ok, ko) => { const a = new Audio(); a.setAttribute("playsinline", ""); a.onended = ok; a.onerror = () => ko(new Error("non leggibile")); a.src = src; const p = a.play(); if (p && p.catch) p.catch(e => ko(new Error(e.name || "bloccato"))); }), 10000);
-  try { const b = await prendi("Tre"); const u = URL.createObjectURL(b); await suonaSrc(u); URL.revokeObjectURL(u); scrivi("3 ok"); } catch (e) { scrivi("3 " + String(e && e.message || e).slice(0, 30)); }
-  await pausa(700);
-  try {
-    const b = await prendi("Quattro"); const ctx = contestoAudio(); if (!ctx) throw new Error("assente");
-    if (ctx.state !== "running") { try { await conTempo(ctx.resume(), 1500); } catch (x) {} }
-    const ab = await b.arrayBuffer(); const buf = await new Promise((ok, ko) => ctx.decodeAudioData(ab, ok, ko));
-    await conTempo(new Promise(ok => { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination); s.onended = ok; s.start(); }), 10000);
-    scrivi("4 ok (" + ctx.state + ")");
-  } catch (e) { scrivi("4 " + String(e && e.message || e).slice(0, 30)); }
-  await pausa(700);
-  try {
-    const b = await prendi("Cinque");
-    const du = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("lettura")); r.readAsDataURL(b); });
-    await suonaSrc(du); scrivi("5 ok");
-  } catch (e) { scrivi("5 " + String(e && e.message || e).slice(0, 30)); }
-  scrivi("fine: dimmi quali numeri hai sentito");
-}
-$("testaudio").addEventListener("click", () => { testAudioCompleto(); });
 
 /* ---------- NUMEROLOGIA ANTICA: calcolata nel telefono, risposta immediata ----------
    Metodo pitagorico (sentiero di vita, destino, anima, personalità, anno personale)
