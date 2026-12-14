@@ -199,7 +199,10 @@ if (cfg.voce9 !== true) { cfg.voce9 = true; cfg.motoreVoce = "telefono"; cfg.pit
    nell'app 1.2): non dipende da internet né dalle quote gratuite di Google (3 frasi al minuto). Gemini, Piper e Diego
    restano sceglibili in Impostazioni › Voce di Uriel, e se non partono parla comunque la voce del telefono. */
 /* e le impostazioni della voce e del microfono tornano tutte pulite, una volta: niente più scelte vecchie che si contraddicono */
-if (cfg.voce11 !== true) { Object.assign(cfg, { voce11: true, motoreVoce: "telefono", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 1, modoVad: false, hands: true, speak: true, ttsFinita: "" }); salva(); }
+/* 13 dicembre sera, Christian: "la voce non importa, basta che funzioni". Una voce sola, quella che il telefono ha
+   (Alice nell'app 1.1, Luca nell'app 1.2): niente Piper, niente Gemini, niente cambi. */
+if (cfg.voce12 !== true) { cfg.voce12 = true; cfg.motoreVoce = "telefono"; salva(); }
+if (cfg.voce11 !== true) { Object.assign(cfg, { voce11: true, voce12: true, motoreVoce: "telefono", voice: "", voceFissa: "", vociRotte: [], rate: 0.94, pitch: 1, modoVad: false, hands: true, speak: true, ttsFinita: "" }); salva(); }
 if (cfg.ttsLimite2 !== true) { cfg.ttsLimite2 = true; cfg.ttsFinita = ""; salva(); }
 /* il vecchio carattere predefinito viene sostituito da quello nuovo */
 if (!cfg.spec || /con il volto di un giovane uomo dai capelli lunghi/.test(cfg.spec)) cfg.spec = CARATTERE_BASE;
@@ -834,11 +837,9 @@ function prossimaFrase() {
   if (!v && !ultimaRisorsa) {
     /* nessuna voce maschile nel telefono: senza voce scelta iOS userebbe Alice (femminile). Provo Piper,
        se non ha appena fallito; altrimenti resto in silenzio e la risposta resta scritta. */
-    if (!piperErrore && !usaVocePiper() && (window.AudioContext || window.webkitAudioContext)) { lm("nessuna voce maschile nel telefono: provo Piper"); prossimaPiper(); return; }
     /* 13 dicembre: meglio una voce qualsiasi che il silenzio (Christian: "non risponde, non esce voce").
        Uso la voce italiana predefinita del telefono e dico come avere Luca. */
     lm("nessuna voce maschile nel telefono: uso la voce italiana predefinita per non restare muto");
-    hint.textContent = "Per la voce maschile scarica Luca: Impostazioni dell'iPhone › Accessibilità › Contenuto letto › Voci › Italiano › Luca.";
     ultimaRisorsa = true;
   }
   if (!v) v = voci()[0] || null;
@@ -1138,6 +1139,9 @@ function tocco() { lm("tocco (fase " + phase + ", ascolto " + ascolto + ", conv 
     return;
   }
   if (phase === "speak") { zittisci(); if (rec) { conv = true; avviaAscolto(); } return; }       /* interrompi e parla tu */
+  /* 13 dicembre, registro di Christian: un tocco mezzo secondo dopo la domanda fermava Gemini e Uriel non rispondeva più.
+     Mentre pensa, i tocchi non fermano niente; solo se pensa da più di 25 secondi un tocco lo ferma. */
+  if (phase === "think" && Date.now() - tDomanda < 25000) { hint.textContent = "Ci sto pensando, un attimo…"; return; }
   if (phase === "think") { try { ctrlGemini && ctrlGemini.abort(); engine && engine.interruptGenerate(); } catch (e) {} zittisci(); go("idle", "Fermato."); return; }
   if (ascolto) { conv = false; fermaAscolto(); return; }                       /* hai finito: invia */
   if (!rec) { q.focus(); hint.textContent = "Qui il riconoscimento vocale non c'è: tocca il microfono della tastiera e detta."; return; }
