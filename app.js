@@ -708,7 +708,10 @@ function regolaVoce(u, v) {
 function modoAudio(tipo) {
   /* nell'app l'audio (microfono e voce) lo governa l'iPhone: se la pagina cambia il modo audio, il riconoscimento dell'app
      resta "aperto" ma non riceve più il suono (13 dicembre: registro fermo ad "aperto", nessuna parola sentita) */
-  if (window.urielNativo) return;
+  /* ...ma prima di parlare il modo "riproduzione" serve: il microfono dell'app lascia l'iPhone in modo "registrazione"
+     e la voce non esce (14 dicembre: la risposta compariva scritta ma Uriel restava muto). Quindi nell'app tocco solo
+     il modo per parlare, mai quello per ascoltare. */
+  if (window.urielNativo && tipo !== "playback") tipo = "auto";   /* per ascoltare lascio decidere all'app ("auto") */
   if (vadAttivo && tipo === "playback") tipo = "play-and-record";   /* il microfono resta aperto per poter interrompere */
   try { if (navigator.audioSession && navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) {}
 }
@@ -861,7 +864,8 @@ function prossimaFrase() {
     try { if (synth.speaking && !synth.paused) { partita = true; return; } } catch (e) {}
     fatto = true; clearTimeout(g);
     try { synth.cancel(); } catch (e) {}
-    if (v && !soloStaVolta && !riprovata) { riprovata = true; codaVoce.unshift(frase); setTimeout(prossimaFrase, 500); return; }
+    /* la voce dell'iPhone a volte resta "incastrata": la sblocco (pausa, ripresa, riprovo il modo riproduzione) e riprovo */
+    if (!riprovata) { riprovata = true; try { synth.pause(); synth.resume(); } catch (e) {} modoAudio("playback"); codaVoce.unshift(frase); setTimeout(prossimaFrase, 600); return; }
     if (v && !soloStaVolta) { riprovata = false; soloStaVolta = true; ultimaFallita = idVoce(v); codaVoce.unshift(frase); setTimeout(prossimaFrase, 400); return; }
     soloStaVolta = false; riprovata = false; falliVoce = 0;
     daSbloccare = [frase, ...codaVoce].join(" ").slice(0, 600); codaVoce = []; parlando = false; luce(false);
