@@ -1167,7 +1167,7 @@ q.addEventListener("input", e => {
   if (e.inputType === "insertFromPaste") dettato = false;
   else if (delta >= 3 || e.inputType === "insertReplacementText" || e.inputType === "insertFromDictation") dettato = true;
   clearTimeout(timerInvio);
-  if (dettato && q.value.trim() && cfg.invioAuto !== false) timerInvio = setTimeout(() => { if (q.value.trim() && !busy) { dettato = false; lungPrima = 0; $("form").requestSubmit(); } }, 2000);
+  if (dettato && q.value.trim() && cfg.invioAuto !== false) timerInvio = setTimeout(() => { if (q.value.trim() && !busy) { lungPrima = 0; $("form").requestSubmit(); }   /* dettato resta vero fino all'invio: così dopo la risposta Uriel torna ad ascoltare */ }, 2000);
   if (!q.value.trim()) { dettato = false; }
 });
 q.addEventListener("keydown", () => { /* se si scrive a mano, niente invio automatico */ if (!dettato) clearTimeout(timerInvio); });
