@@ -211,3 +211,10 @@ Il microfono si riapre solo quando Luca ha davvero finito di parlare.
   Se nel telefono non c'è una voce maschile, usa la voce italiana predefinita piuttosto che il silenzio.
 - Microfono: se il riconoscimento del giro prima è rimasto appeso, Uriel ne prepara uno nuovo e riprova da solo.
   L'attesa di fine frase è 1,4 secondi, così una breve pausa non manda la domanda a metà.
+
+## L'app non si chiude più dopo "Ciao Uriel" (versione 82, 15 dicembre)
+
+Nell'app installata la pagina non cambia mai il modo audio dell'iPhone: microfono e altoparlante li gestisce solo l'app.
+Dalla versione 79 la pagina metteva l'iPhone in "riproduzione" mentre il microfono dell'app era ancora acceso, e l'app
+si chiudeva appena finito di parlare. In Safari non cambia niente.
+Se la voce non parte, il registro in fondo alle Impostazioni ora dice con quale voce e perché.

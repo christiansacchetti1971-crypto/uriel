@@ -711,7 +711,10 @@ function modoAudio(tipo) {
   /* ...ma prima di parlare il modo "riproduzione" serve: il microfono dell'app lascia l'iPhone in modo "registrazione"
      e la voce non esce (14 dicembre: la risposta compariva scritta ma Uriel restava muto). Quindi nell'app tocco solo
      il modo per parlare, mai quello per ascoltare. */
-  if (window.urielNativo && tipo !== "playback") tipo = "auto";   /* per ascoltare lascio decidere all'app ("auto") */
+  /* 15 dicembre, Christian: con la regola qui sopra l'app si chiudeva (crash) appena finito di dire "Ciao Uriel": la pagina
+     metteva l'iPhone in "riproduzione" mentre il microfono dell'app era ancora acceso, e iOS chiude l'app. Nell'app quindi la
+     pagina non tocca MAI il modo audio: microfono e altoparlante li gestisce solo l'app (come nella versione 77). */
+  if (window.urielNativo) return;
   if (vadAttivo && tipo === "playback") tipo = "play-and-record";   /* il microfono resta aperto per poter interrompere */
   try { if (navigator.audioSession && navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) {}
 }
