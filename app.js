@@ -155,6 +155,10 @@ const MOTORI = [
    cervello scaricato nel telefono. */
 /* ogni modello ha la sua quota gratuita: se uno finisce, si passa al successivo */
 const GEMINI_MODELLI = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.7-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+/* 15 dicembre, Christian: "tempi di risposta biblici". Per le domande a voce di tutti i giorni bastano i modelli Flash-Lite:
+   rispondono prima e il piano gratuito ne dà circa 500 al giorno (i Flash circa 20, poi ogni domanda passava da un modello
+   esaurito all'altro). Tarocchi, ragionamenti profondi e testi lunghi (mail, libri) usano ancora prima i modelli Flash. */
+const GEMINI_VELOCI = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"];
 const ISTRUZIONI_RICERCA = "Hai a disposizione la ricerca Google: usala per notizie, prezzi, orari, fatti recenti e ogni volta che non sei sicuro. Cerca in modo ampio, con più ricerche e in più lingue. Quando la persona chiede fonti estere o il punto di vista di altri paesi, o quando l'argomento riguarda Cina, Russia, India o il mondo, cerca anche in cinese, russo, hindi e inglese, includendo fonti di quei paesi (per esempio Baidu Baike, Xinhua, Global Times per la Cina; Yandex, TASS, RIA Novosti per la Russia; The Hindu, Times of India, Dainik Bhaskar per l'India) e confrontale con quelle italiane ed europee. Traduci sempre tutto in italiano e di' in breve da quale fonte e da quale paese viene ogni informazione.";
 
 /* ===================================================================== */
@@ -1237,7 +1241,7 @@ async function chiediGemini(sistema, storia, onText, signal, maxTok = 900, ricer
   }
   while (contents.length && contents[0].role !== "user") contents.shift();
   let errore = "altro"; const inizioGemini = Date.now();
-  for (const modello of GEMINI_MODELLI) {
+  for (const modello of (profondo || maxTok > 1000 ? GEMINI_MODELLI : GEMINI_VELOCI)) {
     if (errore === "lento" && Date.now() - inizioGemini > (profondo ? 40000 : 20000)) break;   /* Google non risponde: meglio dirlo subito che restare muti */
     for (const conRicerca of ricerca && ricercaFinita !== oggiISO() ? [true, false] : [false]) {
       const body = { system_instruction: { parts: [{ text: sistema }] }, contents, generationConfig: { maxOutputTokens: Math.max(maxTok, 8192), temperature: 0.7 } };  /* i modelli Gemini "pensano" e il pensiero consuma questo limite: se è basso la risposta si interrompe dopo poche parole */

@@ -218,3 +218,8 @@ Nell'app installata la pagina non cambia mai il modo audio dell'iPhone: microfon
 Dalla versione 79 la pagina metteva l'iPhone in "riproduzione" mentre il microfono dell'app era ancora acceso, e l'app
 si chiudeva appena finito di parlare. In Safari non cambia niente.
 Se la voce non parte, il registro in fondo alle Impostazioni ora dice con quale voce e perché.
+
+## Risposte più rapide (versione 83, 15 dicembre)
+
+Per le domande di tutti i giorni Uriel usa prima i modelli Gemini Flash-Lite: rispondono prima e il piano gratuito
+ne dà molte di più al giorno. Tarocchi, ragionamenti profondi e testi lunghi (mail, libri) usano ancora i modelli Flash.
