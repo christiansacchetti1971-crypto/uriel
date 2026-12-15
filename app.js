@@ -1544,7 +1544,8 @@ async function generaTesto(compito, richiesta, online, maxTok) {
   return pulisciDoc(r.choices?.[0]?.message?.content || "");
 }
 
-const RX_IDEA = /\b(annota|annotami|segna|segnati|segnami|salva|salvami|scrivi|scrivimi|metti giù|appunta|appuntati|ricorda)\b[^.]{0,25}\bidea\b|^\s*(nuova )?idea\s*[:,]/i;
+/* tra il verbo e "idea" non deve esserci una mail, una lettera o un libro: "scrivi una mail a Luca sull'idea…" è una mail, non un'idea */
+const RX_IDEA = /\b(annota|annotami|segna|segnati|segnami|salva|salvami|scrivi|scrivimi|metti giù|appunta|appuntati|ricorda)\b(?:(?!\b(?:e-?mail|mail|lettera|libro|romanzo|manuale|saggio|capitolo)\b)[^.]){0,25}\bidea\b|^\s*(nuova )?idea\s*[:,]/i;
 const RX_MAIL = /\b(scrivi|scrivimi|prepara|preparami|componi|fammi|bozza|scrivere|preparare)\b[^.]{0,40}\b(e-?mail|mail|lettera|messaggio di posta)\b/i;
 const RX_LIBRO_NUOVO = /\b(inizia|iniziamo|comincia|cominciamo|scrivi|scriviamo|nuovo|voglio scrivere|crea|creiamo)\b[^.]{0,25}\b(libro|romanzo|manuale|saggio|libro di testo|raccolta)\b/i;
 const RX_CAPITOLO = /\b(scrivi|scrivimi|continua|prosegui|vai avanti|aggiungi|passa)\b[^.]{0,30}\b(capitolo|libro|romanzo|manuale|saggio)\b|\bprossimo capitolo\b/i;
@@ -1695,8 +1696,15 @@ async function condividi(titolo, testo) {
 }
 function bottone(t, f, cls) { const b = document.createElement("button"); b.type = "button"; b.className = "btn" + (cls ? " " + cls : ""); b.textContent = t; b.addEventListener("click", f); return b; }
 function apriQuaderno() { zittisci(); qpanel.classList.add("open"); mostraLista(); }
-function chiudiQuaderno() { qpanel.classList.remove("open"); }
+function chiudiQuaderno() { qpanel.classList.remove("open"); togliIdeeVuote(); }
+/* un'idea nuova lasciata vuota non resta nel quaderno */
+function togliIdeeVuote() {
+  const prima = quaderno.length;
+  quaderno = quaderno.filter(x => !(x.tipo === "idea" && !(x.testo || "").trim()));
+  if (quaderno.length !== prima) { if (ultimoScritto && !quaderno.some(x => x.id === ultimoScritto.id)) ultimoScritto = null; salvaQuaderno(); }
+}
 function mostraLista() {
+  togliIdeeVuote();
   qvista.hidden = true; qlista.hidden = false; qlista.textContent = ""; $("qnote").textContent = "";
   if (!quaderno.length) { const p = document.createElement("p"); p.className = "note"; p.textContent = "Il quaderno è vuoto. Prova a dire a Uriel: “annota un'idea: …”, “scrivi una mail a Marco per…” oppure “iniziamo un libro su…”."; qlista.appendChild(p); }
   for (const tipo of ["libro", "mail", "idea"]) {
