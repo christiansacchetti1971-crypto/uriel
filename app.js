@@ -811,7 +811,10 @@ function prossimaNativa() {
   } catch (e) { fallita(String(e && e.message || e)); }
 }
 function diciFrase(t) {
-  if (!cfg.speak || (!synth && !usaVoceDiego() && !usaVoceGemini() && !usaVocePiper() && !usaVoceNativa()) || !t.trim()) return;
+  /* il registro (Impostazioni) dice perché Uriel resta muto: prima questi casi non lasciavano traccia */
+  if (!cfg.speak) { if (!diciFrase.spenta) { diciFrase.spenta = true; lm("voce spenta nelle impostazioni (casella Voce)"); } return; }
+  if (!synth && !usaVoceDiego() && !usaVoceGemini() && !usaVocePiper() && !usaVoceNativa()) { lm("nessuna voce disponibile in questo telefono"); return; }
+  if (!t.trim()) return;
   if (ascolto && rec) { try { rec.abort(); } catch (e) {} }   /* mai parlare con il microfono aperto */
   modoAudio("playback");
   codaVoce.push(t.trim()); fermaVoce = false;
@@ -863,6 +866,7 @@ function prossimaFrase() {
     /* iPhone a volte parla senza avvisare che ha cominciato: se sta parlando, va bene così */
     try { if (synth.speaking && !synth.paused) { partita = true; return; } } catch (e) {}
     fatto = true; clearTimeout(g);
+    lm("voce del telefono non partita (" + (v ? nomeQualita(v) : "predefinita") + (riprovata ? ", secondo tentativo" : "") + (soloStaVolta ? ", voce di riserva" : "") + ")");
     try { synth.cancel(); } catch (e) {}
     /* la voce dell'iPhone a volte resta "incastrata": la sblocco (pausa, ripresa, riprovo il modo riproduzione) e riprovo */
     if (!riprovata) { riprovata = true; try { synth.pause(); synth.resume(); } catch (e) {} modoAudio("playback"); codaVoce.unshift(frase); setTimeout(prossimaFrase, 600); return; }
@@ -884,7 +888,7 @@ function prossimaFrase() {
       } else if (++falliVoce >= 3) { falliVoce = 0; cfg.vociRotte = [...new Set([...(cfg.vociRotte || []), ultimaFallita])]; if (cfg.voceFissa === ultimaFallita) cfg.voceFissa = ""; salva(); }
     } else if (v) falliVoce = 0;
   };
-  u.onend = fine; u.onerror = e => { if (e && e.error === "not-allowed") { partita = false; return; } fine(); };
+  u.onend = fine; u.onerror = e => { lm("errore della voce del telefono: " + ((e && e.error) || "sconosciuto")); if (e && e.error === "not-allowed") { partita = false; return; } fine(); };
   synth.speak(u);
 }
 function attendiVoce() {
