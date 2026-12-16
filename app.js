@@ -1828,7 +1828,12 @@ function impagina(libro, dove, extraCls = "") {
     if (el.tagName === "P" && parole.length > 6) {
       while (lo < hi) { const k = Math.ceil((lo + hi) / 2); el.textContent = parole.slice(0, k).join(" "); if (deborda(corpo)) hi = k - 1; else lo = k; }
     }
-    if (lo < 3 || el.tagName !== "P") { el.textContent = parole.join(" "); el.remove(); const nc = nuova("", testa()); nc.appendChild(el); return nc; }
+    if (lo < 3 || el.tagName !== "P") {
+      el.textContent = parole.join(" "); el.remove(); const nc = nuova("", testa());
+      /* un paragrafo lungo che passa alla pagina nuova va spezzato anche lì, altrimenti la fine resta tagliata */
+      if (el.tagName === "P" && corpo.childElementCount) return aggiungi(nc, el, testa);
+      nc.appendChild(el); return nc;
+    }
     el.textContent = parole.slice(0, lo).join(" "); el.classList.add("spezzato");
     const resto = document.createElement("p"); resto.className = "cont"; resto.textContent = parole.slice(lo).join(" ");
     return aggiungi(nuova("", testa()), resto, testa);
@@ -1991,10 +1996,24 @@ const RX_PAGINE = /\bquante pagine\b|\bcalcol\w*[^.]{0,15}pagine\b|\bnumero (di|
 const RX_FONTI = /\b(fonti|bibliografia|riferimenti bibliografici|testi di riferimento|documentazione)\b/i;
 const RX_CONSIGLI = /\b(suggerimenti|suggeriscimi|consigli|consigliami|valuta|valutazione|parere|pubblica\w*|casa editrice|editor[ei]|quarta di copertina|self[- ]?publishing)\b/i;
 
+/* la domanda riguarda il libro di Christian (e non un libro qualsiasi o un sentiero)?
+   Serve per non rispondere "quanto è lungo il sentiero" con le pagine del libro
+   e per non sovrascrivere consigli e fonti con "mi consigli un libro da leggere". */
+function parlaDelMioLibro(testo, libri) {
+  const t = testo.toLowerCase();
+  if (libri.some(l => l.titolo && t.includes(l.titolo.toLowerCase().slice(0, 18)))) return true;
+  if (/\b(mio|nostro|questo|quel)\s+(libro|romanzo|manuale|saggio)\b/i.test(testo)) return true;
+  if (/\b(il|del|al|nel|sul|dal)\s+libro\b/i.test(testo) && !/\blibro\s+(di\s+)?["«“]?\p{Lu}/u.test(testo)) return true;
+  const recente = ultimoScritto && ultimoScritto.tipo === "libro" && Date.now() - (ultimoScritto.data || 0) < 15 * 60000;
+  const corta = testo.trim().split(/\s+/).length <= 4;   /* "quante pagine fa?", "consigli per pubblicarlo" */
+  return (!!recente || corta) && !/\b(un|uno|una|dei|degli|alcuni|altri)\s+(\p{L}+\s+)?(libr[oi]|romanz[oi]|manual[ei]|sagg[io])\b/iu.test(testo);
+}
+
 async function editoria(testo, online) {
   const libri = quaderno.filter(x => x.tipo === "libro");
-  const tocca = RX_IMPAGINA.test(testo) || RX_PAGINE.test(testo) || (RX_FONTI.test(testo) && /\b(trova|cerca|dammi|servono|suggerisci|aggiungi|fonti per|quali)\b/i.test(testo)) ||
-    (RX_CONSIGLI.test(testo) && /\b(libro|romanzo|manuale|saggio|pubblica\w*|editor\w*)\b/i.test(testo) && !RX_MAIL.test(testo) && !/\b(inizia\w*|comincia\w*|nuovo)\b/i.test(testo));
+  const mio = () => parlaDelMioLibro(testo, libri);
+  const tocca = RX_IMPAGINA.test(testo) || (RX_PAGINE.test(testo) && (/\bdorso\b/i.test(testo) || mio())) || (RX_FONTI.test(testo) && /\b(trova|cerca|dammi|servono|suggerisci|aggiungi|fonti per|quali)\b/i.test(testo) && mio()) ||
+    (RX_CONSIGLI.test(testo) && /\b(libro|romanzo|manuale|saggio|pubblica\w*|editor\w*)\b/i.test(testo) && !RX_MAIL.test(testo) && !/\b(inizia\w*|comincia\w*|nuovo)\b/i.test(testo) && mio());
   if (!tocca) return null;
   if (!libri.length) return { dici: "Non hai ancora un libro nel quaderno. Se vuoi, dimmi: iniziamo un libro su…, e partiamo." };
   const libro = libroAttivo(testo);

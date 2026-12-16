@@ -66,6 +66,9 @@ Nella scheda di un libro (Quaderno › libro › Pubblicazione) o a voce:
   formato e prezzo, strade di pubblicazione in Italia, lista di controllo per la stampa.
 - "Trova le fonti per il libro" (serve Gemini): fonti adatte al tipo di libro, cercate con Google,
   che finiscono nella bibliografia. Vanno sempre verificate prima di pubblicare.
+- Pagine, consigli e fonti riguardano il tuo libro quando lo nomini ("il libro", "il mio libro", il titolo)
+  o ci stai lavorando: "mi consigli un libro da leggere?" o "quanto è lungo il sentiero?" sono domande
+  normali e non toccano consigli e fonti salvati.
 
 ## Mappe e GPS
 
