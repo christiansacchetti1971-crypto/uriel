@@ -37,6 +37,7 @@ const RX_DOMANDA = /\?|^\s*(chi|cosa|che cos|quando|dove|quanto|quanti|quante|co
 /* domande che chiedono dati aggiornati: solo per queste Gemini usa la ricerca Google, che rallenta molto la risposta */
 const RX_ATTUALE = /\b(oggi|stasera|stamattina|domani|ieri|adesso|attual\w*|recent\w*|ultim[aeio]|prezz\w*|cost[ao]n?o?|quanto costa|orari\w*|apert[oa]|chius[oa]|risultat\w*|partit[ae]|chi ha vinto|classific\w*|elezion\w*|borsa|quotazion\w*|traffico|scioper\w*|internet|online|google|fonti?|sito|in questo momento|20[2-3]\d)\b/i;
 const RX_METEO = /\b(meteo|che tempo|tempo fa|tempo farà|piov\w*|pioggia|nevic\w*|neve|temperatura|gradi fuori|vento)\b/i;
+const RX_QUANDO_METEO = /^(?:oggi|domani|dopodomani|stasera|stanotte|stamattina|stamani|adesso|ora|(?:questa|questo|il|la|nel|nella|per il|per la)?\s*(?:sera|notte|mattina|pomeriggio|settimana|fine settimana|weekend|prossim[io] giorni)|settimana prossima)(?![\wÀ-ü])[\s,]*(?:(?:a|ad|in|per|su|di)\s+)?/i;
 const METEO = { 0: "sereno", 1: "quasi sereno", 2: "poco nuvoloso", 3: "nuvoloso", 45: "nebbia", 48: "nebbia con brina", 51: "pioviggine leggera", 53: "pioviggine", 55: "pioviggine forte", 61: "pioggia leggera", 63: "pioggia", 65: "pioggia forte", 66: "pioggia gelata", 67: "pioggia gelata forte", 71: "neve leggera", 73: "neve", 75: "neve forte", 77: "nevischio", 80: "rovesci leggeri", 81: "rovesci", 82: "rovesci violenti", 85: "rovesci di neve", 86: "forti rovesci di neve", 95: "temporale", 96: "temporale con grandine", 99: "temporale con grandine forte" };
 /* JSONP: per i servizi che non permettono la lettura diretta dal browser */
 function jsonp(url, ms = 7000) {
@@ -120,8 +121,11 @@ const MOTORI = [
     async cerca(q, signal, testo) {
       let lat, lon, luogo;
       const m = testo.match(/\b(?:a|ad|in|per|su|di)\s+([A-Za-zÀ-ü][\wÀ-ü' -]{1,40}?)(?=[\s?.,!]*(?:domani|oggi|stasera|dopodomani|questa|$))/);
-      if (m) {
-        const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&name=" + encodeURIComponent(m[1].trim()), { signal })).json();
+      /* "meteo per domani" o "di questa sera" non sono luoghi: prima cercava il paese "Domani" in Pakistan o "Oggio" in Svizzera */
+      let nome = m ? m[1].trim() : "";
+      while (RX_QUANDO_METEO.test(nome)) nome = nome.replace(RX_QUANDO_METEO, "").trim();
+      if (nome.length >= 2) {
+        const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&name=" + encodeURIComponent(nome), { signal })).json();
         const x = g.results?.[0]; if (x) { lat = x.latitude; lon = x.longitude; luogo = x.name + (x.admin1 ? ", " + x.admin1 : ""); }
       }
       if (lat == null) {
