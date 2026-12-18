@@ -82,6 +82,8 @@ Il pulsante con la cartina in alto apre la mappa con la posizione del GPS:
 A voce: "dove sono?", "apri la mappa", "che sentieri ci sono qui vicino?", "portami a Bologna"
 (apre Mappe di Apple con il percorso; "a piedi" per il percorso pedonale), "registra il percorso",
 "ferma la registrazione".
+"Dove sono le Dolomiti?", "come arrivo a fine mese?" o "che sentieri ci sono a Cortina?" sono domande normali:
+risponde il cervello di Uriel, senza aprire la mappa o dire la tua posizione.
 
 Le zone della mappa già viste restano salvate nel telefono e si vedono anche offline. Su iPhone il GPS
 si ferma quando lo schermo si blocca: durante una registrazione tieni Uriel aperto.

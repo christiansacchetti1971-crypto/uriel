@@ -1329,11 +1329,15 @@ const STESE = {
   croce: { nome: "la croce celtica, dieci carte", pos: ["La situazione attuale", "Ciò che la attraversa", "Le radici", "Il passato recente", "L'obiettivo, ciò che è possibile", "Il futuro vicino", "Tu e il tuo atteggiamento", "L'ambiente e gli altri", "Speranze e timori", "L'esito"] },
 };
 let letturaInCorso = null;
+const RX_ALTRA_CARTA = /\bcart[ae] (?:topografic|geografic|stradal|nautic|escursionistic|fisic|politic|d'identit|di identit|identit|di credito|di debito|prepagat|bancomat|d'imbarco|di imbarco|igienic|da parati|da gioco|da forno|forno|dei diritti|costituzional|intestat|verde|sim\b|dei vini|millimetrat|di soggiorno|di circolazione|fedelt|regalo)/;
 /* riconosce la richiesta di una lettura e sceglie la stesa; null se non è una lettura */
 function lettura(testo) {
   const t = testo.toLowerCase();
   /* "fammi un'estrazione" o "fammi una lettura" bastano anche senza dire tarocchi */
-  const sola = /\b(estrazion\w*|estra\w*mi|fammi una lettura|fai una lettura|una lettura)\b/.test(t) && !/\b(lotto|superenalotto|dent\w*|dati|file|libr\w*|capitol\w*|mail|caff)\b/.test(t);
+  const sola = /\b(estrazion\w*|estra\w*mi|fammi una lettura|fai una lettura|una lettura)\b/.test(t) && !/\b(lotto|superenalotto|dent\w*|dati|file|libr\w*|capitol\w*|mail|caff|test[oi]|bran[oi]|articol\w*|contator\w*|bollett\w*|messaggi\w*|petrolio|olio|miele)\b/.test(t);
+  /* "come si legge una carta topografica?" o "come si fa la carta d'identità?" non c'entrano con i tarocchi */
+  if (!/\b(tarocc\w*|arcan\w*|stesa|croce celtica)\b/.test(t) && RX_ALTRA_CARTA.test(t)) return null;
+  if (/\bcome si (legg|fa|fanno|tira|estra|mischia|pesca)/.test(t)) return null;
   if (!sola && !/\b(tarocc\w*|carte|carta|arcan\w*|stesa|croce celtica)\b/.test(t)) return null;
   if (!/\b(tir\w*|estra\w*|pesc\w*|stesa|legg\w*|lettura|fa|fai|fammi|fare|facciamo|consult\w*|dicono|gir\w*|mischi\w*|interrog\w*|vediamo)\b/.test(t)) return null;
   /* "cosa significa la Torre?" o "fammi vedere la Torre" non sono estrazioni */
@@ -1403,7 +1407,11 @@ const salvaMazzo = () => { try { localStorage.setItem(TKEY, JSON.stringify(mioMa
 const normCarta = t => t.toLowerCase().replace(/\(rovesciata\)/g, "").replace(/^\s*\d+\s*[·.\-–]\s*/, "").replace(/^(il|lo|la|l'|gli|i|le)\s*/, "").replace(/[^a-zà-ü ]/g, "").trim();
 /* se nel testo compare una carta con un seme che non esiste (per esempio "Tre di Zolfo"),
    la correggo con la carta estratta dello stesso grado, oppure la sostituisco con "questa carta" */
-const RX_SEME_SBAGLIATO = /\b(Asso|Due|Tre|Quattro|Cinque|Sei|Sette|Otto|Nove|Dieci|Principessa|Principe|Regina|Cavaliere|Fante|Re)\s+(?:di|dei|delle|del)\s+(?!Spade\b|Bastoni\b|Coppe\b|Denari\b)([A-ZÀ-Ü][a-zà-ü]+|[a-zà-ü]+)\b/g;
+const GRADI_RX = "Asso|Due|Tre|Quattro|Cinque|Sei|Sette|Otto|Nove|Dieci|Principessa|Principe|Regina|Cavaliere|Fante|Re";
+const RX_CARTA_CITATA = new RegExp("(?:(?<![A-Za-zÀ-ü])(il|lo|la|del|della|al|alla|dal|dalla|nel|nella|sul|sulla|col)\\s+)?(?<![A-Za-zÀ-ü])(" + GRADI_RX + ")\\s+(di|dei|delle|del)\\s+([A-Za-zÀ-ü]+)", "gi");
+/* semi che nel mazzo non esistono. Solo questi: "Sei di buon umore" o "Due di queste carte" sono frasi normali, non carte */
+const SEMI_FINTI = /^(sale|zolfo|mercurio|pentacoli)$/i;
+const SEMI_FINTI_LETTURA = /^(sale|zolfo|mercurio|pentacoli|monete|ori|fiori|quadri|cuori|picche|calici|bacchette|verghe|scettri)$/i;
 const SEMI_VERI = /^(spade|bastoni|coppe|denari)$/i;
 /* nella lettura ogni carta comincia con il suo nome: l'etichetta CARTA n: scritta dal modello
    diventa "posizione, nome della carta." (per esempio "Il passato, Il Mago.") */
@@ -1417,19 +1425,25 @@ function etichetteCarte(t) {
   }).replace(/\**\s*SINTESI\s*\**\s*:\s*/gi, "\nIn sintesi: ").replace(/^\n+/, "");
 }
 function correggiCarte(t, estratte) {
-  if (estratte && estratte.length) {
-    /* in una lettura: ogni carta numerata o figura nominata deve essere una di quelle estratte */
-    const uscite = estratte.map(n => n.replace(/\s*\(rovesciata\)/, ""));
-    t = t.replace(/\b(Asso|Due|Tre|Quattro|Cinque|Sei|Sette|Otto|Nove|Dieci|Principessa|Principe|Regina|Cavaliere|Fante|Re)\s+di\s+([A-ZÀ-Üa-zà-ü]+)\b/g, (tutto, grado, seme) => {
-      if (/^(questo|questa|quel|quella|un|una|più|me|te|noi|voi|loro|cui)$/i.test(seme)) return tutto;
+  const inLettura = !!(estratte && estratte.length);
+  const uscite = (estratte || []).map(n => n.replace(/\s*\(rovesciata\)/, ""));
+  return t.replace(RX_CARTA_CITATA, (tutto, art, grado, prep, seme) => {
+    /* i nomi delle carte hanno la maiuscola: "due di coppe" scritto minuscolo resta com'è */
+    if (!/^[A-Z]/.test(grado)) return tutto;
+    const vero = SEMI_VERI.test(seme);
+    if (inLettura) {
+      /* in una lettura ogni carta numerata o figura nominata deve essere una di quelle estratte;
+         un seme sconosciuto con la maiuscola ("Tre di Ferro") è inventato, ma "Sei di Bologna" è una frase */
+      const inventato = SEMI_FINTI_LETTURA.test(seme) || (prep === "di" && /^[A-ZÀ-Ü]/.test(seme) && grado !== "Sei");
+      if (!(vero && prep === "di") && !inventato) return tutto;
       if (uscite.some(n => n.toLowerCase() === (grado + " di " + seme).toLowerCase())) return tutto;
-      return uscite.find(n => n.toLowerCase().startsWith(grado.toLowerCase() + " di ")) || "questa carta";
-    });
-  }
-  return t.replace(RX_SEME_SBAGLIATO, (tutto, grado, seme) => {
-    if (SEMI_VERI.test(seme) || /^(questo|questa|quel|quella|un|una|più|me|te|noi|voi|loro|cui|essi)$/i.test(seme)) return tutto;
-    const giusta = (estratte || []).map(nomeDa => nomeDa.replace(/\s*\(rovesciata\)/, "")).find(n => n.toLowerCase().startsWith(grado.toLowerCase() + " di "));
-    return giusta || "questa carta";
+    } else if (!SEMI_FINTI.test(seme)) return tutto;
+    const giusta = uscite.find(n => n.toLowerCase().startsWith(grado.toLowerCase() + " di "));
+    if (giusta) return (art ? art + " " : "") + giusta;
+    /* "il Tre di Zolfo" diventa "questa carta", "del Tre di Zolfo" diventa "di questa carta" */
+    const p = { d: "di ", a: "a ", n: "in ", s: "su ", c: "con " }[(art || "")[0]?.toLowerCase()] || "";
+    const nuovo = (/^dal/i.test(art || "") ? "da " : p) + "questa carta";
+    return art && /^[A-Z]/.test(art) ? nuovo[0].toUpperCase() + nuovo.slice(1) : nuovo;
   });
 }
 function nomeCarta(i) { const s0 = sezioni.find(x => x.carta === i); return (mioMazzo[i] && mioMazzo[i].nome) || (s0 && s0.nome) || MAZZO[i].replace(/^./, x => x.toUpperCase()); }
@@ -2083,9 +2097,11 @@ function caricaLeaflet() {
   });
 }
 function posizione(precisa = true) {
+  /* se il GPS non risponde (bosco, casa, telefono fermo) vale l'ultima posizione di meno di due minuti fa */
+  const recente = () => ultimaPos && Date.now() - ultimaPos.timestamp < 120000 ? ultimaPos : null;
   return new Promise(res => {
     if (ultimaPos && Date.now() - ultimaPos.timestamp < 20000) return res(ultimaPos);
-    try { navigator.geolocation.getCurrentPosition(p => { ultimaPos = p; res(p); }, () => res(null), { enableHighAccuracy: precisa, timeout: 12000, maximumAge: 30000 }); } catch (e) { res(null); }
+    try { navigator.geolocation.getCurrentPosition(p => { ultimaPos = p; res(p); }, () => res(recente()), { enableHighAccuracy: precisa, timeout: 12000, maximumAge: 30000 }); } catch (e) { res(null); }
   });
 }
 const distanzaM = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(x)); };
@@ -2241,10 +2257,18 @@ function naviga(dest, aPiedi) {
   window.open(u, "_blank");
 }
 
-const RX_DOVE = /\b(dove (sono|mi trovo|siamo|ci troviamo)|la mia posizione|che posto è questo|in che (paese|comune|zona|posto) (sono|siamo)|a che (altezza|altitudine|quota) (sono|siamo))\b/i;
+/* "dove sono?" sì, ma "dove sono le Dolomiti?" o "dove siamo rimasti?" sono altre domande */
+const RX_DOVE = /\b(dove (sono|mi trovo|siamo|ci troviamo)|la mia posizione|che posto è questo|in che (paese|comune|zona|posto) (sono|siamo)|a che (altezza|altitudine|quota) (sono|siamo))(?=\s*(?:$|[?.!,;]|(?:io|noi|adesso|ora|qui|qua|e|esattamente|precisamente|di preciso|con precisione|in questo momento|finit[oiae]|capitat[oiae]|uriel)(?![\wÀ-ü])))/i;
 const RX_MAPPA = /\b(apri|mostra\w*|fammi vedere|vedere|voglio) (la )?(mappa|cartina|carta topografica)\b|^\s*(la )?mappa\s*[.!]?\s*$/i;
 const RX_SENTIERI = /\b(sentier\w*|trekking|escursion\w*|percors\w* (a piedi|di montagna|escursionistic\w*)|cai)\b/i;
 const RX_NAVIGA = /\b(?:portami|accompagnami|come (?:arrivo|ci arrivo|si arriva|vado)|naviga(?:zione)?|indicazioni(?: stradali)?|strada) (?:per |verso |fino |a |ad |al |alla |allo |all'|ai |alle |in )+(.+?)[?.!]*$/i;
+/* "come vado a dormire prima?", "come arrivo a fine mese?", "la strada per la serenità" non sono posti */
+const RX_NON_POSTO = /^(?:(?:la|il|lo|l'|una|un)\s*)?(?:fine (?:mese|anno|giornata|settimana)|felicità|serenità|pace|pace interiore|successo|amore|libertà|guarigione|verità|illuminazione|conclusione|soluzione|perfezione)$/;
+const eUnPosto = (testo, dest) => !!dest && !RX_NON_POSTO.test(dest) &&
+  !(/^(?!mare\b)[a-zà-ü]+(?:are|ere|ire|arre|orre|urre|ar[mtscv]i|er[mtscv]i|ir[mtscv]i|[aei]rl[aoei])(?![\wÀ-ü])/.test(dest) && /(?:^|\s)(?:per|a|ad)\s+$/i.test(testo.slice(0, testo.lastIndexOf(dest))));
+/* "che sentieri ci sono a Cortina?" non riguarda il posto dove sei: risponde il cervello */
+const RX_ALTROVE = /\b(?:[Aa]d?|[Ii]n|[Nn]e(?:l|lla|lle|i|gli)|[Ss]u(?:l|lla|lle|i|gli)?|[Aa](?:l|lla|lle|i|gli)|[Dd]i|[Dd]e(?:l|lla|lle|i|gli)|[Vv]erso|[Pp]resso)\s+[A-ZÀ-Ü][a-zà-ü]|\b(?:all|sull|nell|dell)'[A-ZÀ-Ü][a-zà-ü]|\sad?\s+(?!(?:piedi|me|noi|casa|cavallo|quest\w*)(?![\wÀ-ü]))[a-zà-ü]{3,}/;
+const RX_PROPRIO_QUI = /\b(qui|qua|nei dintorni|in zona|da queste parti|intorno a (?:me|noi)|vicino a (?:me|noi|casa))\b/i;
 const RX_REGISTRA = /\b(registra|inizia a registrare|avvia la registrazione|traccia) (il |la |un |una )?(percorso|giro|camminata|escursione|traccia)\b/i;
 const RX_FERMA_REG = /\b(ferma|stop|termina|smetti|finisci)\b[^.]{0,25}\b(registra\w*|percorso|traccia)\b/i;
 const RX_QUI = /\b(qui|qua|vicino|nei dintorni|in zona|da queste parti|intorno a me)\b/i;
@@ -2255,9 +2279,9 @@ async function mappeVoce(testo) {
   if (RX_FERMA_REG.test(testo)) return { dici: await registra(false) };
   if (RX_REGISTRA.test(testo)) return { dici: await registra(true) };
   const nav = testo.match(RX_NAVIGA);
-  if (nav && !RX_SENTIERI.test(testo)) { const dest = nav[1].replace(/\b(in macchina|a piedi|per favore)\b/gi, "").trim(); naviga(dest, /a piedi/i.test(testo)); return { dici: `Apro Mappe con il percorso per ${dest}.` }; }
+  if (nav && !RX_SENTIERI.test(testo)) { const dest = nav[1].replace(/\b(in macchina|a piedi|per favore)\b/gi, "").trim(); if (eUnPosto(testo, nav[1])) { naviga(dest, /a piedi/i.test(testo)); return { dici: `Apro Mappe con il percorso per ${dest}.` }; } }
   if (RX_DOVE.test(testo)) { const r = await doveSono(); return r; }
-  if (RX_SENTIERI.test(testo) && !RX_METEO.test(testo) && (RX_QUI.test(testo) || /\b(mostra|quali|ci sono|cerca|trova|mappa)\b/i.test(testo))) {
+  if (RX_SENTIERI.test(testo) && !RX_METEO.test(testo) && !(RX_ALTROVE.test(testo) && !RX_PROPRIO_QUI.test(testo)) && (RX_QUI.test(testo) || /\b(mostra\w*|quali|ci sono|cerca|trova|mappa)\b/i.test(testo))) {
     if (!(await apriMappa())) return { dici: "Per i sentieri serve internet, almeno la prima volta." };
     const l = await cercaSentieri();
     if (l == null) return { dici: navigator.onLine ? "Il servizio dei sentieri non risponde in questo momento. Sulla mappa vedi comunque i sentieri segnati in rosso." : "Senza internet non posso cercare i sentieri, ma sulla mappa vedi quelli delle zone già scaricate." };
@@ -2515,7 +2539,8 @@ qpanel.addEventListener("click", e => { if (e.target === qpanel) chiudiQuaderno(
 let tDomanda = 0, primaVoceDetta = false;
 const secDa = t => ((Date.now() - t) / 1000).toFixed(1) + "s";
 async function chiedi(testo) {
-  testo = (testo || "").trim();
+  /* la tastiera dell'iPhone scrive l'apostrofo curvo (’): i comandi riconoscono quello dritto */
+  testo = (testo || "").replace(/[’‘]/g, "'").trim();
   if (!testo || busy) return;
   if (!pronto()) {
     /* senza cervello (né Gemini né modello scaricato), per esempio in montagna senza rete:
