@@ -1596,8 +1596,8 @@ async function scriviMail(testo, online) {
   const out = await generaTesto(
     "Scrivi una mail completa e pronta da inviare, firmata Christian. Rispondi SOLO in questo formato:\nA: destinatario (nome o indirizzo detto da Christian, altrimenti lascia vuoto)\nOggetto: oggetto breve\n\npoi il testo della mail con saluto iniziale e saluti finali. Nient'altro.",
     testo, online, 1500);
-  const a = (out.match(/^\s*A:\s*(.*)$/im) || [])[1] || "";
-  const oggetto = ((out.match(/^\s*Oggetto:\s*(.*)$/im) || [])[1] || "Mail").trim();
+  const a = (out.match(/^\s*A:[ \t]*(.*)$/im) || [])[1] || "";
+  const oggetto = ((out.match(/^\s*Oggetto:[ \t]*(.*)$/im) || [])[1] || "").trim() || "Mail";
   const corpo = out.replace(/^\s*A:.*$/im, "").replace(/^\s*Oggetto:.*$/im, "").trim();
   const doc = { id: nuovoId(), tipo: "mail", titolo: oggetto, a: a.trim(), oggetto, testo: corpo, data: Date.now() };
   quaderno.unshift(doc); salvaQuaderno(); ultimoScritto = doc; attesaSi = { azione: "leggi" };
@@ -1609,8 +1609,8 @@ async function iniziaLibro(testo, online) {
   const out = await generaTesto(
     "Christian vuole scrivere un libro (può essere un libro di testo, un manuale, un saggio o un romanzo: capiscilo dalla richiesta). Progettalo. Rispondi SOLO in questo formato:\nTitolo: titolo del libro\nTipo: libro di testo, manuale, saggio o romanzo\nIdea: due o tre frasi su cosa racconta o insegna e per chi è\nIndice:\n1. titolo del primo capitolo\n2. ...\n(tra 6 e 14 capitoli)",
     testo, online, 1200);
-  const titolo = ((out.match(/^\s*Titolo:\s*(.*)$/im) || [])[1] || "Il mio libro").replace(/["«»]/g, "").trim();
-  const genere = ((out.match(/^\s*Tipo:\s*(.*)$/im) || [])[1] || "libro").trim();
+  const titolo = ((out.match(/^\s*Titolo:[ \t]*(.*)$/im) || [])[1] || "").replace(/["«»]/g, "").trim() || "Il mio libro";
+  const genere = ((out.match(/^\s*Tipo:[ \t]*(.*)$/im) || [])[1] || "").trim() || "libro";
   const idea = ((out.match(/^\s*Idea:\s*([\s\S]*?)^\s*Indice:/im) || [])[1] || "").trim();
   const indice = [...out.matchAll(/^\s*\d+[.)]\s*(.+)$/gm)].map(m => m[1].replace(/["«»]/g, "").trim()).slice(0, 20);
   const libro = { id: nuovoId(), tipo: "libro", titolo, genere, idea, indice, capitoli: [], richiesta: testo, data: Date.now() };
@@ -1631,8 +1631,8 @@ async function scriviCapitolo(libro, testo, online) {
     (precedenti ? `\n\nCapitoli già scritti:\n${precedenti}\n\nFine del capitolo precedente:\n${ultimo}` : "") +
     `\n\nScrivi ora il capitolo ${n + 1} completo, in prosa curata, con paragrafi, lungo tra 900 e 1600 parole. Se è un libro di testo o un manuale spiega con chiarezza, con esempi, e chiudi con un breve riepilogo. Rispondi SOLO così: prima riga "Capitolo: titolo del capitolo", poi il testo.`,
     (titoloPrevisto ? `Scrivi il capitolo "${titoloPrevisto}".` : "") + "\nRichiesta di Christian: " + testo, online, 4000);
-  const tit = ((out.match(/^\s*Capitolo[^:]*:\s*(.*)$/im) || [])[1] || titoloPrevisto || `Capitolo ${n + 1}`).replace(/["«»]/g, "").trim();
-  const corpo = out.replace(/^\s*Capitolo[^:]*:.*$/im, "").trim();
+  const tit = ((out.match(/^\s*Capitolo[^:\n]*?(?::|\s[—–-]\s)[ \t]*(.+)$/im) || [])[1] || titoloPrevisto || `Capitolo ${n + 1}`).replace(/["«»]/g, "").trim();
+  const corpo = out.replace(/^\s*Capitolo[^:\n]*?(?::|\s[—–-]\s).*$/im, "").trim();
   libro.capitoli.push({ titolo: tit, testo: corpo }); libro.data = Date.now();
   quaderno = [libro, ...quaderno.filter(x => x !== libro)]; salvaQuaderno();
   ultimoScritto = { ...libro, capitolo: n };
@@ -1672,8 +1672,8 @@ async function modificaUltimo(testo, online) {
   }
   const out = await generaTesto("Riscrivi questo testo seguendo la richiesta di Christian." + (d.tipo === "mail" ? " Rispondi SOLO nel formato:\nOggetto: ...\n\npoi il testo della mail." : " Rispondi SOLO con il nuovo testo."),
     "Richiesta: " + testo + "\n\n" + (d.oggetto ? "Oggetto: " + d.oggetto + "\n\n" : "") + d.testo, online, 2000);
-  const ogg = (out.match(/^\s*Oggetto:\s*(.*)$/im) || [])[1];
-  if (ogg) { d.oggetto = d.titolo = ogg.trim(); }
+  const ogg = (out.match(/^\s*Oggetto:[ \t]*(.*)$/im) || [])[1];
+  if (ogg && ogg.trim()) { d.oggetto = d.titolo = ogg.trim(); }
   d.testo = out.replace(/^\s*Oggetto:.*$/im, "").replace(/^\s*A:.*$/im, "").trim(); d.data = Date.now();
   salvaQuaderno(); ultimoScritto = d; attesaSi = { azione: "leggi" };
   return { dici: "Fatto, ho modificato il testo. Vuoi che te lo legga?", mostra: (d.oggetto ? "Oggetto: " + d.oggetto + "\n\n" : "") + d.testo };
